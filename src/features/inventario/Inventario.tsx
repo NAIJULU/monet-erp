@@ -1,0 +1,332 @@
+import { ArrowDownToLine, ChevronRight, ClipboardCheck, Factory, PackageMinus, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
+import { HojaFormulario } from '@/components/HojaFormulario'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { usePerfil } from '@/lib/auth'
+import { formatoFecha } from '@/lib/formato'
+import { formatoCambio, formatoCantidad, NOMBRE_MOVIMIENTO, porProducir } from '@/lib/inventario'
+import { esAdmin, tienePermiso } from '@/lib/permisos'
+import { useExistencias, useMovimientos, type ItemInventario } from '@/lib/queries/inventario'
+import { useEstadosPedido } from '@/lib/queries/clientes'
+import { usePedidos } from '@/lib/queries/pedidos'
+import { coincide } from '@/lib/texto'
+import { cn } from '@/lib/utils'
+import { FormularioMovimiento, type ModoMovimiento } from './FormularioMovimiento'
+import { FormularioProduccion } from './FormularioProduccion'
+import { ListaMovimientos } from './ListaMovimientos'
+
+type Accion = { tipo: 'produccion' } | { tipo: ModoMovimiento }
+
+export function Inventario() {
+  const { data: perfil } = usePerfil()
+  const puedeInventario = tienePermiso(perfil, 'inventario')
+  const puedeProduccion = tienePermiso(perfil, 'produccion')
+  const existencias = useExistencias()
+  const [params, setParams] = useSearchParams()
+  const vista = params.get('vista') === 'movimientos' ? 'movimientos' : 'existencias'
+  const [accion, setAccion] = useState<(Accion & { clave?: string }) | null>(null)
+  const [itemAbierto, setItemAbierto] = useState<ItemInventario | null>(null)
+
+  const items = existencias.data ?? { productos: [], insumos: [] }
+  const abrir = (a: Accion, clave?: string) => {
+    setItemAbierto(null)
+    setAccion({ ...a, clave })
+  }
+
+  return (
+    <>
+      <EncabezadoPagina titulo="Inventario y producción" descripcion="Existencias, producción, entradas, mermas y ajustes." />
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {puedeProduccion && (
+          <Button onClick={() => abrir({ tipo: 'produccion' })} className="col-span-2 sm:col-span-1">
+            <Factory data-icon="inline-start" />
+            Registrar producción
+          </Button>
+        )}
+        {puedeInventario && (
+          <>
+            <Button variant="outline" onClick={() => abrir({ tipo: 'entrada' })}>
+              <ArrowDownToLine data-icon="inline-start" />
+              Entrada
+            </Button>
+            <Button variant="outline" onClick={() => abrir({ tipo: 'merma' })}>
+              <PackageMinus data-icon="inline-start" />
+              Merma
+            </Button>
+            <Button variant="outline" onClick={() => abrir({ tipo: 'conteo' })} className="col-span-2 sm:col-span-1">
+              <ClipboardCheck data-icon="inline-start" />
+              Ajustar por conteo
+            </Button>
+          </>
+        )}
+      </div>
+
+      <Tabs value={vista} onValueChange={(v) => setParams(v === 'movimientos' ? { vista: v } : {}, { replace: true })}>
+        <TabsList className="mb-4 w-full sm:w-auto">
+          <TabsTrigger value="existencias" className="flex-1 sm:flex-none">
+            Existencias
+          </TabsTrigger>
+          <TabsTrigger value="movimientos" className="flex-1 sm:flex-none">
+            Movimientos
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="existencias">
+          {existencias.isPending ? (
+            <ListaCargando />
+          ) : existencias.isError ? (
+            <ErrorCarga error={existencias.error} alReintentar={() => existencias.refetch()} />
+          ) : (
+            <Existencias items={items} admin={esAdmin(perfil)} verPedidos={tienePermiso(perfil, 'pedidos')} alAbrir={setItemAbierto} />
+          )}
+        </TabsContent>
+        <TabsContent value="movimientos">
+          <ListaMovimientos />
+        </TabsContent>
+      </Tabs>
+
+      <HojaItem
+        item={itemAbierto}
+        alCerrar={() => setItemAbierto(null)}
+        puedeInventario={puedeInventario}
+        puedeProduccion={puedeProduccion}
+        alAccion={(a) => itemAbierto && abrir(a, itemAbierto.clave)}
+      />
+      <FormularioProduccion
+        abierta={accion?.tipo === 'produccion'}
+        alCambiar={(v) => !v && setAccion(null)}
+        productos={items.productos}
+        claveInicial={accion?.clave}
+      />
+      {accion && accion.tipo !== 'produccion' && (
+        <FormularioMovimiento
+          abierta
+          alCambiar={(v) => !v && setAccion(null)}
+          modo={accion.tipo}
+          items={items}
+          claveInicial={accion.clave}
+        />
+      )}
+    </>
+  )
+}
+
+function Existencias({
+  items,
+  admin,
+  verPedidos,
+  alAbrir,
+}: {
+  items: { productos: ItemInventario[]; insumos: ItemInventario[] }
+  admin: boolean
+  verPedidos: boolean
+  alAbrir: (i: ItemInventario) => void
+}) {
+  const [busqueda, setBusqueda] = useState('')
+  const pedidos = usePedidos({ habilitado: verPedidos })
+  const estados = useEstadosPedido()
+  const finales = new Set((estados.data ?? []).filter((e) => e.es_final).map((e) => e.codigo))
+  const faltantes = porProducir(
+    (pedidos.data ?? []).filter((p) => !finales.has(p.estado)),
+    new Map(items.productos.map((p) => [p.id, p.existencia])),
+  )
+
+  const alertas = [...items.productos, ...items.insumos].filter((i) => i.bajoMinimo || i.existencia < 0)
+  const sinUnidad = items.insumos.filter((i) => i.unidad === null)
+  const filtrar = (lista: ItemInventario[]) => lista.filter((i) => coincide(`${i.nombre} ${i.detalle}`, busqueda))
+
+  return (
+    <div className="flex flex-col gap-4">
+      {alertas.length > 0 && (
+        <Card className="border-destructive/30 bg-danger-soft/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <TriangleAlert className="size-5 text-destructive" aria-hidden="true" />
+              {alertas.length} {alertas.length === 1 ? 'alerta' : 'alertas'} de inventario
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-1 text-sm">
+              {alertas.map((a) => (
+                <li key={a.clave}>
+                  <strong>{a.nombre}</strong>:{' '}
+                  {a.existencia < 0
+                    ? `existencia negativa (${formatoCantidad(a.existencia, a.unidad)}). Falta registrar producción o entradas.`
+                    : `${formatoCantidad(a.existencia, a.unidad)}, por debajo del mínimo (${formatoCantidad(a.minimo, a.unidad)}).`}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+      <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar en el inventario" />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Producto terminado</CardTitle>
+          {verPedidos && <CardDescription>“Por producir” compara los pedidos activos con la existencia.</CardDescription>}
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {filtrar(items.productos).map((p) => (
+              <FilaItem key={p.clave} item={p} alAbrir={alAbrir} porProducir={verPedidos ? (faltantes.get(p.id)?.faltante ?? 0) : null} />
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Ingredientes y empaques</CardTitle>
+          {sinUnidad.length > 0 && (
+            <CardDescription>
+              {sinUnidad.length} sin unidad de inventario: no se pueden registrar ni descontar.
+              {admin && (
+                <>
+                  {' '}
+                  <Link to="/productos?vista=insumos" className="font-medium text-primary underline">
+                    Configurar
+                  </Link>
+                </>
+              )}
+            </CardDescription>
+          )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {filtrar(items.insumos.filter((i) => i.unidad !== null)).length > 0 ? (
+            <ul className="divide-y divide-border rounded-xl border border-border">
+              {filtrar(items.insumos.filter((i) => i.unidad !== null)).map((i) => (
+                <FilaItem key={i.clave} item={i} alAbrir={alAbrir} porProducir={null} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Ningún insumo con unidad de inventario todavía.</p>
+          )}
+          {filtrar(sinUnidad).length > 0 && (
+            <details className="group rounded-xl border border-dashed border-border">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium">
+                Sin unidad de inventario ({filtrar(sinUnidad).length})
+                <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+              </summary>
+              <ul className="divide-y divide-border border-t border-border">
+                {filtrar(sinUnidad).map((i) => (
+                  <FilaItem key={i.clave} item={i} alAbrir={alAbrir} porProducir={null} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function FilaItem({ item, alAbrir, porProducir }: { item: ItemInventario; alAbrir: (i: ItemInventario) => void; porProducir: number | null }) {
+  const sinUnidad = item.unidad === null
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => alAbrir(item)}
+        disabled={sinUnidad}
+        className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">
+            {item.nombre}
+            {item.tipo === 'producto' && <span className="font-normal text-muted-foreground"> · {item.detalle}</span>}
+          </p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {item.bajoMinimo && <Badge variant="danger">Bajo el mínimo</Badge>}
+            {item.existencia < 0 && <Badge variant="danger">Negativa</Badge>}
+            {porProducir !== null && porProducir > 0 && <Badge variant="warning">Por producir: {porProducir}</Badge>}
+            {sinUnidad && <Badge variant="neutral">Sin unidad</Badge>}
+          </div>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className={cn('font-semibold tabular-nums', item.existencia < 0 && 'text-destructive')}>
+            {sinUnidad ? '—' : formatoCantidad(item.existencia, item.unidad)}
+          </p>
+          {item.minimo !== null && <p className="text-xs text-muted-foreground">Mín. {formatoCantidad(item.minimo, item.unidad)}</p>}
+        </div>
+        {!sinUnidad && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      </button>
+    </li>
+  )
+}
+
+function HojaItem({
+  item,
+  alCerrar,
+  puedeInventario,
+  puedeProduccion,
+  alAccion,
+}: {
+  item: ItemInventario | null
+  alCerrar: () => void
+  puedeInventario: boolean
+  puedeProduccion: boolean
+  alAccion: (a: Accion) => void
+}) {
+  const movimientos = useMovimientos()
+  const recientes = (movimientos.data ?? []).filter((m) => m.clave === item?.clave).slice(0, 8)
+  return (
+    <HojaFormulario
+      abierta={item !== null}
+      alCambiar={(v) => !v && alCerrar()}
+      titulo={item ? `${item.nombre}${item.tipo === 'producto' ? ` · ${item.detalle}` : ''}` : ''}
+      descripcion={item ? `Existencia: ${formatoCantidad(item.existencia, item.unidad)}` : undefined}
+    >
+      {item && (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2">
+            {puedeProduccion && item.tipo === 'producto' && (
+              <Button className="col-span-2" onClick={() => alAccion({ tipo: 'produccion' })}>
+                <Factory data-icon="inline-start" />
+                Registrar producción
+              </Button>
+            )}
+            {puedeInventario && (
+              <>
+                <Button variant="outline" onClick={() => alAccion({ tipo: 'entrada' })}>
+                  Entrada
+                </Button>
+                <Button variant="outline" onClick={() => alAccion({ tipo: 'merma' })}>
+                  Merma
+                </Button>
+                <Button variant="outline" className="col-span-2" onClick={() => alAccion({ tipo: 'conteo' })}>
+                  Ajustar por conteo
+                </Button>
+              </>
+            )}
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">Últimos movimientos</h3>
+            {recientes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Sin movimientos todavía.</p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {recientes.map((m) => (
+                  <li key={m.id} className="flex justify-between gap-3 py-2">
+                    <span>
+                      {NOMBRE_MOVIMIENTO[m.tipo]} · {formatoFecha(m.fecha)}
+                      {m.motivo && <span className="block text-muted-foreground">{m.motivo}</span>}
+                    </span>
+                    <span className={cn('shrink-0 font-semibold tabular-nums', m.cantidad < 0 ? 'text-destructive' : 'text-success')}>
+                      {formatoCambio(m.cantidad, m.unidad)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </HojaFormulario>
+  )
+}

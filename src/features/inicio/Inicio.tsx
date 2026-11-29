@@ -1,0 +1,399 @@
+import { useQuery } from '@tanstack/react-query'
+import { ChevronRight, ClipboardList, Factory, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { SelectorPeriodo, rangoDe, type PeriodoExtendido } from '@/components/SelectorPeriodo'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth, usePerfil } from '@/lib/auth'
+import { contar as plural } from '@/lib/texto'
+import { costosPorPresentacion } from '@/lib/costos'
+import { formatoCantidad, porProducir } from '@/lib/inventario'
+import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from '@/lib/formato'
+import { margenPorProducto, resumenVentas } from '@/lib/informes'
+import { useEstadoCola } from '@/lib/offline/hooks'
+import { etiquetaEntrega } from '@/lib/pedidos'
+import { esAdmin, tienePermiso } from '@/lib/permisos'
+import { useCatalogo } from '@/lib/queries/catalogo'
+import { useEstadosPedido } from '@/lib/queries/clientes'
+import { useEventos } from '@/lib/queries/ferias'
+import { useMovimientosFinancieros } from '@/lib/queries/finanzas'
+import { useInformeVentas } from '@/lib/queries/informes'
+import { useExistencias } from '@/lib/queries/inventario'
+import { usePedidos } from '@/lib/queries/pedidos'
+import { supabase } from '@/lib/supabase'
+import { cn } from '@/lib/utils'
+
+function saludo() {
+  const hora = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', hour: 'numeric', hourCycle: 'h23' }).format(new Date()),
+  )
+  if (hora < 12) return 'Buenos días'
+  if (hora < 19) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
+const primeraMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
+export function Inicio() {
+  const { data: perfil } = usePerfil()
+  const admin = esAdmin(perfil)
+  const verPedidos = tienePermiso(perfil, 'pedidos')
+  const verInventario = tienePermiso(perfil, 'inventario') || tienePermiso(perfil, 'produccion')
+  const verFerias = tienePermiso(perfil, 'ferias')
+  const nombre = perfil?.nombre?.split(' ')[0]
+
+  return (
+    <>
+      <EncabezadoPagina
+        titulo={`${saludo()}${nombre ? `, ${nombre}` : ''}`}
+        descripcion={primeraMayuscula(formatoFecha(hoyBogota(), 'larga'))}
+      />
+      <div className="flex flex-col gap-6">
+        {admin && <ResumenNegocio />}
+        <div className="grid gap-4 md:grid-cols-2">
+          {verPedidos && <TarjetaPedidosPendientes />}
+          {verPedidos && verInventario && <TarjetaPorProducir />}
+          {verInventario && <TarjetaAlertas />}
+          {verFerias && <TarjetaFerias />}
+          {admin && <TarjetaPorConfirmar />}
+        </div>
+        {!admin && !verPedidos && !verInventario && !verFerias && (
+          <p className="text-sm text-muted-foreground">Aún no tienes secciones habilitadas. Pídele a la administración los permisos que necesitas.</p>
+        )}
+      </div>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------------- */
+
+function ResumenNegocio() {
+  const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
+  const [rango, setRango] = useState(rangoDe('mes'))
+  const ventas = useInformeVentas(rango.desde, rango.hasta)
+  const movimientos = useMovimientosFinancieros(rango.desde, rango.hasta)
+  const catalogo = useCatalogo()
+
+  const cargando = ventas.isPending || movimientos.isPending || catalogo.isPending
+  const r = resumenVentas(ventas.data ?? [])
+  const gastos = (movimientos.data ?? []).filter((m) => m.tipo === 'gasto').reduce((s, m) => s + m.valor, 0)
+  const margen = margenPorProducto(ventas.data ?? [], costosPorPresentacion(catalogo.data ?? []))
+
+  return (
+    <section aria-label="Resumen del negocio" className="flex flex-col gap-3">
+      <SelectorPeriodo
+        opciones={['hoy', 'semana', 'mes']}
+        periodo={periodo}
+        rango={rango}
+        alCambiar={(p, nr) => {
+          setPeriodo(p)
+          setRango(nr)
+        }}
+      />
+      {ventas.isError ? (
+        <p className="text-sm text-destructive">No se pudo cargar el resumen de ventas.</p>
+      ) : (
+        <div className={cn('grid gap-3 sm:grid-cols-3', cargando && 'opacity-60')}>
+          <Indicador
+            etiqueta="Ventas"
+            valor={cargando ? null : formatoPesos(r.total)}
+            detalle={cargando ? undefined : `Pedidos ${formatoPesos(r.mayorista)} · Ferias ${formatoPesos(r.feria)} · ${formatoNumero(r.unidades)} und`}
+            enlace="/informes"
+          />
+          <Indicador etiqueta="Gastos" valor={cargando ? null : formatoPesos(gastos)} detalle="Registrados en Ingresos y gastos" enlace="/finanzas" />
+          <Indicador
+            etiqueta="Margen estimado"
+            valor={
+              cargando
+                ? null
+                : margen.ventasConCosto === 0 && r.total > 0
+                  ? 'Sin calcular'
+                  : `${margen.aproximado || margen.unidadesSinCosto > 0 ? '≈ ' : ''}${formatoPesos(margen.margenConocido)}`
+            }
+            detalle={
+              cargando
+                ? undefined
+                : r.total === 0
+                  ? 'Sin ventas en el periodo'
+                  : margen.unidadesSinCosto > 0
+                    ? `${formatoNumero(margen.unidadesSinCosto)} und vendidas sin costo confirmado no se incluyen`
+                    : 'Ventas menos costo estimado de lo vendido'
+            }
+            enlace="/informes?vista=margen"
+          />
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Indicador({ etiqueta, valor, detalle, enlace }: { etiqueta: string; valor: string | null; detalle?: string; enlace: string }) {
+  return (
+    <Link to={enlace} className="rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+      <Card className="h-full transition-colors hover:bg-muted/40">
+        <CardContent className="flex flex-col gap-1">
+          <p className="text-sm text-muted-foreground">{etiqueta}</p>
+          {valor === null ? <Skeleton className="h-8 w-32" /> : <p className="text-2xl font-semibold">{valor}</p>}
+          {detalle && <p className="text-xs text-muted-foreground">{detalle}</p>}
+        </CardContent>
+      </Card>
+    </Link>
+  )
+}
+
+function TarjetaLista({
+  titulo,
+  icono: Icono,
+  descripcion,
+  enlace,
+  textoEnlace,
+  children,
+  tono,
+}: {
+  titulo: string
+  icono: typeof ClipboardList
+  descripcion?: ReactNode
+  enlace: string
+  textoEnlace: string
+  children: ReactNode
+  tono?: 'alerta'
+}) {
+  return (
+    <Card className={tono === 'alerta' ? 'border-warning/30 bg-warning-soft/30' : undefined}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Icono className={cn('size-5', tono === 'alerta' ? 'text-warning' : 'text-primary')} aria-hidden="true" />
+          {titulo}
+        </CardTitle>
+        {descripcion && <CardDescription>{descripcion}</CardDescription>}
+        <CardAction>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={enlace}>
+              {textoEnlace}
+              <ChevronRight data-icon="inline-end" />
+            </Link>
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  )
+}
+
+function TarjetaPedidosPendientes() {
+  const pedidos = usePedidos()
+  const estados = useEstadosPedido()
+  const finales = new Set((estados.data ?? []).filter((e) => e.es_final).map((e) => e.codigo))
+  const activos = (pedidos.data ?? [])
+    .filter((p) => !finales.has(p.estado))
+    .sort((a, b) => (a.fecha_solicitada ?? '9999').localeCompare(b.fecha_solicitada ?? '9999'))
+  const vencidos = activos.filter((p) => etiquetaEntrega(p.fecha_solicitada).tono === 'danger').length
+  return (
+    <TarjetaLista
+      titulo="Pedidos pendientes"
+      icono={ClipboardList}
+      descripcion={pedidos.isPending ? 'Cargando…' : `${plural(activos.length, 'activo')}${vencidos ? ` · ${plural(vencidos, 'vencido')}` : ''}`}
+      enlace="/pedidos"
+      textoEnlace="Ver todos"
+    >
+      {activos.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{pedidos.isPending ? '' : 'No hay pedidos pendientes.'}</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {activos.slice(0, 5).map((p) => {
+            const e = etiquetaEntrega(p.fecha_solicitada)
+            return (
+              <li key={p.id}>
+                <Link to={`/pedidos/${p.id}`} className="flex items-center justify-between gap-3 py-2 hover:underline">
+                  <span className="min-w-0 truncate">
+                    #{p.id} · {p.cliente}
+                  </span>
+                  <span className={cn('shrink-0', e.tono === 'danger' ? 'text-destructive' : e.tono === 'warning' ? 'text-warning' : 'text-muted-foreground')}>
+                    {e.texto}
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </TarjetaLista>
+  )
+}
+
+function TarjetaPorProducir() {
+  const pedidos = usePedidos()
+  const estados = useEstadosPedido()
+  const existencias = useExistencias()
+  const finales = new Set((estados.data ?? []).filter((e) => e.es_final).map((e) => e.codigo))
+  const productos = existencias.data?.productos ?? []
+  const faltantes = porProducir(
+    (pedidos.data ?? []).filter((p) => !finales.has(p.estado)),
+    new Map(productos.map((p) => [p.id, p.existencia])),
+  )
+  const lista = productos.map((p) => ({ p, f: faltantes.get(p.id) })).filter((x) => x.f && x.f.faltante > 0)
+  return (
+    <TarjetaLista titulo="Por producir" icono={Factory} descripcion="Pedidos activos frente a la existencia" enlace="/inventario" textoEnlace="Inventario">
+      {lista.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{existencias.isPending ? '' : 'La existencia cubre los pedidos activos.'}</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {lista.map(({ p, f }) => (
+            <li key={p.clave} className="flex items-center justify-between gap-3 py-2">
+              <span>
+                {p.nombre} · {p.detalle}
+              </span>
+              <Badge variant="warning">Faltan {formatoNumero(f!.faltante)}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </TarjetaLista>
+  )
+}
+
+function TarjetaAlertas() {
+  const existencias = useExistencias()
+  const items = [...(existencias.data?.productos ?? []), ...(existencias.data?.insumos ?? [])]
+  const alertas = items.filter((i) => i.bajoMinimo || i.existencia < 0)
+  return (
+    <TarjetaLista
+      titulo="Alertas de inventario"
+      icono={TriangleAlert}
+      tono={alertas.length ? 'alerta' : undefined}
+      descripcion={existencias.isPending ? 'Cargando…' : alertas.length ? `${alertas.length} por revisar` : undefined}
+      enlace="/inventario"
+      textoEnlace="Inventario"
+    >
+      {alertas.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{existencias.isPending ? '' : 'Sin alertas: nada bajo el mínimo.'}</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {alertas.slice(0, 6).map((a) => (
+            <li key={a.clave} className="flex items-center justify-between gap-3 py-2">
+              <span>{a.nombre}</span>
+              <span className="shrink-0 text-destructive tabular-nums">
+                {a.existencia < 0 ? 'Negativa: ' : ''}
+                {formatoCantidad(a.existencia, a.unidad)}
+                {a.minimo !== null && a.existencia >= 0 && <span className="text-muted-foreground"> / mín. {formatoCantidad(a.minimo, a.unidad)}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </TarjetaLista>
+  )
+}
+
+function TarjetaFerias() {
+  const eventos = useEventos()
+  const { sesion } = useAuth()
+  const cola = useEstadoCola(sesion?.user.id)
+  const enCurso = (eventos.data ?? []).filter((e) => e.estado === 'en_curso')
+  const proximos = (eventos.data ?? []).filter((e) => e.estado === 'planeado').reverse()
+  return (
+    <TarjetaLista
+      titulo="Ferias y eventos"
+      icono={Tent}
+      descripcion={
+        cola.errores > 0
+          ? `${cola.errores} registros con error por revisar`
+          : cola.pendientes > 0
+            ? `${cola.pendientes} registros sin enviar en este dispositivo`
+            : undefined
+      }
+      tono={cola.errores > 0 ? 'alerta' : undefined}
+      enlace="/ferias"
+      textoEnlace="Ferias"
+    >
+      {[...enCurso, ...proximos].length === 0 ? (
+        <p className="text-sm text-muted-foreground">{eventos.isPending ? '' : 'No hay eventos en curso ni próximos.'}</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {[...enCurso, ...proximos].slice(0, 4).map((e) => (
+            <li key={e.id}>
+              <Link to={`/ferias/${e.id}`} className="flex items-center justify-between gap-3 py-2 hover:underline">
+                <span className="min-w-0 truncate">{e.nombre}</span>
+                <Badge variant={e.estado === 'en_curso' ? 'success' : 'info'}>{e.estado === 'en_curso' ? 'En curso' : formatoFecha(e.fecha_inicio)}</Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </TarjetaLista>
+  )
+}
+
+async function contar(consulta: PromiseLike<{ count: number | null; error: unknown }>) {
+  const { count, error } = await consulta
+  if (error) throw error
+  // Sin conteo no se puede afirmar que no haya pendientes: mejor error que "Listo".
+  if (count === null) throw new Error('El servidor no devolvió el conteo')
+  return count
+}
+
+/** Datos sin confirmar que impiden calcular costos y márgenes con certeza. */
+function TarjetaPorConfirmar() {
+  const pendientes = useQuery({
+    queryKey: ['inicio', 'pendientes'],
+    queryFn: async () => {
+      const [valoresReceta, recetasSinRendimiento, reglasPendientes] = await Promise.all([
+        contar(supabase.from('receta_lineas').select('id', { count: 'exact', head: true }).eq('base_valor', 'pendiente')),
+        contar(supabase.from('recetas').select('id', { count: 'exact', head: true }).is('rendimiento_cantidad', null)),
+        contar(supabase.from('reglas_precio').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente_confirmar')),
+      ])
+      return { valoresReceta, recetasSinRendimiento, reglasPendientes }
+    },
+  })
+  const d = pendientes.data
+  if (d && d.valoresReceta + d.recetasSinRendimiento + d.reglasPendientes === 0) return null
+  const filas = d
+    ? [
+        { icono: ClipboardList, texto: 'Valores de receta sin saber si son por helado o por lote', n: d.valoresReceta },
+        { icono: ClipboardList, texto: 'Recetas sin rendimiento por tanda', n: d.recetasSinRendimiento },
+        { icono: Tag, texto: 'Condiciones comerciales sin confirmar (no se aplican)', n: d.reglasPendientes },
+      ]
+    : []
+  return (
+    <TarjetaLista
+      titulo="Datos por confirmar"
+      icono={TriangleAlert}
+      tono="alerta"
+      descripcion="Mientras estén pendientes, los costos y márgenes no se calculan como exactos y la producción no descuenta ingredientes."
+      enlace="/productos"
+      textoEnlace="Recetas"
+    >
+      {pendientes.isPending ? (
+        <Skeleton className="h-16 w-full" />
+      ) : pendientes.isError ? (
+        <p className="text-sm text-destructive">No se pudo cargar este resumen.</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-border">
+            {filas.map((f) => (
+              <li key={f.texto} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="flex items-center gap-3 text-sm">
+                  <f.icono className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  {f.texto}
+                </span>
+                <Badge variant={f.n > 0 ? 'warning' : 'success'}>{f.n > 0 ? f.n : 'Listo'}</Badge>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button asChild size="sm">
+              <Link to="/productos">Revisar recetas</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/clientes?vista=precios">Revisar precios</Link>
+            </Button>
+          </div>
+        </>
+      )}
+    </TarjetaLista>
+  )
+}

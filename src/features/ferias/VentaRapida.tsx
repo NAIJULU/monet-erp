@@ -1,0 +1,132 @@
+import { Minus, Plus, ShoppingBag } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatoPesos } from '@/lib/formato'
+import type { ProductoEvento } from '@/lib/offline/db'
+import { cn } from '@/lib/utils'
+
+/** Venta en pocos toques: producto → cantidad → método → cobrar. */
+export function VentaRapida({
+  productos,
+  metodos,
+  deshabilitada,
+  motivoDeshabilitada,
+  alCobrar,
+}: {
+  productos: ProductoEvento[]
+  metodos: { id: number; nombre: string }[]
+  deshabilitada: boolean
+  motivoDeshabilitada?: string
+  alCobrar: (lineas: { producto: ProductoEvento; cantidad: number }[], metodoId: number | null) => Promise<void> | void
+}) {
+  const [carrito, setCarrito] = useState<Record<number, number>>({})
+  const [metodo, setMetodo] = useState<number | null>(metodos[0]?.id ?? null)
+  const [cobrando, setCobrando] = useState(false)
+  const lineas = productos.filter((p) => (carrito[p.presentacion_id] ?? 0) > 0).map((p) => ({ producto: p, cantidad: carrito[p.presentacion_id] }))
+  const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio_unitario, 0)
+  const cambiar = (id: number, delta: number) => setCarrito((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + delta) }))
+  const metodoActual = metodo ?? metodos[0]?.id ?? null
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
+          Vender
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {deshabilitada && <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">{motivoDeshabilitada}</p>}
+        {productos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Este evento no tiene productos con precio. La administración debe agregarlos.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {productos.map((p) => {
+              const n = carrito[p.presentacion_id] ?? 0
+              return (
+                <button
+                  key={p.presentacion_id}
+                  type="button"
+                  disabled={deshabilitada}
+                  onClick={() => cambiar(p.presentacion_id, 1)}
+                  aria-label={`Agregar ${p.producto} · ${p.presentacion} a ${formatoPesos(p.precio_unitario)}`}
+                  className={cn(
+                    'relative flex min-h-20 flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors active:scale-[0.98] disabled:opacity-50',
+                    n > 0 ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted',
+                  )}
+                >
+                  <span className="font-medium leading-tight">{p.producto}</span>
+                  <span className="text-sm text-muted-foreground">{formatoPesos(p.precio_unitario)}</span>
+                  {n > 0 && (
+                    <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                      {n}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {lineas.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-secondary/50 p-3">
+            <ul className="flex flex-col gap-2">
+              {lineas.map((l) => (
+                <li key={l.producto.presentacion_id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 truncate">{l.producto.producto}</span>
+                  <span className="flex items-center gap-1" role="group" aria-label={`Cantidad de ${l.producto.producto}`}>
+                    <Button variant="outline" size="icon-sm" aria-label={`Quitar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, -1)}>
+                      <Minus />
+                    </Button>
+                    <span className="w-8 text-center font-semibold tabular-nums">{l.cantidad}</span>
+                    <Button variant="outline" size="icon-sm" aria-label={`Agregar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, 1)}>
+                      <Plus />
+                    </Button>
+                  </span>
+                  <span className="w-24 text-right tabular-nums">{formatoPesos(l.cantidad * l.producto.precio_unitario)}</span>
+                </li>
+              ))}
+            </ul>
+            <div role="radiogroup" aria-label="Método de pago" className="flex flex-wrap gap-2">
+              {metodos.map((m) => (
+                <Button
+                  key={m.id}
+                  type="button"
+                  size="sm"
+                  role="radio"
+                  aria-checked={metodoActual === m.id}
+                  variant={metodoActual === m.id ? 'default' : 'outline'}
+                  onClick={() => setMetodo(m.id)}
+                >
+                  {m.nombre}
+                </Button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => setCarrito({})}>
+                Limpiar
+              </Button>
+              <Button
+                size="lg"
+                className="flex-1"
+                disabled={deshabilitada || cobrando}
+                onClick={async () => {
+                  setCobrando(true)
+                  try {
+                    await alCobrar(lineas, metodoActual)
+                    setCarrito({})
+                  } finally {
+                    setCobrando(false)
+                  }
+                }}
+              >
+                Cobrar {formatoPesos(total)}
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

@@ -1,0 +1,1094 @@
+// Pruebas de interfaz con Supabase simulado (sin red): acceso por rol,
+// navegación, flujos de productos, recetas, clientes y precios, y capturas.
+//
+// Uso: npm run test:ui   (compila con variables de prueba y ejecuta)
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { CLAVE, simularSupabase } from './supabase-simulado.mjs'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+
+const PUERTO = 4179
+const BASE = `http://localhost:${PUERTO}`
+const CAPTURAS = process.env.CAPTURAS ?? 'docs/capturas'
+mkdirSync(CAPTURAS, { recursive: true })
+
+// ---------------------------------------------------------------------------
+let fallos = 0
+async function verificar(descripcion, fn) {
+  try {
+    await fn()
+    console.log(`ok  ${descripcion}`)
+  } catch (e) {
+    fallos++
+    console.log(`FALLO  ${descripcion}\n      ${String(e.message).split('\n')[0]}`)
+  }
+}
+const visible = (p, texto, opciones = {}) => p.getByText(texto, opciones).first().waitFor({ timeout: 5000 })
+const noVisible = async (p, texto) => {
+  if (await p.getByText(texto).filter({ visible: true }).count()) throw new Error(`se ve "${texto}"`)
+}
+const nbsp = (s) => s.replace(/ /g, ' ')
+
+async function ingresar(p, correo, clave = CLAVE) {
+  await p.goto(`${BASE}/ingresar`)
+  await p.getByLabel('Correo').fill(correo)
+  await p.getByLabel('Contraseña', { exact: true }).fill(clave)
+  await p.getByRole('button', { name: 'Ingresar' }).click()
+}
+
+async function nuevoContexto(navegador, opciones) {
+  const contexto = await navegador.newContext(opciones)
+  const simulado = await simularSupabase(contexto)
+  const p = await contexto.newPage()
+  return { contexto, p, ...simulado }
+}
+
+// ---------------------------------------------------------------------------
+const servidor = spawn('node_modules/.bin/vite', ['preview', '--port', String(PUERTO), '--strictPort', '--outDir', 'dist-prueba'], {
+  stdio: 'pipe',
+})
+await new Promise((ok, mal) => {
+  servidor.stdout.on('data', (d) => d.toString().includes(String(PUERTO)) && ok())
+  servidor.on('exit', (c) => mal(new Error(`vite preview terminó (${c})`)))
+  setTimeout(() => mal(new Error('vite preview no arrancó')), 20000)
+})
+
+const navegador = await chromium.launch()
+const movil = { ...devices['Pixel 7'], locale: 'es-CO', timezoneId: 'America/Bogota', serviceWorkers: 'block' }
+const escritorio = { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, locale: 'es-CO', timezoneId: 'America/Bogota', serviceWorkers: 'block' }
+
+try {
+  // =========================================================================
+  // Fase 0: acceso y navegación
+  // =========================================================================
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await verificar('sin sesión, la app lleva a Ingresar', async () => {
+      await p.goto(`${BASE}/pedidos`)
+      await p.waitForURL(/\/ingresar\?volver=%2Fpedidos/)
+    })
+    await p.screenshot({ path: `${CAPTURAS}/01-ingresar-movil.png` })
+    await verificar('valida el formulario en español', async () => {
+      await p.getByRole('button', { name: 'Ingresar' }).click()
+      await visible(p, 'Escribe tu correo.')
+      await visible(p, 'Escribe tu contraseña.')
+    })
+    await verificar('credenciales malas muestran mensaje claro', async () => {
+      await ingresar(p, 'admin@monet.test', 'mala')
+      await visible(p, 'Correo o contraseña incorrectos.')
+    })
+    await verificar('/restablecer sin enlace válido lo explica', async () => {
+      await p.goto(`${BASE}/restablecer`)
+      await visible(p, 'El enlace no es válido')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'admin@monet.test')
+    await verificar('admin entra al inicio con su nombre', async () => {
+      await p.waitForURL(`${BASE}/`)
+      await p.getByRole('heading', { name: /Dueña/ }).waitFor({ timeout: 5000 })
+    })
+    await verificar('inicio muestra los datos por confirmar (19, 2, 1)', async () => {
+      await visible(p, 'Datos por confirmar')
+      for (const n of ['19', '2', '1']) await p.getByText(n, { exact: true }).waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/02-inicio-admin-movil.png`, fullPage: true })
+    await verificar('barra inferior: Inicio, Pedidos, Inventario, Finanzas y Más', async () => {
+      const barra = p.getByRole('navigation', { name: 'Secciones' }).last()
+      for (const t of ['Inicio', 'Pedidos', 'Inventario', 'Finanzas', 'Más']) await barra.getByText(t, { exact: true }).waitFor()
+    })
+    await verificar('"Más" abre el resto de secciones', async () => {
+      await p.getByRole('button', { name: 'Más' }).click()
+      for (const t of ['Ferias', 'Productos y recetas', 'Clientes y precios', 'Informes', 'Ajustes', 'Mi cuenta']) {
+        await p.getByRole('link', { name: t }).waitFor()
+      }
+      await p.waitForTimeout(600)
+      await p.screenshot({ path: `${CAPTURAS}/03-menu-mas-movil.png` })
+      await p.keyboard.press('Escape')
+    })
+    await verificar('sin conexión, el indicador lo muestra', async () => {
+      await contexto.setOffline(true)
+      await p.getByRole('status').filter({ hasText: 'Sin conexión' }).waitFor()
+      await contexto.setOffline(false)
+      await p.getByRole('status').filter({ hasText: 'Guardado' }).waitFor()
+    })
+    await verificar('cerrar sesión vuelve a Ingresar', async () => {
+      await p.goto(`${BASE}/cuenta`)
+      await p.getByRole('button', { name: /Cerrar sesión en este dispositivo/ }).click()
+      await p.waitForURL(/\/ingresar/)
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'feria@monet.test')
+    await verificar('operador de ferias: sin costos ni secciones ajenas', async () => {
+      await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
+      await noVisible(p, 'Datos por confirmar')
+      const barra = p.getByRole('navigation', { name: 'Secciones' }).last()
+      await barra.getByText('Ferias', { exact: true }).waitFor()
+      for (const t of ['Pedidos', 'Finanzas', 'Inventario']) {
+        if (await barra.getByText(t, { exact: true }).count()) throw new Error(`ve ${t}`)
+      }
+      await p.goto(`${BASE}/productos`)
+      await visible(p, 'No tienes acceso a esta sección')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'pargo@monet.test')
+    await verificar('mayorista llega a su portal y ve su precio', async () => {
+      await p.waitForURL(`${BASE}/portal`)
+      const barra = p.getByRole('navigation', { name: 'Secciones' }).last()
+      for (const t of ['Pedidos', 'Pedir', 'Precios', 'Más']) await barra.getByText(t, { exact: true }).waitFor()
+      await p.goto(`${BASE}/portal/precios`)
+      await visible(p, 'Cualquier cantidad')
+      await p.getByText(/\$\s?5\.000/).waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/05-precios-mayorista-movil.png` })
+    await verificar('mayorista no entra a clientes ni productos por URL', async () => {
+      await p.goto(`${BASE}/clientes/1`)
+      await visible(p, 'No tienes acceso a esta sección')
+      await p.goto(`${BASE}/productos/1`)
+      await visible(p, 'No tienes acceso a esta sección')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'nuevo@monet.test')
+    await verificar('cuenta sin activar ve un aviso y no la app', async () => {
+      await visible(p, 'Tu cuenta no está activa')
+      if (await p.getByRole('navigation', { name: 'Secciones' }).count()) throw new Error('ve la navegación')
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Fase 1: productos, recetas e insumos
+  // =========================================================================
+  {
+    const { contexto, p, escrituras } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('productos sin confirmar no muestran costo ni margen', async () => {
+      await p.goto(`${BASE}/productos`)
+      await visible(p, 'Envuelto')
+      await visible(p, 'Faltan 12 datos para calcular costo y margen.')
+      await visible(p, 'Faltan 7 datos para calcular costo y margen.')
+      await noVisible(p, 'Costo por unidad')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/06-productos-movil.png` })
+
+    await verificar('detalle del Envuelto: 12 valores sin confirmar y margen sin calcular', async () => {
+      await p.getByRole('link', { name: /Envuelto/ }).click()
+      await visible(p, '12 valores sin confirmar')
+      await visible(p, 'Margen sin calcular')
+    })
+
+    await verificar('confirmar muestra la hipótesis y la pista de los $800', async () => {
+      await p.getByRole('button', { name: 'Confirmar valores' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText(/El costo quedaría en \$\s?2\.246,67/).waitFor()
+      await dialogo.getByText(/lo mismo que la dueña estima ahorrar/).waitFor()
+      if (!(await dialogo.getByRole('radio', { name: /Son por tanda/ }).isDisabled())) {
+        throw new Error('"por tanda" debería estar deshabilitado sin rendimiento')
+      }
+    })
+    await p.waitForTimeout(300)
+    await p.screenshot({ path: `${CAPTURAS}/07-confirmar-valores-movil.png` })
+
+    await verificar('al confirmar por helado: costo completo $2.246,67', async () => {
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Confirmar 12 valores' }).click()
+      await visible(p, '12 valores confirmados como por helado.')
+      await visible(p, 'Costo completo')
+      await p.getByText(/^\$\s?2\.246,67$/).first().waitFor()
+      const rpc = escrituras.find((e) => e.tabla === 'confirmar_base_receta')
+      if (rpc?.cuerpo.p_base !== 'por_helado' || rpc.cuerpo.p_receta_id !== 1) throw new Error(JSON.stringify(rpc))
+    })
+    await verificar('margen en feria: $5.753 (72 %)', async () => {
+      const texto = nbsp(await p.getByText(/Margen \$\s?5\.753/).first().innerText())
+      if (!texto.includes('72')) throw new Error(texto)
+    })
+    await verificar('si la dueña hace los procesos, el costo baja $800', async () => {
+      await p.getByLabel('La dueña hace los procesos delegables').click()
+      await p.getByText(/^\$\s?1\.446,67$/).first().waitFor()
+      await visible(p, /el costo baja \$\s?800/)
+    })
+    await p.screenshot({ path: `${CAPTURAS}/08-envuelto-confirmado-movil.png`, fullPage: true })
+
+    await verificar('editar una línea envía el valor nuevo', async () => {
+      await p.getByRole('button', { name: 'Editar Leche' }).click()
+      await p.getByLabel('Valor por helado').fill('35')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Línea guardada.')
+      const patch = escrituras.findLast((e) => e.tabla === 'receta_lineas' && e.metodo === 'PATCH')
+      if (patch?.cuerpo.valor_registrado !== 35 || patch.params.id !== 'eq.4') throw new Error(JSON.stringify(patch))
+      await p.getByLabel('La dueña hace los procesos delegables').click()
+      await p.getByText(/^\$\s?2\.251,67$/).first().waitFor()
+    })
+    await verificar('quitar una línea pide confirmación', async () => {
+      await p.getByRole('button', { name: 'Editar Cuerda' }).click()
+      await p.getByRole('button', { name: 'Quitar de la receta' }).click()
+      await p.getByRole('alertdialog').getByText('¿Quitar Cuerda de la receta?').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
+      await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
+      await p.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+      await p.getByRole('dialog').waitFor({ state: 'hidden' })
+      if (escrituras.some((e) => e.metodo === 'DELETE')) throw new Error('borró sin confirmar')
+    })
+    await verificar('rendimiento: se guarda y se muestra', async () => {
+      await p.getByRole('button', { name: 'Rendimiento' }).click()
+      await p.getByLabel('¿Cuántas unidades salen de una tanda?').fill('40')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, '40 unidades por tanda')
+    })
+
+    await verificar('Quesadillo confirmado sigue siendo aproximado (≈)', async () => {
+      await p.goto(`${BASE}/productos/2`)
+      await p.getByRole('button', { name: 'Confirmar valores' }).click()
+      await p.getByRole('alertdialog').getByText(/seguirán siendo aproximados/).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Confirmar 7 valores' }).click()
+      await visible(p, 'Costo aproximado')
+      await p.getByText(/≈\s?\$\s?1\.788/).first().waitFor()
+    })
+
+    await verificar('insumos: avisa los que no tienen unidad y guarda costo de compra', async () => {
+      await p.goto(`${BASE}/productos?vista=insumos`)
+      await visible(p, '16 insumos sin unidad')
+      await p.getByRole('button', { name: /^Arequipe/ }).click()
+      await p.getByLabel('Unidad de inventario').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'gramos', exact: true }).click()
+      await p.getByLabel('Costo por gramo').fill('12')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Insumo guardado.')
+      await p.getByText(/\$\s?12 \/ gramo/).waitFor()
+      const costo = escrituras.find((e) => e.tabla === 'insumo_costos')
+      if (costo?.cuerpo.costo_unitario !== 12) throw new Error(JSON.stringify(costo))
+    })
+    await p.screenshot({ path: `${CAPTURAS}/09-insumos-movil.png` })
+
+    await verificar('crear producto lleva a su receta vacía', async () => {
+      await p.goto(`${BASE}/productos`)
+      await p.getByRole('button', { name: 'Nuevo producto' }).click()
+      await p.getByLabel('Nombre').fill('Paleta de mora')
+      await p.getByRole('button', { name: 'Crear producto' }).click()
+      await p.waitForURL(/\/productos\/3$/)
+      await visible(p, 'Esta receta aún no tiene insumos.')
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Fase 1: clientes y precios
+  // =========================================================================
+  {
+    const { contexto, p, escrituras } = await nuevoContexto(navegador, escritorio)
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await p.screenshot({ path: `${CAPTURAS}/04-inicio-admin-escritorio.png` })
+
+    await verificar('clientes: lista con precios y búsqueda sin tildes', async () => {
+      await p.goto(`${BASE}/clientes`)
+      await visible(p, 'Los Arrayanes')
+      await p.getByRole('link', { name: /Los Arrayanes/ }).getByText('2 precios').waitFor()
+      await p.getByLabel('Buscar cliente').fill('jeronimo')
+      await visible(p, 'Jerónimo')
+      await noVisible(p, 'Los Arrayanes')
+    })
+    await verificar('ficha de Los Arrayanes: tramos, simulador y notas internas', async () => {
+      await p.goto(`${BASE}/clientes/3`)
+      await visible(p, 'Los Arrayanes · de 20 a 50 unidades')
+      await visible(p, 'Sin precio acordado para esa cantidad')
+      await p.getByLabel('Unidades').fill('30')
+      await p.getByText(/total \$\s?180\.000/).waitFor()
+      await visible(p, 'Menos de 20: sin precio acordado.')
+    })
+    await verificar('agregar nota interna', async () => {
+      await p.getByLabel('Nueva nota interna').fill('Paga a 15 días.')
+      await p.getByRole('button', { name: 'Agregar nota' }).click()
+      await visible(p, 'Nota guardada.')
+      await visible(p, 'Paga a 15 días.')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/10-cliente-escritorio.png` })
+
+    await verificar('regla pendiente: explica la duda y no deja aplicarla sola', async () => {
+      await p.goto(`${BASE}/clientes?vista=precios`)
+      await visible(p, 'Por confirmar')
+      await p.getByRole('button', { name: /Mínimo 30 helados semanales/ }).click()
+      await visible(p, /No está claro a qué precio ni a qué cliente/)
+      if (!(await p.getByLabel('Aplicar automáticamente en los pedidos').isDisabled())) throw new Error('el interruptor está activo')
+      await p.keyboard.press('Escape')
+    })
+    await verificar('una regla que se cruza con otra muestra aviso', async () => {
+      await p.goto(`${BASE}/clientes/4`)
+      await p.getByRole('button', { name: 'Regla' }).click()
+      await p.getByLabel('Nombre').fill('Jerónimo · promoción')
+      await p.getByLabel('Precio por unidad').fill('5000')
+      await visible(p, /se cruza con: Jerónimo · cualquier cantidad/)
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Regla de precio creada.')
+      const post = escrituras.find((e) => e.tabla === 'reglas_precio' && e.metodo === 'POST')
+      if (post?.cuerpo.cliente_id !== 4 || post.cuerpo.canal !== 'mayorista' || post.cuerpo.precio_unitario !== 5000) {
+        throw new Error(JSON.stringify(post))
+      }
+    })
+    await verificar('crear cliente lleva a su ficha', async () => {
+      await p.goto(`${BASE}/clientes`)
+      await p.getByRole('button', { name: 'Nuevo cliente' }).click()
+      await p.getByLabel('Nombre del negocio o cliente').fill('Hotel Llanero')
+      await p.getByLabel('Teléfono / WhatsApp').fill('310 555 0000')
+      await p.getByRole('button', { name: 'Crear cliente' }).click()
+      await p.waitForURL(/\/clientes\/5$/)
+      await visible(p, 'Sin precio acordado: cada pedido necesitará precio manual.')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'ventas@monet.test')
+    await verificar('operador de pedidos ve clientes sin editar ni notas internas', async () => {
+      await p.getByRole('heading', { name: /Andrés/ }).waitFor({ timeout: 5000 })
+      await p.goto(`${BASE}/clientes`)
+      await visible(p, 'Restaurante Pargo Rojo')
+      await noVisible(p, 'Nuevo cliente')
+      await p.goto(`${BASE}/clientes/1`)
+      await visible(p, 'Pargo Rojo · cualquier cantidad')
+      await noVisible(p, 'Notas internas')
+      if (await p.getByRole('button', { name: 'Editar' }).count()) throw new Error('ve Editar')
+      await p.goto(`${BASE}/productos`)
+      await visible(p, 'No tienes acceso a esta sección')
+    })
+    await contexto.close()
+  }
+  // =========================================================================
+  // Fase 2: pedidos internos
+  // =========================================================================
+  {
+    const contexto = await navegador.newContext({ ...movil, permissions: ['clipboard-read', 'clipboard-write'] })
+    const { escrituras } = await simularSupabase(contexto)
+    const p = await contexto.newPage()
+    await ingresar(p, 'ventas@monet.test')
+    await p.getByRole('heading', { name: /Andrés/ }).waitFor({ timeout: 5000 })
+
+    await verificar('pedidos vacío invita a crear el primero', async () => {
+      await p.goto(`${BASE}/pedidos`)
+      await visible(p, 'Aún no hay pedidos')
+    })
+    await verificar('nuevo pedido: precio acordado, precio manual y total', async () => {
+      await p.getByRole('link', { name: 'Nuevo pedido' }).click()
+      await p.getByLabel('Cliente', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Los Arrayanes' }).click()
+      await p.getByLabel('Unidades de Envuelto · Unidad').fill('10')
+      await visible(p, 'Sin precio acordado')
+      await p.getByRole('button', { name: 'Escribir precio' }).click()
+      await p.getByLabel('Precio manual de Envuelto · Unidad').fill('6500')
+      await p.getByLabel('Unidades de Quesadillo · Unidad').fill('30')
+      await p.getByText(/\$\s?6\.000 c\/u/).waitFor()
+      await p.getByText(/^\$\s?245\.000/).first().waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/11-nuevo-pedido-movil.png` })
+    await verificar('revisar y crear el pedido envía solo el precio manual', async () => {
+      await p.getByLabel('Nota interna (opcional)').fill('Cliente pide factura')
+      await p.getByRole('button', { name: 'Revisar pedido' }).click()
+      await p.getByRole('alertdialog').getByText(/Total: \$\s?245\.000/).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Crear pedido' }).click()
+      await p.waitForURL(/\/pedidos\/1$/)
+      await visible(p, 'Pedido #1 creado.')
+      const rpc = escrituras.find((e) => e.tabla === 'crear_pedido')
+      const [a, b] = rpc.cuerpo.p_lineas
+      if (a.precio_unitario !== 6500 || 'precio_unitario' in b || rpc.cuerpo.p_cliente_id !== 3) throw new Error(JSON.stringify(rpc.cuerpo))
+    })
+    await verificar('detalle: origen de cada precio y total del servidor', async () => {
+      await visible(p, /precio manual/)
+      await visible(p, /Los Arrayanes · de 20 a 50 unidades/)
+      await p.getByText(/^\$\s?245\.000$/).first().waitFor()
+      await visible(p, 'Cliente pide factura')
+    })
+    await verificar('cambiar estado con nota queda en el historial', async () => {
+      await p.getByRole('button', { name: 'Marcar como confirmado' }).click()
+      await p.getByLabel('Nota (opcional)').fill('Confirmado por WhatsApp')
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Marcar como confirmado' }).click()
+      await visible(p, 'Pedido #1: confirmado.')
+      await visible(p, 'Recibido → Confirmado')
+      await visible(p, '“Confirmado por WhatsApp”')
+    })
+    await verificar('cambiar la cantidad recalcula el precio por tramo (60 → $5.500)', async () => {
+      await p.getByRole('button', { name: 'Editar Quesadillo · Unidad' }).click()
+      await p.getByLabel('Unidades').fill('60')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Producto actualizado.')
+      await p.getByText(/^\$\s?395\.000$/).first().waitFor()
+      await visible(p, /Los Arrayanes · más de 50 unidades/)
+    })
+    await verificar('el resumen copiado no incluye notas internas', async () => {
+      await p.getByRole('button', { name: 'Copiar resumen' }).click()
+      await visible(p, 'Resumen copiado.')
+      const texto = await p.evaluate(() => navigator.clipboard.readText())
+      if (!texto.includes('Pedido #1 — Los Arrayanes') || !texto.includes('Total: $ 395.000')) throw new Error(texto)
+      if (texto.includes('factura') || texto.includes('Regla') || texto.includes('más de 50')) throw new Error(`filtra datos internos: ${texto}`)
+      const wa = await p.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')
+      if (!wa?.startsWith('https://wa.me/?text=')) throw new Error(wa)
+    })
+    await p.screenshot({ path: `${CAPTURAS}/12-detalle-pedido-movil.png`, fullPage: true })
+    await verificar('cancelar exige motivo y cierra el pedido', async () => {
+      await p.getByRole('button', { name: 'Otro estado' }).click()
+      await p.getByRole('menuitem', { name: 'Cancelado' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar pedido' }).click()
+      await visible(p, 'Escribe el motivo de la cancelación.')
+      await p.getByLabel('Motivo (obligatorio)').fill('El cliente aplazó el evento')
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar pedido' }).click()
+      await visible(p, 'Pedido cerrado: los productos y precios ya no cambian.')
+      if (await p.getByRole('button', { name: 'Producto', exact: true }).count()) throw new Error('aún deja agregar productos')
+    })
+    await verificar('lista: los cancelados salen de "Activos"', async () => {
+      await p.goto(`${BASE}/pedidos`)
+      await visible(p, 'No hay pedidos con este filtro.')
+      await p.getByRole('button', { name: /^Todos/ }).click()
+      await visible(p, '#1 · Los Arrayanes')
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Fase 2: portal mayorista
+  // =========================================================================
+  {
+    const { contexto, p, escrituras } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'pargo@monet.test')
+    await p.waitForURL(`${BASE}/portal`)
+    await verificar('portal sin pedidos invita a pedir', async () => {
+      await visible(p, 'Aún no tienes pedidos')
+      await p.getByRole('link', { name: 'Hacer un pedido' }).click()
+      await p.waitForURL(/\/portal\/nuevo$/)
+    })
+    await verificar('el mayorista ve su precio acordado al pedir', async () => {
+      await p.getByLabel('Unidades de Envuelto · Unidad').fill('12')
+      await p.getByText(/\$\s?5\.000 c\/u/).first().waitFor()
+      await p.getByText(/^\$\s?60\.000/).first().waitFor()
+      if (await p.getByRole('button', { name: /Escribir precio|Cambiar precio/ }).count()) throw new Error('puede poner precio')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/13-portal-nuevo-movil.png` })
+    await verificar('enviar pedido y verlo como recibido', async () => {
+      await p.getByRole('button', { name: 'Revisar pedido' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Enviar pedido' }).click()
+      await p.waitForURL(/\/portal\/pedidos\/1$/)
+      await visible(p, 'Recibido')
+      await p.getByText(/^\$\s?60\.000$/).first().waitFor()
+      const rpc = escrituras.find((e) => e.tabla === 'crear_pedido_portal')
+      if (JSON.stringify(rpc.cuerpo.p_lineas) !== '[{"presentacion_id":1,"cantidad":12}]') throw new Error(JSON.stringify(rpc.cuerpo))
+    })
+    await verificar('cancelar su pedido mientras está recibido', async () => {
+      await p.getByRole('button', { name: 'Cancelar pedido' }).click()
+      await p.getByLabel('Motivo (opcional)').fill('Me equivoqué de cantidad')
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Sí, cancelar' }).click()
+      await visible(p, 'Pedido #1 cancelado.')
+      await visible(p, '“Me equivoqué de cantidad”')
+      if (await p.getByRole('button', { name: 'Cancelar pedido' }).count()) throw new Error('sigue mostrando Cancelar')
+    })
+    await verificar('el pedido cancelado aparece en "Anteriores"', async () => {
+      await p.goto(`${BASE}/portal`)
+      await visible(p, 'Anteriores')
+      await visible(p, '#1')
+    })
+    await verificar('el mayorista no entra a los pedidos internos', async () => {
+      await p.goto(`${BASE}/pedidos/1`)
+      await visible(p, 'No tienes acceso a esta sección')
+    })
+    await contexto.close()
+  }
+  // =========================================================================
+  // Fase 3: inventario y producción
+  // =========================================================================
+  {
+    const { contexto, p, escrituras, db } = await nuevoContexto(navegador, movil)
+    // Receta del Envuelto con rendimiento y cantidad de arequipe (lo haría la administración).
+    db.recetas[0].rendimiento_cantidad = 40
+    Object.assign(db.receta_lineas.find((l) => l.receta_id === 1 && l.insumo_id === 3), { cantidad: 2, unidad: 'kg' })
+    db.insumos.find((i) => i.nombre === 'Arequipe').unidad_base = 'g'
+
+    await ingresar(p, 'bodega@monet.test')
+    await p.getByRole('heading', { name: /Marta/ }).waitFor({ timeout: 5000 })
+
+    await verificar('inventario muestra producto, insumos y los que no tienen unidad', async () => {
+      await p.goto(`${BASE}/inventario`)
+      await visible(p, 'Producto terminado')
+      await visible(p, '15 sin unidad de inventario')
+      await noVisible(p, 'Configurar')
+    })
+    await verificar('entrada en kilos se guarda en gramos', async () => {
+      await p.getByRole('button', { name: 'Entrada' }).first().click()
+      await p.getByLabel('Producto o insumo').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Arequipe' }).click()
+      await p.getByLabel('Cantidad que entra').fill('5')
+      await p.getByLabel('Unidad', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'kilogramos' }).click()
+      await p.getByText(/0 g.*5\.000 g/).first().waitFor()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Entrada guardada: Arequipe +5.000 g.')
+      const post = escrituras.find((e) => e.tabla === 'movimientos_inventario')
+      if (post?.cuerpo.cantidad !== 5000 || post.cuerpo.tipo !== 'entrada' || !post.cuerpo.client_uuid) throw new Error(JSON.stringify(post))
+    })
+    await verificar('producción: vista previa de lo que se descuenta y lo que no', async () => {
+      await p.getByRole('button', { name: 'Registrar producción' }).first().click()
+      await p.getByLabel('Producto').click()
+      await p.getByRole('listbox').getByRole('option', { name: /Envuelto/ }).click()
+      await p.getByLabel('Unidades producidas').fill('20')
+      await visible(p, 'Se descuenta:')
+      await p.getByText(/−1\.000 g/).waitFor()
+      await visible(p, 'Leche: falta la cantidad en la receta')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/14-produccion-movil.png`, fullPage: true })
+    await verificar('producción exige decir quién hizo los procesos', async () => {
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Indica quién hizo los procesos.')
+      await p.getByRole('radio', { name: /La dueña/ }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText(/existencia 0 und/).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Registrar producción' }).click()
+      await visible(p, /Producción registrada: \+20 Envuelto\. Se descontaron 1 insumos; 9 no/)
+      const rpc = escrituras.find((e) => e.tabla === 'registrar_produccion')
+      if (rpc?.cuerpo.p_procesos_por !== 'propios' || !rpc.cuerpo.p_client_uuid) throw new Error(JSON.stringify(rpc))
+      await p.getByText(/^20 und$/).first().waitFor()
+      await p.getByText(/^4\.000 g$/).first().waitFor()
+    })
+    await verificar('merma desde el producto: motivo obligatorio y existencia antes/después', async () => {
+      await p.getByRole('button', { name: /Envuelto · Unidad/ }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Merma' }).click()
+      await p.getByLabel('Cantidad perdida').fill('2')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Elige el motivo de la merma.')
+      await p.getByRole('radio', { name: 'Se derritió' }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText(/20 und → 18 und/).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Merma guardada: Envuelto −2 und.')
+      const merma = escrituras.findLast((e) => e.tabla === 'movimientos_inventario')
+      if (merma.cuerpo.cantidad !== -2 || merma.cuerpo.motivo !== 'Se derritió') throw new Error(JSON.stringify(merma.cuerpo))
+    })
+    await verificar('ajuste por conteo guarda solo la diferencia', async () => {
+      await p.getByRole('button', { name: 'Ajustar por conteo' }).first().click()
+      await p.getByLabel('Producto o insumo').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Arequipe' }).click()
+      await p.getByLabel('Cantidad contada').fill('4000')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'no hay nada que ajustar')
+      await p.getByLabel('Cantidad contada').fill('3900')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Ajuste guardado: Arequipe −100 g.')
+      const ajuste = escrituras.findLast((e) => e.tabla === 'movimientos_inventario')
+      if (ajuste.cuerpo.tipo !== 'ajuste' || ajuste.cuerpo.cantidad !== -100 || ajuste.cuerpo.motivo !== 'Conteo físico') throw new Error(JSON.stringify(ajuste.cuerpo))
+    })
+    await verificar('movimientos: historial con filtros', async () => {
+      await p.getByRole('tab', { name: 'Movimientos' }).click()
+      await visible(p, 'Consumo en producción')
+      await p.getByRole('button', { name: 'Mermas' }).click()
+      await visible(p, 'Se derritió')
+      await noVisible(p, 'Consumo en producción')
+    })
+    await verificar('alerta cuando el producto baja del mínimo', async () => {
+      db.presentaciones[0].stock_minimo = 30
+      await p.goto(`${BASE}/inventario`)
+      await visible(p, '1 alerta de inventario')
+      await visible(p, 'Bajo el mínimo')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/15-inventario-movil.png`, fullPage: true })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    db.pedidos.push({ id: 1, cliente_id: 1, fecha_pedido: '2026-12-01T15:00:00Z', fecha_solicitada: null, estado: 'confirmado', notas: null, origen: 'interno', total: 150000, precio_pendiente: false })
+    db.pedido_lineas.push({ id: 1, pedido_id: 1, presentacion_id: 1, cantidad: 30, precio_unitario: 5000, precio_manual: false, regla_precio_id: 2, subtotal: 150000 })
+    db.movimientos_inventario.push({ id: 1, fecha: '2026-12-01', tipo: 'produccion', presentacion_id: 1, insumo_id: null, cantidad: 12, motivo: null, produccion_id: 1, pedido_id: null, client_uuid: null, creado_en: '2026-12-01T12:00:00Z' })
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('por producir: 30 pedidos − 12 en existencia = 18', async () => {
+      await p.goto(`${BASE}/inventario`)
+      await visible(p, 'Por producir: 18')
+    })
+    await verificar('entregar el pedido descuenta el producto', async () => {
+      await p.goto(`${BASE}/pedidos/1`)
+      await p.getByRole('button', { name: 'Otro estado' }).click()
+      await p.getByRole('menuitem', { name: 'Entregado' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Pedido #1: entregado.')
+      await p.goto(`${BASE}/inventario`)
+      await p.getByText(/^[-−]18 und$/).first().waitFor()
+      await visible(p, 'existencia negativa')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'feria@monet.test')
+    await verificar('sin permisos de inventario no se entra al inventario', async () => {
+      await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
+      await p.goto(`${BASE}/inventario`)
+      await visible(p, 'No tienes acceso a esta sección')
+    })
+    await contexto.close()
+  }
+  // =========================================================================
+  // Fase 4: ingresos, gastos y comprobantes
+  // =========================================================================
+  {
+    const contexto = await navegador.newContext({ ...movil, acceptDownloads: true })
+    const { escrituras, control } = await simularSupabase(contexto)
+    const p = await contexto.newPage()
+    const pdf = { name: 'factura-arequipe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 factura') }
+    await ingresar(p, 'caja@monet.test')
+    await p.getByRole('heading', { name: /Sofía/ }).waitFor({ timeout: 5000 })
+
+    await verificar('finanzas vacío del periodo', async () => {
+      await p.goto(`${BASE}/finanzas`)
+      await visible(p, 'Sin registros en este periodo')
+      await visible(p, 'solo tus registros')
+    })
+    await verificar('el formulario pide categoría y método de pago', async () => {
+      await p.getByRole('button', { name: 'Ingreso', exact: true }).click()
+      await p.getByLabel('Valor', { exact: true }).fill('150000')
+      await p.getByLabel('Concepto', { exact: true }).fill('Venta de mostrador')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Elige la categoría.')
+      await visible(p, 'Elige cómo se pagó.')
+      await p.getByLabel('Categoría', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Otros ingresos' }).click()
+      await p.getByLabel('Método de pago').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Nequi' }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText('Ingreso (entra dinero)').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Ingreso guardado: \$\s?150\.000 · Otros ingresos\./)
+    })
+    await verificar('gasto con comprobante: confirma, sube a su carpeta y lo enlaza', async () => {
+      await p.getByRole('button', { name: 'Gasto', exact: true }).click()
+      await p.getByLabel('Valor', { exact: true }).fill('90000')
+      await p.getByLabel('Concepto', { exact: true }).fill('Arequipe 5 kg')
+      await p.getByLabel('Categoría', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Insumos' }).click()
+      await p.getByLabel('Método de pago').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Efectivo' }).click()
+      await p.locator('input[type=file]').setInputFiles(pdf)
+      await visible(p, 'factura-arequipe.pdf')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText('Gasto (sale dinero)').waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/16-confirmar-gasto-movil.png` })
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar y subir comprobante' }).click()
+      await visible(p, /Gasto guardado: \$\s?90\.000 · Insumos\./)
+      const subida = escrituras.find((e) => e.metodo === 'UPLOAD')
+      if (!subida?.cuerpo.ruta.startsWith('00000000-0000-0000-0000-0000000000a1/') || !subida.cuerpo.ruta.endsWith('.pdf')) throw new Error(JSON.stringify(subida))
+      const enlace = escrituras.find((e) => e.tabla === 'movimientos_financieros' && e.metodo === 'PATCH')
+      if (enlace?.cuerpo.comprobante_path !== subida.cuerpo.ruta) throw new Error(JSON.stringify(enlace))
+      await p.getByLabel('Con comprobante').waitFor()
+    })
+    await verificar('resumen del periodo: ingresos, gastos y diferencia', async () => {
+      await p.getByText(/^\$\s?150\.000$/).first().waitFor()
+      await p.getByText(/^\$\s?60\.000$/).first().waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/17-finanzas-movil.png`, fullPage: true })
+    await verificar('filtro por tipo', async () => {
+      await p.getByRole('button', { name: 'Gastos', exact: true }).click()
+      await visible(p, 'Arequipe 5 kg')
+      await noVisible(p, 'Venta de mostrador')
+      await p.getByRole('button', { name: 'Todos', exact: true }).click()
+    })
+    await verificar('exportar CSV listo para Excel', async () => {
+      const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar a Excel (CSV)' }).click()])
+      if (!descarga.suggestedFilename().startsWith('monet-ingresos-gastos-')) throw new Error(descarga.suggestedFilename())
+      const texto = (await (await import('node:fs/promises')).readFile(await descarga.path())).toString('utf8')
+      if (!texto.startsWith('﻿Fecha;Tipo;Categoría') || !texto.includes(';Arequipe 5 kg;-90000;Efectivo;;;Sí')) throw new Error(texto)
+    })
+    await verificar('ver comprobante abre un enlace firmado temporal', async () => {
+      await p.getByRole('button', { name: /Arequipe 5 kg/ }).click()
+      const [pestana] = await Promise.all([contexto.waitForEvent('page'), p.getByRole('button', { name: 'Ver comprobante' }).click()])
+      await pestana.waitForURL(/\/storage\/v1\/object\/sign\/comprobantes\/00000000-0000-0000-0000-0000000000a1\/.+\.pdf\?token=/)
+      await pestana.close()
+      if (await p.getByRole('button', { name: 'Eliminar' }).count()) throw new Error('caja ve Eliminar')
+      await p.keyboard.press('Escape')
+    })
+    await verificar('si el comprobante no sube, el gasto queda y se avisa sin fingir éxito', async () => {
+      control.fallarSubidas = true
+      await p.getByRole('button', { name: 'Gasto', exact: true }).click()
+      await p.getByLabel('Valor', { exact: true }).fill('12000')
+      await p.getByLabel('Concepto', { exact: true }).fill('Hielo')
+      await p.getByLabel('Categoría', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Otros gastos' }).click()
+      await p.getByLabel('Método de pago').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Efectivo' }).click()
+      await p.locator('input[type=file]').setInputFiles({ ...pdf, name: 'hielo.pdf' })
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar y subir comprobante' }).click()
+      await visible(p, 'El comprobante NO se pudo subir')
+      control.fallarSubidas = false
+      await p.getByRole('button', { name: /Hielo/ }).click()
+      await visible(p, 'Sin comprobante.')
+      await p.locator('input[type=file]').setInputFiles({ ...pdf, name: 'hielo.pdf' })
+      await p.getByRole('button', { name: 'Subir comprobante' }).click()
+      await visible(p, 'Comprobante guardado.')
+    })
+    await verificar('rechaza archivos que no son foto o PDF', async () => {
+      await p.getByRole('button', { name: 'Gasto', exact: true }).click()
+      await p.locator('input[type=file]').setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+      await visible(p, 'Usa una foto (JPG, PNG, WEBP, HEIC) o un PDF.')
+      await p.keyboard.press('Escape')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    db.pedidos.push({ id: 1, cliente_id: 1, fecha_pedido: '2026-12-01T15:00:00Z', fecha_solicitada: null, estado: 'entregado', notas: null, origen: 'interno', total: 150000, precio_pendiente: false })
+    db.pedido_lineas.push({ id: 1, pedido_id: 1, presentacion_id: 1, cantidad: 30, precio_unitario: 5000, precio_manual: false, regla_precio_id: 2, subtotal: 150000 })
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('pago de un pedido: saldo, formulario prellenado y "Pagado"', async () => {
+      await p.goto(`${BASE}/pedidos/1`)
+      await p.getByText(/Saldo \$\s?150\.000/).waitFor()
+      await p.getByRole('button', { name: 'Pago', exact: true }).click()
+      await p.waitForURL(/\/finanzas/)
+      if ((await p.getByLabel('Concepto', { exact: true }).inputValue()) !== 'Pago pedido #1 · Restaurante Pargo Rojo') throw new Error('concepto sin prellenar')
+      if (nbsp(await p.getByLabel('Valor', { exact: true }).inputValue()) !== '150.000') throw new Error(await p.getByLabel('Valor', { exact: true }).inputValue())
+      await p.getByLabel('Método de pago').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Transferencia' }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText('Ventas a mayoristas').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Ingreso guardado/)
+      await p.goto(`${BASE}/pedidos/1`)
+      await visible(p, 'Pagado')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'ventas@monet.test')
+    await verificar('sin permiso de finanzas: no hay pagos ni acceso a finanzas', async () => {
+      await p.getByRole('heading', { name: /Andrés/ }).waitFor({ timeout: 5000 })
+      await p.goto(`${BASE}/finanzas`)
+      await visible(p, 'No tienes acceso a esta sección')
+    })
+    await contexto.close()
+  }
+  // =========================================================================
+  // Fase 5: ferias y eventos, con ventas sin conexión
+  // =========================================================================
+  const sembrarEvento = (db) => {
+    db.eventos.push({ id: 1, nombre: 'Feria del Llano', lugar: 'Villavicencio', fecha_inicio: '2026-11-29', fecha_fin: null, estado: 'en_curso', nota: null })
+    db.evento_productos.push({ evento_id: 1, presentacion_id: 1, precio_unitario: 8000 }, { evento_id: 1, presentacion_id: 2, precio_unitario: 8000 })
+  }
+  const estadoGlobal = (p) => p.getByRole('status').filter({ has: p.locator('a, span') }).first()
+
+  {
+    const { contexto, p, escrituras, db } = await nuevoContexto(navegador, movil)
+    sembrarEvento(db)
+    await ingresar(p, 'feria@monet.test')
+    await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
+
+    await verificar('preparar el evento para usarlo sin conexión', async () => {
+      await p.goto(`${BASE}/ferias`)
+      await visible(p, 'Feria del Llano')
+      await visible(p, 'No preparado en este dispositivo')
+      await p.getByRole('button', { name: 'Preparar sin conexión' }).click()
+      await visible(p, 'Evento listo para vender sin conexión en este dispositivo.')
+      await visible(p, 'Listo sin conexión')
+    })
+    await verificar('venta rápida con conexión: un cobro, dos productos, mismo grupo', async () => {
+      await p.getByRole('link', { name: /Feria del Llano/ }).click()
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Agregar Quesadillo · Unidad/ }).click()
+      await p.getByRole('button', { name: /Cobrar \$\s?24\.000/ }).click()
+      await visible(p, /Venta de \$\s?24\.000 registrada; enviando/)
+      await p.getByText('2 Envuelto + 1 Quesadillo').waitFor()
+      await p.getByText('Guardada', { exact: true }).first().waitFor({ timeout: 10000 })
+      const ventas = escrituras.filter((e) => e.tabla === 'evento_ventas')
+      if (ventas.length !== 2 || ventas[0].cuerpo.grupo !== ventas[1].cuerpo.grupo || ventas.some((v) => v.cuerpo.precio_unitario !== 8000 || !v.cuerpo.client_uuid)) {
+        throw new Error(JSON.stringify(ventas.map((v) => v.cuerpo)))
+      }
+    })
+    await verificar('sin conexión: la venta queda pendiente y se avisa', async () => {
+      await contexto.setOffline(true)
+      await visible(p, 'Sin conexión: puedes seguir vendiendo')
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Cobrar \$\s?8\.000/ }).click()
+      await visible(p, /guardada en este dispositivo/)
+      await visible(p, 'Pendiente de sincronizar')
+      await p.getByText('Sin conexión · 1 pendiente').waitFor()
+    })
+    await verificar('gasto del evento sin conexión', async () => {
+      await p.getByRole('tab', { name: 'Gastos' }).click()
+      await p.getByRole('button', { name: 'Registrar gasto del evento' }).click()
+      await p.getByLabel('Valor', { exact: true }).fill('12000')
+      await p.getByLabel('Concepto', { exact: true }).fill('Hielo')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar gasto' }).click()
+      await visible(p, 'Gasto guardado en este dispositivo')
+      await p.getByText('Sin conexión · 2 pendientes').waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/18-feria-sin-conexion-movil.png`, fullPage: true })
+    await verificar('cerrar sesión con pendientes pide confirmación', async () => {
+      await p.getByRole('button', { name: 'Más' }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Cerrar sesión' }).click()
+      await p.getByRole('alertdialog').getByText('Tienes 2 registros sin enviar').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
+      await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
+      await p.keyboard.press('Escape')
+      await p.getByRole('dialog').waitFor({ state: 'hidden' })
+    })
+    await verificar('al volver la señal se sincroniza solo', async () => {
+      await contexto.setOffline(false)
+      await p.getByText('Guardado', { exact: true }).first().waitFor({ timeout: 15000 })
+      const gasto = escrituras.find((e) => e.tabla === 'movimientos_financieros' && e.metodo === 'POST')
+      if (gasto?.cuerpo.evento_id !== 1 || gasto.cuerpo.valor !== 12000 || !gasto.cuerpo.client_uuid) throw new Error(JSON.stringify(gasto))
+      if (escrituras.filter((e) => e.tabla === 'evento_ventas').length !== 3) throw new Error('faltan ventas')
+      await noVisible(p, 'Pendiente de sincronizar')
+    })
+    await verificar('si el servidor rechaza una venta, queda "Falló" con el motivo y se puede descartar', async () => {
+      await p.getByRole('tab', { name: 'Ventas' }).click()
+      await contexto.setOffline(true)
+      await p.getByRole('button', { name: /Agregar Quesadillo · Unidad/ }).click()
+      await p.getByRole('button', { name: /Cobrar \$\s?8\.000/ }).click()
+      db.evento_productos.find((x) => x.presentacion_id === 2).precio_unitario = 9000
+      await contexto.setOffline(false)
+      await visible(p, /El precio de Quesadillo en el evento cambió \(ahora \$\s?9\.000\)/)
+      await p.getByText('1 registro falló').waitFor()
+      await p.getByRole('button', { name: 'Descartar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Quitar venta' }).click()
+      await visible(p, 'Venta quitada del dispositivo.')
+      await p.getByText('Guardado', { exact: true }).first().waitFor({ timeout: 10000 })
+    })
+    await verificar('cuadre por método de pago', async () => {
+      await p.getByRole('tab', { name: 'Cuadre' }).click()
+      await p.getByRole('tabpanel').getByText(/^\$\s?32\.000$/).first().waitFor()
+    })
+    await contexto.close()
+  }
+
+  {
+    // Con service worker: la app abre y vende aunque se recargue sin señal.
+    const contexto = await navegador.newContext({ ...movil, serviceWorkers: 'allow' })
+    const { db, escrituras } = await simularSupabase(contexto)
+    sembrarEvento(db)
+    const p = await contexto.newPage()
+    await ingresar(p, 'feria@monet.test')
+    await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
+    await p.goto(`${BASE}/ferias/1`)
+    await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).waitFor()
+    await p.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+    await verificar('modo avión: recargar la app abre el evento y deja vender', async () => {
+      await contexto.setOffline(true)
+      await p.reload()
+      await p.getByRole('heading', { name: 'Feria del Llano' }).waitFor({ timeout: 10000 })
+      await visible(p, 'Sin conexión: puedes seguir vendiendo')
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Cobrar \$\s?8\.000/ }).click()
+      await visible(p, 'Pendiente de sincronizar')
+    })
+    await verificar('modo avión: al volver la señal se envía lo vendido', async () => {
+      await contexto.setOffline(false)
+      await p.getByText('Guardada', { exact: true }).first().waitFor({ timeout: 20000 })
+      if (!escrituras.some((e) => e.tabla === 'evento_ventas')) throw new Error('no llegó la venta')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    sembrarEvento(db)
+    const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+    db.evento_ventas.push(
+      { id: 1, evento_id: 1, presentacion_id: 1, cantidad: 2, precio_unitario: 8000, total: 16000, metodo_pago_id: 1, vendido_en: `${hoy}T10:00:00-05:00`, client_uuid: 'v1', grupo: 'g1' },
+      { id: 2, evento_id: 1, presentacion_id: 2, cantidad: 1, precio_unitario: 8000, total: 8000, metodo_pago_id: 2, vendido_en: `${hoy}T11:00:00-05:00`, client_uuid: 'v2', grupo: 'g2' },
+    )
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('la utilidad no se inventa si no hay costos confirmados', async () => {
+      await p.goto(`${BASE}/ferias/1`)
+      await visible(p, 'Sin calcular: ningún producto vendido tiene costo confirmado')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/19-evento-admin-escritorio.png` })
+    await verificar('las ventas de ferias se suman a los ingresos', async () => {
+      await p.goto(`${BASE}/finanzas`)
+      await visible(p, 'Ventas en Feria del Llano')
+      await visible(p, '2 und · Efectivo · venta de feria')
+      await visible(p, /Incluye \$\s?24\.000 de ventas en ferias/)
+    })
+    await verificar('crear evento lleva a su página con la lista de precios', async () => {
+      await p.goto(`${BASE}/ferias`)
+      await p.getByRole('button', { name: 'Nuevo evento' }).click()
+      await p.getByLabel('Nombre').fill('Feria de Navidad')
+      await p.getByRole('button', { name: 'Crear evento' }).click()
+      await p.waitForURL(/\/ferias\/2$/)
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad a \$\s?8\.000/ }).waitFor()
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Fase 6: inicio, informes y ajustes
+  // =========================================================================
+  const sembrarVentas = (db) => {
+    const ahora = new Date().toISOString()
+    db.eventos.push({ id: 1, nombre: 'Feria del Llano', lugar: null, fecha_inicio: '2026-11-29', fecha_fin: null, estado: 'en_curso', nota: null })
+    db.pedidos.push(
+      { id: 1, cliente_id: 1, fecha_pedido: ahora, fecha_solicitada: null, estado: 'entregado', notas: null, origen: 'interno', total: 150000, precio_pendiente: false },
+      { id: 2, cliente_id: 3, fecha_pedido: ahora, fecha_solicitada: '2026-11-20', estado: 'confirmado', notas: null, origen: 'portal', total: 180000, precio_pendiente: false },
+    )
+    db.pedido_lineas.push(
+      { id: 1, pedido_id: 1, presentacion_id: 1, cantidad: 30, precio_unitario: 5000, precio_manual: false, regla_precio_id: 2, subtotal: 150000 },
+      { id: 2, pedido_id: 2, presentacion_id: 2, cantidad: 30, precio_unitario: 6000, precio_manual: false, regla_precio_id: 4, subtotal: 180000 },
+    )
+    db.pedido_historial.push(
+      { id: 1, pedido_id: 1, estado_anterior: null, estado_nuevo: 'recibido', nota: null, creado_en: ahora },
+      { id: 2, pedido_id: 1, estado_anterior: 'listo', estado_nuevo: 'entregado', nota: null, creado_en: ahora },
+    )
+    db.evento_ventas.push({ id: 1, evento_id: 1, presentacion_id: 1, cantidad: 3, precio_unitario: 8000, total: 24000, metodo_pago_id: 1, vendido_en: ahora, client_uuid: 'v1', grupo: 'g1' })
+    db.bitacora.push({ id: 1, tabla: 'pedidos', registro_id: '1', accion: 'update', usuario: '00000000-0000-0000-0000-00000000000a', datos: { estado: 'entregado' }, creado_en: ahora })
+  }
+
+  {
+    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, escritorio)
+    sembrarVentas(db)
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('inicio: ventas del mes (pedidos entregados + ferias) y margen sin inventar', async () => {
+      await p.getByRole('link', { name: /^Ventas/ }).getByText(/^\$\s?174\.000$/).waitFor({ timeout: 8000 })
+      await visible(p, /Pedidos \$\s?150\.000 · Ferias \$\s?24\.000/)
+      await p.getByRole('link', { name: /Margen estimado/ }).getByText('Sin calcular').waitFor()
+    })
+    await verificar('inicio: pedidos pendientes con vencidos, por producir y ferias', async () => {
+      await visible(p, '1 activo · 1 vencido')
+      await visible(p, /#2 · Los Arrayanes/)
+      await visible(p, 'Faltan 30')
+      await p.getByRole('link', { name: 'Feria del Llano' }).waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/20-inicio-admin-escritorio.png`, fullPage: true })
+
+    await verificar('informes: totales, gráfica con leyenda y tooltip por teclado', async () => {
+      await p.goto(`${BASE}/informes`)
+      await p.getByText(/^\$\s?174\.000$/).first().waitFor()
+      const grafica = p.getByRole('group', { name: 'Ventas por día' })
+      await grafica.waitFor()
+      await p.getByText('Pedidos', { exact: true }).first().waitFor()
+      const columna = grafica.getByRole('img').filter({ hasText: '' }).nth(new Date().getDate() - 1)
+      await columna.focus()
+      const tip = p.getByRole('tooltip')
+      await tip.getByText(/^\$\s?174\.000$/).waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/21-informe-ventas-escritorio.png`, fullPage: true })
+    await verificar('informes: vista de tabla y rankings', async () => {
+      await p.getByRole('button', { name: 'Ver tabla' }).click()
+      await p.getByRole('columnheader', { name: 'Ferias' }).waitFor()
+      await p.getByRole('button', { name: 'Ver gráfica' }).click()
+      await p.getByRole('img', { name: /Envuelto · Unidad: \$\s?174\.000/ }).waitFor()
+      await p.getByRole('img', { name: /Restaurante Pargo Rojo: \$\s?150\.000/ }).waitFor()
+    })
+    await verificar('informes: exportar detalle de ventas', async () => {
+      const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar detalle a Excel (CSV)' }).click()])
+      const texto = (await (await import('node:fs/promises')).readFile(await d.path())).toString('utf8')
+      if (!texto.includes(';Pedido;#1;Restaurante Pargo Rojo;;Envuelto · Unidad;30;150000;No') || !texto.includes(';Feria;;;Feria del Llano;')) throw new Error(texto)
+    })
+    await verificar('informes: margen dice qué quedó fuera por falta de costos', async () => {
+      await p.getByRole('tab', { name: 'Margen' }).click()
+      await visible(p, /33 unidades \(\$\s?174\.000 en ventas\) no tienen costo confirmado/)
+    })
+    await verificar('informes: actividad con nombre de quien hizo el cambio', async () => {
+      await p.getByRole('tab', { name: 'Actividad' }).click()
+      await visible(p, 'cambió Pedido #1 (estado: entregado)')
+      await p.getByText('Dueña Monet', { exact: true }).first().waitFor()
+    })
+
+    await verificar('ajustes: invitar usuario y error si el correo ya existe', async () => {
+      await p.goto(`${BASE}/ajustes`)
+      await visible(p, 'Laura Feria')
+      await p.getByRole('button', { name: 'Invitar usuario' }).click()
+      await p.getByLabel('Correo').fill('nueva@monet.test')
+      await p.getByLabel('Nombre', { exact: true }).fill('Camila Ventas')
+      await p.getByLabel(/^Pedidos/).click()
+      await p.getByRole('button', { name: 'Enviar invitación' }).click()
+      await visible(p, 'Invitación enviada a nueva@monet.test.')
+      await visible(p, 'Camila Ventas')
+      const fn = escrituras.find((e) => e.tabla === 'gestionar-usuarios')
+      if (fn?.cuerpo.accion !== 'invitar' || fn.cuerpo.rol !== 'operador' || fn.cuerpo.permisos.pedidos !== true) throw new Error(JSON.stringify(fn))
+      await p.getByRole('button', { name: 'Invitar usuario' }).click()
+      await p.getByLabel('Correo').fill('feria@monet.test')
+      await p.getByRole('button', { name: 'Enviar invitación' }).click()
+      await visible(p, 'Ya existe una cuenta con ese correo.')
+      await p.keyboard.press('Escape')
+    })
+    await verificar('ajustes: cambiar permisos de una cuenta', async () => {
+      await p.getByRole('button', { name: 'Editar Laura Feria' }).click()
+      await p.getByLabel(/^Inventario/).click()
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Cuenta actualizada. Los cambios aplican de inmediato.')
+      const patch = escrituras.find((e) => e.tabla === 'perfiles')
+      if (patch?.cuerpo.perm_inventario !== true || patch.cuerpo.perm_ferias !== true) throw new Error(JSON.stringify(patch))
+    })
+    await verificar('ajustes: no se puede desactivar la propia cuenta', async () => {
+      await p.getByRole('button', { name: 'Editar Dueña Monet' }).click()
+      if (!(await p.getByLabel(/Cuenta activa/).isDisabled())) throw new Error('se puede desactivar a sí misma')
+      await p.keyboard.press('Escape')
+    })
+    await verificar('ajustes: nuevo estado de pedido y método de pago', async () => {
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Agregar' }).first().click()
+      await p.getByLabel('Nombre').fill('En camino')
+      await visible(p, 'Código interno: en_camino')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Estado guardado.')
+      const post = escrituras.find((e) => e.tabla === 'estados_pedido')
+      if (post?.cuerpo.codigo !== 'en_camino') throw new Error(JSON.stringify(post))
+      await p.getByRole('button', { name: 'Agregar' }).nth(2).click()
+      await p.getByLabel('Nombre').fill('Bold')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Método de pago guardado.')
+      const metodo = escrituras.find((e) => e.tabla === 'metodos_pago')
+      if (metodo?.cuerpo.nombre !== 'Bold' || 'id' in metodo.cuerpo) throw new Error(JSON.stringify(metodo))
+    })
+    await verificar('ajustes: datos del negocio', async () => {
+      await p.getByRole('tab', { name: 'Negocio' }).click()
+      await p.getByLabel('NIT (opcional)').fill('900.123.456-7')
+      await p.getByRole('button', { name: 'Guardar', exact: true }).click()
+      await visible(p, 'Datos del negocio guardados.')
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    sembrarVentas(db)
+    await ingresar(p, 'feria@monet.test')
+    await verificar('inicio del operador de ferias: sin cifras del negocio, con sus eventos', async () => {
+      await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
+      await p.getByRole('link', { name: 'Feria del Llano' }).waitFor()
+      await noVisible(p, 'Margen estimado')
+      await noVisible(p, 'Pedidos pendientes')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/22-inicio-operador-movil.png` })
+    await contexto.close()
+  }
+
+} finally {
+  await navegador.close()
+  servidor.kill()
+}
+
+console.log(fallos ? `\n${fallos} prueba(s) fallaron` : '\nTodas las pruebas de interfaz pasaron')
+process.exit(fallos ? 1 : 0)

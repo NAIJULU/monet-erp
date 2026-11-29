@@ -1,0 +1,17 @@
+# Cabeceras para Cloudflare Pages.
+# El service worker y el manifiesto se revisan siempre, para que las
+# actualizaciones lleguen; los archivos con huella en el nombre se guardan un año.
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/workbox-*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=()

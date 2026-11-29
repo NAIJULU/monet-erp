@@ -1,0 +1,352 @@
+import { Download } from 'lucide-react'
+import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
+import { contar } from '@/lib/texto'
+import { BarrasRanking } from '@/components/graficas/BarrasRanking'
+import { ColumnasApiladas, type PuntoColumnas } from '@/components/graficas/ColumnasApiladas'
+import { InsigniaCosto } from '@/components/Insignias'
+import { SelectorPeriodo, rangoDe, type PeriodoExtendido } from '@/components/SelectorPeriodo'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { costosPorPresentacion } from '@/lib/costos'
+import { formatoCosto, formatoFecha, formatoFechaHora, formatoNumero, formatoPesos } from '@/lib/formato'
+import { margenPorProducto, ranking, resumenVentas, valorInventario, ventasPorPeriodo, type FilaVenta } from '@/lib/informes'
+import { formatoCantidad } from '@/lib/inventario'
+import { useCatalogo, useInsumos } from '@/lib/queries/catalogo'
+import { usePerfiles } from '@/lib/queries/ajustes'
+import { useBitacora, useInformeVentas, type RegistroBitacora } from '@/lib/queries/informes'
+import { useExistencias } from '@/lib/queries/inventario'
+import { cn } from '@/lib/utils'
+
+const SERIES = [
+  { clave: 'mayorista', nombre: 'Pedidos', color: 'var(--serie-pedidos)' },
+  { clave: 'feria', nombre: 'Ferias', color: 'var(--serie-ferias)' },
+]
+
+const porcentaje = (p: number | null) =>
+  p === null ? '—' : new Intl.NumberFormat('es-CO', { style: 'percent', maximumFractionDigits: 0 }).format(p)
+
+export function Informes() {
+  const [params, setParams] = useSearchParams()
+  const vista = ['ventas', 'margen', 'inventario', 'actividad'].includes(params.get('vista') ?? '') ? params.get('vista')! : 'ventas'
+  const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
+  const [rango, setRango] = useState(rangoDe('mes'))
+  const ventas = useInformeVentas(rango.desde, rango.hasta)
+  const catalogo = useCatalogo()
+
+  return (
+    <>
+      <EncabezadoPagina titulo="Informes" descripcion="Ventas, margen estimado, inventario y actividad." />
+      <div className="flex flex-col gap-4">
+        <SelectorPeriodo
+          opciones={['mes', 'mes_anterior', 'semana', 'personalizado']}
+          periodo={periodo}
+          rango={rango}
+          alCambiar={(p, r) => {
+            setPeriodo(p)
+            setRango(r)
+          }}
+        />
+        <Tabs value={vista} onValueChange={(v) => setParams(v === 'ventas' ? {} : { vista: v }, { replace: true })}>
+          <TabsList className="mb-4 w-full sm:w-auto">
+            <TabsTrigger value="ventas" className="flex-1 sm:flex-none">
+              Ventas
+            </TabsTrigger>
+            <TabsTrigger value="margen" className="flex-1 sm:flex-none">
+              Margen
+            </TabsTrigger>
+            <TabsTrigger value="inventario" className="flex-1 sm:flex-none">
+              Inventario
+            </TabsTrigger>
+            <TabsTrigger value="actividad" className="flex-1 sm:flex-none">
+              Actividad
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="ventas">
+            {ventas.isPending ? (
+              <ListaCargando />
+            ) : ventas.isError ? (
+              <ErrorCarga error={ventas.error} alReintentar={() => ventas.refetch()} />
+            ) : (
+              <InformeVentas filas={ventas.data} desde={rango.desde} hasta={rango.hasta} />
+            )}
+          </TabsContent>
+          <TabsContent value="margen">
+            {ventas.isPending || catalogo.isPending ? (
+              <ListaCargando />
+            ) : ventas.isError ? (
+              <ErrorCarga error={ventas.error} alReintentar={() => ventas.refetch()} />
+            ) : (
+              <InformeMargen filas={ventas.data} catalogo={catalogo.data ?? []} />
+            )}
+          </TabsContent>
+          <TabsContent value="inventario">
+            <InformeInventario catalogo={catalogo.data ?? []} />
+          </TabsContent>
+          <TabsContent value="actividad">
+            <InformeActividad />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------------- */
+
+function InformeVentas({ filas, desde, hasta }: { filas: FilaVenta[]; desde: string; hasta: string }) {
+  const r = resumenVentas(filas)
+  const { porMes, puntos } = ventasPorPeriodo(filas, desde, hasta)
+  const datos: PuntoColumnas[] = puntos.map((p) => {
+    const [a, m, d] = p.clave.split('-')
+    const etiquetaLarga = porMes
+      ? new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${p.clave}-15T12:00:00Z`))
+      : formatoFecha(p.clave, 'larga')
+    return { clave: p.clave, etiqueta: porMes ? `${m}/${a.slice(2)}` : String(Number(d)), etiquetaLarga, valores: { mayorista: p.mayorista, feria: p.feria } }
+  })
+  const productos = ranking(filas, (f) => ({ clave: String(f.presentacion_id), etiqueta: f.producto }))
+  const clientes = ranking(filas, (f) => (f.cliente_id ? { clave: String(f.cliente_id), etiqueta: f.cliente ?? 'Cliente' } : null))
+  const eventos = ranking(filas, (f) => (f.evento_id ? { clave: String(f.evento_id), etiqueta: f.evento ?? 'Evento' } : null))
+
+  const exportar = () => {
+    const celda = (v: string | number) => (/[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
+    const encabezado = ['Fecha', 'Canal', 'Pedido', 'Cliente', 'Evento', 'Producto', 'Unidades', 'Total', 'Precio por confirmar']
+    const lineas = filas.map((f) =>
+      [f.fecha, f.canal === 'feria' ? 'Feria' : 'Pedido', f.pedido_id ? `#${f.pedido_id}` : '', f.cliente ?? '', f.evento ?? '', f.producto, f.unidades, f.total, f.sin_precio ? 'Sí' : 'No']
+        .map(celda)
+        .join(';'),
+    )
+    const blob = new Blob(['﻿' + [encabezado.join(';'), ...lineas].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `monet-ventas-${desde}_a_${hasta}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Tile etiqueta="Ventas" valor={formatoPesos(r.total)} />
+        <Tile etiqueta="Pedidos entregados" valor={formatoPesos(r.mayorista)} detalle={contar(r.pedidos, 'pedido')} />
+        <Tile etiqueta="Ferias y eventos" valor={formatoPesos(r.feria)} />
+        <Tile etiqueta="Unidades" valor={formatoNumero(r.unidades)} />
+      </div>
+      {r.lineasSinPrecio > 0 && (
+        <p className="text-sm text-warning">{r.lineasSinPrecio} productos entregados tienen el precio por confirmar y no suman al total.</p>
+      )}
+      <Card>
+        <CardContent>
+          <ColumnasApiladas titulo={porMes ? 'Ventas por mes' : 'Ventas por día'} puntos={datos} series={SERIES} />
+        </CardContent>
+      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardContent>
+            <BarrasRanking titulo="Por producto" filas={productos} vacio="Sin ventas en el periodo." color="neutro" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex flex-col gap-6">
+            <BarrasRanking titulo="Por cliente" filas={clientes} vacio="Sin pedidos entregados en el periodo." color="pedidos" />
+            {eventos.length > 0 && <BarrasRanking titulo="Por evento" filas={eventos} vacio="" color="ferias" />}
+          </CardContent>
+        </Card>
+      </div>
+      <Button variant="outline" className="self-start" onClick={exportar} disabled={filas.length === 0}>
+        <Download data-icon="inline-start" />
+        Exportar detalle a Excel (CSV)
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Ventas = pedidos entregados (en la fecha de entrega) + ventas de ferias ya sincronizadas. Un pedido reabierto deja de contar.
+      </p>
+    </div>
+  )
+}
+
+function Tile({ etiqueta, valor, detalle }: { etiqueta: string; valor: string; detalle?: string }) {
+  return (
+    <Card>
+      <CardContent>
+        <p className="text-sm text-muted-foreground">{etiqueta}</p>
+        <p className="text-xl font-semibold">{valor}</p>
+        {detalle && <p className="text-xs text-muted-foreground">{detalle}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+function InformeMargen({ filas, catalogo }: { filas: FilaVenta[]; catalogo: Parameters<typeof costosPorPresentacion>[0] }) {
+  const m = margenPorProducto(filas, costosPorPresentacion(catalogo))
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Tile etiqueta="Ventas con costo conocido" valor={formatoPesos(m.ventasConCosto)} />
+        <Tile etiqueta="Costo estimado" valor={formatoPesos(m.costoConocido)} detalle="Con procesos pagados a terceros" />
+        <Tile
+          etiqueta="Margen estimado"
+          valor={m.ventasConCosto === 0 ? 'Sin calcular' : `${m.aproximado ? '≈ ' : ''}${formatoPesos(m.margenConocido)}`}
+        />
+      </div>
+      {m.unidadesSinCosto > 0 && (
+        <p className="rounded-xl bg-warning-soft/60 px-3 py-2 text-sm text-warning">
+          {formatoNumero(m.unidadesSinCosto)} unidades ({formatoPesos(m.ventasSinCosto)} en ventas) no tienen costo confirmado y no se incluyen en el
+          margen. Confírmalos en Productos y recetas.
+        </p>
+      )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Margen por producto</CardTitle>
+          <CardDescription>El costo por unidad viene de la receta. No incluye la mano de obra de la dueña.</CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          {m.lineas.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sin ventas en el periodo.</p>
+          ) : (
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-2 font-medium">Producto</th>
+                  <th className="py-2 text-right font-medium">Unidades</th>
+                  <th className="py-2 text-right font-medium">Ventas</th>
+                  <th className="py-2 text-right font-medium">Costo unitario</th>
+                  <th className="py-2 text-right font-medium">Margen</th>
+                  <th className="py-2 text-right font-medium">%</th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {m.lineas.map((l) => (
+                  <tr key={l.presentacion_id} className="border-t border-border">
+                    <td className="py-2">
+                      <span className="block">{l.producto}</span>
+                      <InsigniaCosto estado={l.estado} />
+                    </td>
+                    <td className="py-2 text-right">{formatoNumero(l.unidades)}</td>
+                    <td className="py-2 text-right">{formatoPesos(l.ventas)}</td>
+                    <td className="py-2 text-right">{l.costoUnitario === null ? 'Sin confirmar' : `${l.estado === 'aproximado' ? '≈ ' : ''}${formatoCosto(l.costoUnitario)}`}</td>
+                    <td className={cn('py-2 text-right font-medium', l.margen !== null && l.margen < 0 && 'text-destructive')}>
+                      {l.margen === null ? '—' : formatoPesos(l.margen)}
+                    </td>
+                    <td className="py-2 text-right">{porcentaje(l.porcentaje)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function InformeInventario({ catalogo }: { catalogo: Parameters<typeof costosPorPresentacion>[0] }) {
+  const existencias = useExistencias()
+  const insumos = useInsumos()
+  if (existencias.isPending || insumos.isPending) return <ListaCargando />
+  if (existencias.isError) return <ErrorCarga error={existencias.error} alReintentar={() => existencias.refetch()} />
+  const costosProducto = costosPorPresentacion(catalogo)
+  const costoInsumo = new Map((insumos.data ?? []).map((i) => [i.id, i.costo?.costo_unitario ?? null]))
+  const filas = [
+    ...existencias.data.productos.map((p) => ({ ...p, costoUnitario: costosProducto.get(p.id)?.costo ?? null })),
+    ...existencias.data.insumos.filter((i) => i.unidad).map((i) => ({ ...i, costoUnitario: costoInsumo.get(i.id) ?? null })),
+  ]
+  const v = valorInventario(filas)
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Tile etiqueta="Valor estimado" valor={formatoPesos(v.total)} detalle={`${v.valorados} ítems con costo`} />
+        <Tile etiqueta="Con existencia sin costo" valor={formatoNumero(v.sinCosto)} detalle="No suman al valor" />
+      </div>
+      <Card>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full min-w-[32rem] text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="py-2 font-medium">Ítem</th>
+                <th className="py-2 text-right font-medium">Existencia</th>
+                <th className="py-2 text-right font-medium">Costo unitario</th>
+                <th className="py-2 text-right font-medium">Valor</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {filas.map((f) => (
+                <tr key={f.clave} className="border-t border-border">
+                  <td className="py-2">
+                    {f.nombre}
+                    {f.tipo === 'producto' && <span className="text-muted-foreground"> · {f.detalle}</span>}
+                  </td>
+                  <td className={cn('py-2 text-right', f.existencia < 0 && 'text-destructive')}>{formatoCantidad(f.existencia, f.unidad)}</td>
+                  <td className="py-2 text-right">{f.costoUnitario === null ? 'Sin costo' : formatoCosto(f.costoUnitario)}</td>
+                  <td className="py-2 text-right">{f.costoUnitario === null || f.existencia <= 0 ? '—' : formatoPesos(f.existencia * f.costoUnitario)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+      <p className="text-xs text-muted-foreground">Existencias de hoy (no dependen del periodo elegido).</p>
+    </div>
+  )
+}
+
+const TABLA: Record<string, string> = {
+  perfiles: 'Cuenta',
+  reglas_precio: 'Regla de precio',
+  insumo_costos: 'Costo de insumo',
+  receta_lineas: 'Línea de receta',
+  pedidos: 'Pedido',
+  producciones: 'Producción',
+  movimientos_inventario: 'Movimiento de inventario',
+  movimientos_financieros: 'Ingreso o gasto',
+  evento_ventas: 'Venta en feria',
+}
+const ACCION = { insert: 'creó', update: 'cambió', delete: 'borró' } as const
+
+function describir(r: RegistroBitacora): string {
+  const d = r.datos ?? {}
+  const extra =
+    r.tabla === 'pedidos' && d.estado
+      ? ` (estado: ${String(d.estado).replace('_', ' ')})`
+      : r.tabla === 'movimientos_financieros' && d.concepto
+        ? ` (${String(d.concepto)})`
+        : r.tabla === 'movimientos_inventario' && d.tipo
+          ? ` (${String(d.tipo).replace('_', ' ')})`
+          : ''
+  return `${ACCION[r.accion]} ${TABLA[r.tabla] ?? r.tabla}${r.registro_id ? ` #${r.registro_id}` : ''}${extra}`
+}
+
+function InformeActividad() {
+  const bitacora = useBitacora()
+  const perfiles = usePerfiles()
+  if (bitacora.isPending) return <ListaCargando />
+  if (bitacora.isError) return <ErrorCarga error={bitacora.error} alReintentar={() => bitacora.refetch()} />
+  const nombre = (id: string | null) => (id ? (perfiles.data?.find((p) => p.id === id)?.nombre || perfiles.data?.find((p) => p.id === id)?.correo || 'Alguien') : 'El sistema')
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Últimos 100 cambios</CardTitle>
+        <CardDescription>Quién hizo qué y cuándo, en pedidos, dinero, inventario, precios, costos y cuentas.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {bitacora.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Sin actividad todavía.</p>
+        ) : (
+          <ul className="divide-y divide-border text-sm">
+            {bitacora.data.map((r) => (
+              <li key={r.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:justify-between sm:gap-3">
+                <span>
+                  <strong className="font-medium">{nombre(r.usuario)}</strong> {describir(r)}
+                </span>
+                <span className="shrink-0 text-muted-foreground">{formatoFechaHora(r.creado_en)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
