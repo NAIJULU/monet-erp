@@ -1,0 +1,8 @@
+# Configuración mínima para la CLI de Supabase.
+project_id = "monet-erp"
+
+[functions.gestionar-usuarios]
+# La función valida el token del usuario con Auth y su rol en `perfiles`
+# antes de hacer cualquier cosa; la verificación del gateway no es necesaria
+# y falla con las claves de firma nuevas (asimétricas).
+verify_jwt = false

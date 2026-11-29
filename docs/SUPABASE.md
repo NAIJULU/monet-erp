@@ -4,6 +4,8 @@ Guía para dejar listo el backend: base de datos, permisos, archivos y cuentas.
 
 > Los nombres de menús del panel de Supabase cambian con frecuencia. Si alguno no coincide, busca la opción equivalente.
 
+> **Estado del proyecto `Monet` (`tvafgywllmatheslcvko`), 29 nov 2026:** pasos 2, 3 (salvo plantillas de correo), 4, 5 y 6 ya hechos y verificados: migraciones aplicadas y registradas en el historial de la CLI, cero alertas del Security Advisor, registro público cerrado (`signup_disabled`), bucket privado y función `gestionar-usuarios` activa con `APP_URL=https://monet-erp.pages.dev`. Falta: primer administrador (paso 7), correo propio (SMTP) y ajustar la URL si Cloudflare asigna otra.
+
 ## 1. Crear el proyecto
 
 1. Entra a [supabase.com](https://supabase.com) y crea un proyecto. La región más cercana a Colombia suele ser **São Paulo**.
@@ -29,6 +31,7 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `…140700_fase4_finanzas.sql` | La categoría debe coincidir con el tipo (ingreso o gasto), el comprobante solo puede ser un archivo de quien lo adjunta y el autor no se cambia |
 | `…140800_fase5_ferias.sql` | Lista de precios por evento, validación de cada venta en el servidor (precio de la lista y evento abierto), descuento de inventario por venta y `crear_evento` |
 | `…140900_fase6_informes.sql` | `informe_ventas`: ventas del periodo (pedidos entregados en su fecha de entrega + ventas de ferias), solo para la administración |
+| `…141000_cerrar_rls_auto_enable.sql` | Quita el acceso por API a `rls_auto_enable()`, la función que Supabase crea en proyectos nuevos para activar RLS sola (el Security Advisor la marca) |
 
 **Opción A: con la CLI** (recomendada)
 
@@ -55,7 +58,9 @@ En **Authentication**:
 1. **Registro público desactivado.** En *Sign In / Providers → Email*, apaga "Allow new users to sign up". Las cuentas solo las crea la administración.
 2. **URL Configuration:**
    - *Site URL*: la dirección pública de la app, por ejemplo `https://monet.tudominio.com`.
-   - *Redirect URLs*: agrega `https://monet.tudominio.com/restablecer` y, para pruebas locales, `http://localhost:5173/restablecer`.
+   - *Redirect URLs*: agrega `https://monet.tudominio.com/**` y, para pruebas locales, `http://localhost:5173/**`.
+3. **Contraseña mínima:** 8 caracteres (igual que la app).
+4. **Correo propio (SMTP).** Con el correo que trae Supabase de fábrica, las invitaciones y los enlaces de recuperación **solo llegan a los miembros de tu organización en Supabase** y a unos pocos correos por hora. Para invitar operadores y clientes, configura un proveedor en *Authentication → Emails → SMTP Settings* (por ejemplo Resend o Brevo, con un remitente de tu dominio). Con SMTP propio también puedes traducir las plantillas *Invite user* y *Reset password* al español; en el plan gratuito sin SMTP no se pueden editar.
 3. **Plantillas de correo (opcional, recomendado):** traduce al español las plantillas "Invite user" y "Reset password". El enlace `{{ .ConfirmationURL }}` debe quedarse tal cual.
 
 ## 4. API de datos
@@ -83,11 +88,12 @@ npx supabase secrets set APP_URL=https://monet.tudominio.com
 
 - `APP_URL` es la dirección pública de la app; la función la usa para el enlace de invitación.
 - Opcional: `ORIGENES_PERMITIDOS` (orígenes separados por comas) si la app corre en más de un dominio.
+- `supabase/config.toml` la despliega con `verify_jwt = false`: la función valida el token del usuario con Auth y su rol en `perfiles` antes de hacer nada, y la verificación del gateway no funciona con las claves de firma nuevas.
 - La función usa `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`, que Supabase inyecta solo. Si tu proyecto usa únicamente las claves nuevas, revisa en *Edge Functions → Secrets* el nombre de la clave secreta; el código también acepta `SUPABASE_SECRET_KEY`.
 
 La pantalla **Ajustes → Usuarios** la usa para invitar y reenviar el acceso. Cambiar rol, permisos o desactivar una cuenta no pasa por la función: lo guarda la administración directamente en `perfiles`, protegido por RLS (y por un trigger que impide dejar el negocio sin administración).
 
-> Esta función **no se pudo ejecutar** en el entorno donde se construyó la app (no había acceso a Supabase). Pruébala después de desplegarla invitando una cuenta de prueba.
+> En el proyecto real ya respondió como se espera sin sesión (401) y con el origen correcto (CORS). Falta probar una invitación desde **Ajustes → Usuarios** con la cuenta de administración.
 
 ## 7. Primer administrador
 
