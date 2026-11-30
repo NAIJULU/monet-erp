@@ -4,7 +4,7 @@ Guía para dejar listo el backend: base de datos, permisos, archivos y cuentas.
 
 > Los nombres de menús del panel de Supabase cambian con frecuencia. Si alguno no coincide, busca la opción equivalente.
 
-> **Estado del proyecto `Monet` (`tvafgywllmatheslcvko`), 29 nov 2026:** pasos 2, 3 (salvo plantillas de correo), 4, 5 y 6 ya hechos y verificados: migraciones aplicadas y registradas en el historial de la CLI, cero alertas del Security Advisor, registro público cerrado (`signup_disabled`), bucket privado y función `gestionar-usuarios` activa con `APP_URL=https://monet-erp.pages.dev`. Falta: primer administrador (paso 7), correo propio (SMTP) y ajustar la URL si Cloudflare asigna otra.
+> **Estado del proyecto `Monet` (`tvafgywllmatheslcvko`), 29 nov 2026:** pasos 2, 3 (salvo plantillas de correo), 4, 5 y 6 ya hechos y verificados: migraciones aplicadas y registradas en el historial de la CLI, cero alertas del Security Advisor, registro público cerrado (`signup_disabled`), bucket privado y función `gestionar-usuarios` activa con `APP_URL=https://monet-erp.pages.dev`. Primer administrador creado (`b@digitalcocktail.co`). La app está publicada en Cloudflare Pages (`monet-erp`, conectada a la rama `main` de GitHub) en https://monet-erp.pages.dev. Falta: correo propio (SMTP) para invitar a personas fuera de la organización de Supabase.
 
 ## 1. Crear el proyecto
 
@@ -107,6 +107,8 @@ where correo = 'correo-de-la-duena@ejemplo.com';
 ```
 
 Una cuenta creada sin rol queda **inactiva** y no ve nada hasta que la administración la active.
+
+Aunque crees la cuenta con `app_metadata` desde la API de administración, Supabase la guarda después de crear el perfil, así que el perfil nace inactivo: el `update` de arriba siempre hace falta. La función `gestionar-usuarios` ya lo hace por su cuenta.
 
 ## 8. Variables del frontend
 
