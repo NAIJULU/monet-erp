@@ -1370,7 +1370,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <div class="barra-avance" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="texto-avance"><span></span></div>
     <span id="texto-avance">0 de 0 tareas</span>
     <button type="button" class="boton secundario chico" id="reiniciar-tareas">Reiniciar lista</button>
-    <button type="button" class="boton secundario chico" onclick="window.print()">Imprimir</button>
+    <button type="button" class="boton secundario chico" id="imprimir-tareas">Imprimir</button>
   </div>
   <h3>Configura (administración)</h3>
   <ul class="tareas">
@@ -1625,7 +1625,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     rango.addEventListener('input', function () { ir(parseFloat(rango.value), false) })
     bPantalla.addEventListener('click', function () {
       if (document.fullscreenElement) document.exitFullscreen()
-      else if (marco.requestFullscreen) marco.requestFullscreen()
+      else if (marco.requestFullscreen) { var r = marco.requestFullscreen(); if (r && r.catch) r.catch(function () { anunciar('La pantalla completa no está disponible aquí.') }) }
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen()
     })
     video.addEventListener('play', function () {
@@ -1745,6 +1745,12 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     avance(); anunciar('Lista reiniciada.')
   })
   avance()
+  // Dentro de un visor (iframe) imprimir no está permitido: se oculta el botón.
+  var imprimir = document.getElementById('imprimir-tareas')
+  var enMarco = true
+  try { enMarco = window.self !== window.top } catch (e) {}
+  if (enMarco) imprimir.hidden = true
+  else imprimir.addEventListener('click', function () { window.print() })
 })()
 </script>
 </body>
