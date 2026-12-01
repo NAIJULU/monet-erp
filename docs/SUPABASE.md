@@ -4,7 +4,7 @@ Guía para dejar listo el backend: base de datos, permisos, archivos y cuentas.
 
 > Los nombres de menús del panel de Supabase cambian con frecuencia. Si alguno no coincide, busca la opción equivalente.
 
-> **Estado del proyecto `Monet` (`tvafgywllmatheslcvko`), 29 nov 2026:** pasos 2, 3 (salvo plantillas de correo), 4, 5 y 6 ya hechos y verificados: migraciones aplicadas y registradas en el historial de la CLI, cero alertas del Security Advisor, registro público cerrado (`signup_disabled`), bucket privado y función `gestionar-usuarios` activa con `APP_URL=https://monet-erp.pages.dev`. Primer administrador creado (`b@digitalcocktail.co`). La app está publicada en Cloudflare Pages (`monet-erp`, conectada a la rama `main` de GitHub) en https://monet-erp.pages.dev. Falta: correo propio (SMTP) para invitar a personas fuera de la organización de Supabase.
+> **Estado del proyecto `Monet` (`tvafgywllmatheslcvko`), 29 nov 2026:** pasos 2, 3 (salvo plantillas de correo), 4, 5 y 6 ya hechos y verificados: migraciones aplicadas y registradas en el historial de la CLI, cero alertas del Security Advisor, registro público cerrado (`signup_disabled`), bucket privado y función `gestionar-usuarios` activa con `APP_URL=https://monet-erp.pages.dev`. Primer administrador creado (`b@digitalcocktail.co`). La app está publicada en Cloudflare Pages (`monet-erp`, conectada a la rama `main` de GitHub) en https://monet-erp.pages.dev. Correo por Resend (SMTP `smtp.resend.com`, clave solo de envío para el dominio verificado `monet.digitalcocktail.co`) desde `Monet <no-responder@monet.digitalcocktail.co>`, con plantillas en español y máximo 30 correos por hora (el plan gratuito de Resend permite 100 al día y 3.000 al mes).
 
 ## 1. Crear el proyecto
 
