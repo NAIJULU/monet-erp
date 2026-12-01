@@ -1,0 +1,85 @@
+{
+  "id": "inventario-produccion",
+  "duracion": 70.24,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Qué hay en existencia"
+    },
+    {
+      "t": 5.86,
+      "titulo": "Registrar una compra (entrada)"
+    },
+    {
+      "t": 20.67,
+      "titulo": "Registrar producción"
+    },
+    {
+      "t": 40.24,
+      "titulo": "Registrar una merma"
+    },
+    {
+      "t": 51.92,
+      "titulo": "Ajustar por conteo"
+    },
+    {
+      "t": 64.1,
+      "titulo": "Historial de movimientos"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 40.24,
+      "clave": "pregunta-produccion"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Arriba el producto terminado; abajo ingredientes y empaques",
+      "paso": "Inventario"
+    },
+    {
+      "t": 3.65,
+      "texto": "Solo se inventarían los insumos que tienen unidad",
+      "paso": "Inventario"
+    },
+    {
+      "t": 5.86,
+      "texto": "Compraste arequipe: regístralo como entrada",
+      "paso": "Entrada"
+    },
+    {
+      "t": 20.67,
+      "texto": "Produjiste 20 envueltos: regístralo",
+      "paso": "Producción"
+    },
+    {
+      "t": 27.65,
+      "texto": "La vista previa dice qué se descuenta y qué no, y por qué",
+      "paso": "Producción"
+    },
+    {
+      "t": 33.41,
+      "texto": "Indica quién hizo la hechura y la envoltura",
+      "paso": "Producción"
+    },
+    {
+      "t": 40.24,
+      "texto": "Se derritieron 2: regístralo como merma, con su motivo",
+      "paso": "Merma"
+    },
+    {
+      "t": 51.92,
+      "texto": "Contaste lo que hay de verdad: la app guarda solo la diferencia",
+      "paso": "Ajuste por conteo"
+    },
+    {
+      "t": 64.1,
+      "texto": "«Movimientos» guarda cada entrada, producción, merma y ajuste",
+      "paso": "Movimientos"
+    }
+  ]
+}

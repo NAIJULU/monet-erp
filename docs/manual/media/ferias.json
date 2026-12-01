@@ -1,0 +1,85 @@
+{
+  "id": "ferias",
+  "duracion": 65.13,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Crear el evento"
+    },
+    {
+      "t": 11.02,
+      "titulo": "Precios e inicio del evento"
+    },
+    {
+      "t": 21.3,
+      "titulo": "Vender con un toque"
+    },
+    {
+      "t": 30.61,
+      "titulo": "Sin señal: sigue vendiendo"
+    },
+    {
+      "t": 52.93,
+      "titulo": "Al volver la señal"
+    },
+    {
+      "t": 55.85,
+      "titulo": "Cuadre de caja"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 52.93,
+      "clave": "pregunta-sin-senal"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Crea el evento con conexión, antes de la feria",
+      "paso": "Ferias y eventos"
+    },
+    {
+      "t": 8.81,
+      "texto": "Se crea con el precio de feria vigente de cada producto",
+      "paso": "Evento creado"
+    },
+    {
+      "t": 14.17,
+      "texto": "Las ventas solo se aceptan con estos precios",
+      "paso": "Precios del evento"
+    },
+    {
+      "t": 21.3,
+      "texto": "Toca cada producto, elige cómo pagó y cobra",
+      "paso": "Venta rápida"
+    },
+    {
+      "t": 30.61,
+      "texto": "Sin señal la venta queda guardada en el celular",
+      "paso": "Sin conexión"
+    },
+    {
+      "t": 38.94,
+      "texto": "Los gastos del evento también funcionan sin señal",
+      "paso": "Sin conexión"
+    },
+    {
+      "t": 52.93,
+      "texto": "Al volver la señal, todo se envía solo",
+      "paso": "Sincronización"
+    },
+    {
+      "t": 55.85,
+      "texto": "El cuadre suma por método de pago y por producto",
+      "paso": "Cuadre"
+    },
+    {
+      "t": 62.02,
+      "texto": "La utilidad solo se calcula con costos confirmados",
+      "paso": "Resumen"
+    }
+  ]
+}

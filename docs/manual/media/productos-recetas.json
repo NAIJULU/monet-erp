@@ -1,0 +1,90 @@
+{
+  "id": "productos-recetas",
+  "duracion": 63.99,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Tu catálogo"
+    },
+    {
+      "t": 4.56,
+      "titulo": "Abrir la receta"
+    },
+    {
+      "t": 12.54,
+      "titulo": "Confirmar los valores"
+    },
+    {
+      "t": 26.84,
+      "titulo": "Si tú haces los procesos"
+    },
+    {
+      "t": 32.46,
+      "titulo": "Rendimiento y cantidades"
+    },
+    {
+      "t": 46.53,
+      "titulo": "Insumos"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 23.7,
+      "clave": "pregunta-costo"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Cada producto dice si ya se puede calcular su costo",
+      "paso": "Productos y recetas"
+    },
+    {
+      "t": 7.03,
+      "texto": "Hay valores anotados, pero no se sabe si son por helado o por tanda",
+      "paso": "Receta del Envuelto"
+    },
+    {
+      "t": 12.54,
+      "texto": "«Confirmar valores» te deja decir qué representan",
+      "paso": "Receta del Envuelto"
+    },
+    {
+      "t": 15.01,
+      "texto": "Antes de guardar ves cómo quedaría el costo",
+      "paso": "Vista previa"
+    },
+    {
+      "t": 23.7,
+      "texto": "Ahora tiene «Costo completo» y se calcula el margen",
+      "paso": "Costo y margen"
+    },
+    {
+      "t": 26.84,
+      "texto": "Si la dueña hace cucuruchos y envoltura, el costo en efectivo baja",
+      "paso": "Costo y margen"
+    },
+    {
+      "t": 32.46,
+      "texto": "Rendimiento: cuántas unidades salen de una tanda",
+      "paso": "Receta"
+    },
+    {
+      "t": 37.94,
+      "texto": "Cantidad por tanda: así la producción descuenta el ingrediente",
+      "paso": "Receta"
+    },
+    {
+      "t": 46.53,
+      "texto": "En «Insumos» defines la unidad en que se inventaría cada uno",
+      "paso": "Insumos"
+    },
+    {
+      "t": 58.25,
+      "texto": "El costo de compra es opcional (aquí lo dejamos vacío)",
+      "paso": "Insumos"
+    }
+  ]
+}

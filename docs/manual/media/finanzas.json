@@ -1,0 +1,66 @@
+{
+  "id": "finanzas",
+  "duracion": 54.73,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "El dinero del periodo"
+    },
+    {
+      "t": 2.51,
+      "titulo": "Registrar un ingreso"
+    },
+    {
+      "t": 19.84,
+      "titulo": "Registrar un gasto con su factura"
+    },
+    {
+      "t": 38.35,
+      "titulo": "Totales, filtros y comprobantes"
+    },
+    {
+      "t": 51.09,
+      "titulo": "Exportar a Excel"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 50.38,
+      "clave": "pregunta-comprobante"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Aquí anotas el dinero que entra y sale, por periodo",
+      "paso": "Ingresos y gastos"
+    },
+    {
+      "t": 16.09,
+      "texto": "Antes de guardar, revisa el resumen",
+      "paso": "Ingreso"
+    },
+    {
+      "t": 19.84,
+      "texto": "Gasto: compra de arequipe, con la foto o PDF de la factura",
+      "paso": "Gasto"
+    },
+    {
+      "t": 38.35,
+      "texto": "Arriba: ingresos, gastos y diferencia del periodo",
+      "paso": "Ingresos y gastos"
+    },
+    {
+      "t": 47.52,
+      "texto": "En el detalle puedes ver el comprobante guardado",
+      "paso": "Detalle"
+    },
+    {
+      "t": 51.09,
+      "texto": "«Exportar a Excel (CSV)» descarga lo que ves en pantalla",
+      "paso": "Exportar"
+    }
+  ]
+}

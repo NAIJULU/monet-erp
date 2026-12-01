@@ -1,0 +1,76 @@
+{
+  "id": "informes",
+  "duracion": 44,
+  "ancho": 1600,
+  "alto": 1000,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Inicio con el negocio andando"
+    },
+    {
+      "t": 10.53,
+      "titulo": "Informe de ventas"
+    },
+    {
+      "t": 27.74,
+      "titulo": "Margen"
+    },
+    {
+      "t": 33.21,
+      "titulo": "Inventario valorizado"
+    },
+    {
+      "t": 38.14,
+      "titulo": "Actividad"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 33.21,
+      "clave": "pregunta-margen"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Inicio: ventas, gastos y margen del periodo, más lo pendiente",
+      "paso": "Inicio"
+    },
+    {
+      "t": 4.59,
+      "texto": "Margen «Sin calcular»: las recetas aún no tienen costos confirmados",
+      "paso": "Inicio"
+    },
+    {
+      "t": 7.72,
+      "texto": "Pedidos vencidos y lo que falta producir, de un vistazo",
+      "paso": "Inicio"
+    },
+    {
+      "t": 13.28,
+      "texto": "Ventas = pedidos entregados + ventas de ferias",
+      "paso": "Informes"
+    },
+    {
+      "t": 22.48,
+      "texto": "Rankings por producto, cliente y evento",
+      "paso": "Informes"
+    },
+    {
+      "t": 27.74,
+      "texto": "Te dice qué ventas quedaron fuera por falta de costos",
+      "paso": "Margen"
+    },
+    {
+      "t": 33.21,
+      "texto": "Existencias de hoy con su valor estimado",
+      "paso": "Inventario"
+    },
+    {
+      "t": 38.14,
+      "texto": "Quién hizo qué y cuándo (últimos 100 cambios)",
+      "paso": "Actividad"
+    }
+  ]
+}

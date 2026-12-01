@@ -1,0 +1,1748 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual práctico de Monet · Gestión</title>
+<meta name="description" content="Manual práctico para usar Monet · Gestión (monet-erp.pages.dev): primeros pasos, cada función explicada en palabras sencillas, flujos de trabajo y videos.">
+<meta name="theme-color" content="#1f4d2b">
+<style>
+:root{
+  --crema:#FBF7F0;--crema-2:#F3ECDF;--blanco:#fff;--verde:#1F4D2B;--verde-2:#2C6A3C;--hoja:#3E7B3A;--cacao:#5A3A29;
+  --arequipe:#C8843A;--arequipe-suave:#F6E7D3;--texto:#2B211B;--texto-2:#5C5048;--borde:#E3D8C6;
+  --info:#1E5A8A;--info-suave:#E5EFF7;--alerta:#8A5A00;--alerta-suave:#FBF0D9;--error:#A12B2B;--error-suave:#F8E3E1;--ok:#24663A;--ok-suave:#E3F1E6;
+  --radio:14px;--sombra:0 1px 2px rgba(43,33,27,.06),0 4px 16px rgba(43,33,27,.06);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--crema);color:var(--texto);font:17px/1.6 var(--sans);-webkit-text-size-adjust:100%}
+img,video{max-width:100%;height:auto;display:block}
+a{color:var(--verde);text-underline-offset:2px}
+a:hover{color:var(--hoja)}
+:focus-visible{outline:3px solid var(--arequipe);outline-offset:2px;border-radius:6px}
+h1,h2,h3,h4{font-family:var(--serif);color:var(--cacao);line-height:1.25;margin:0 0 .5em}
+h1{font-size:clamp(1.9rem,4.5vw,2.7rem)}
+h2{font-size:clamp(1.5rem,3.4vw,2rem);margin-top:0}
+h3{font-size:1.3rem;margin-top:1.6em}
+h4{font-size:1.08rem;margin-top:1.3em;color:var(--texto)}
+p{margin:0 0 .9em}
+ul,ol{padding-left:1.35em;margin:0 0 1em}
+li{margin:.25em 0}
+code,kbd{font:.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--crema-2);padding:.1em .35em;border-radius:5px}
+kbd{border:1px solid var(--borde);border-bottom-width:2px}
+.salto{position:absolute;left:-999px;top:8px;background:var(--verde);color:#fff;padding:10px 16px;border-radius:10px;z-index:100}
+.salto:focus{left:8px}
+.visualmente-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Encabezado */
+.cabecera{position:sticky;top:0;z-index:50;background:rgba(251,247,240,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--borde)}
+.cabecera-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 18px;min-height:64px}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--cacao)}
+.monograma{width:40px;height:40px;flex:none;border-radius:50%;background:var(--cacao);color:#fff;display:grid;place-items:center;font:600 1.2rem/1 var(--serif);box-shadow:0 0 0 3px #e8ddd0}
+.marca strong{font-family:var(--serif);font-size:1.1rem}
+.marca .sub{display:block;font-size:.8rem;color:var(--texto-2)}
+.marca .nombre{display:block}
+.cabecera .espacio{flex:1}
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--verde);
+  background:var(--verde);color:#fff;font:600 .95rem/1.2 var(--sans);cursor:pointer;text-decoration:none}
+.boton:hover{background:var(--verde-2);color:#fff}
+.boton.secundario{background:var(--blanco);color:var(--verde);border-color:var(--borde)}
+.boton.secundario:hover{background:var(--crema-2);color:var(--verde)}
+.boton.chico{min-height:36px;padding:6px 12px;font-size:.88rem;border-radius:10px}
+.boton svg{width:18px;height:18px}
+#abrir-indice{display:none}
+
+/* Diseño general */
+.contenedor{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:290px minmax(0,1fr);gap:40px;padding:0 18px}
+.indice{position:sticky;top:76px;align-self:start;max-height:calc(100dvh - 92px);overflow:auto;padding:22px 4px 30px 0}
+.indice h2{font:700 .78rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--texto-2);margin:0 0 10px}
+.indice label{font-size:.85rem;color:var(--texto-2);display:block;margin-bottom:4px}
+.indice input[type=search]{width:100%;min-height:42px;border:1px solid var(--borde);border-radius:10px;padding:8px 12px;font:inherit;font-size:16px;background:#fff;margin-bottom:12px}
+.indice ol{list-style:none;padding:0;margin:0}
+.indice li{margin:0}
+.indice a{display:block;padding:7px 10px;border-radius:9px;text-decoration:none;color:var(--texto);font-size:.95rem;line-height:1.3}
+.indice a:hover{background:var(--crema-2)}
+.indice a[aria-current=true]{background:var(--verde);color:#fff}
+.indice ol ol a{padding-left:26px;font-size:.88rem;color:var(--texto-2)}
+.indice ol ol a[aria-current=true]{color:#fff}
+.indice .grupo{font:700 .72rem/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--arequipe);padding:14px 10px 6px}
+.indice .sin-resultados{font-size:.9rem;color:var(--texto-2);padding:6px 10px}
+.progreso-lectura{height:4px;background:var(--crema-2);border-radius:4px;margin:0 0 14px;overflow:hidden}
+.progreso-lectura span{display:block;height:100%;width:0;background:var(--arequipe)}
+main{min-width:0;padding:26px 0 80px;max-width:900px}
+section.capitulo{padding:34px 0 28px;border-bottom:1px solid var(--borde)}
+section.capitulo:last-of-type{border-bottom:0}
+.etiqueta{display:inline-block;font:700 .72rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--arequipe);margin-bottom:8px}
+.entradilla{font-size:1.1rem;color:var(--texto-2);max-width:62ch}
+
+/* Portada */
+.portada{background:linear-gradient(135deg,#fff 0%,var(--crema-2) 100%);border:1px solid var(--borde);border-radius:22px;padding:30px clamp(18px,4vw,40px);margin-top:6px;box-shadow:var(--sombra)}
+.portada .acciones{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.datos-version{font-size:.88rem;color:var(--texto-2);margin-top:14px}
+
+/* Tarjetas y bloques */
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0}
+.tarjeta{background:#fff;border:1px solid var(--borde);border-radius:var(--radio);padding:16px 18px;box-shadow:var(--sombra)}
+.tarjeta h3,.tarjeta h4{margin-top:0}
+.tarjeta p:last-child{margin-bottom:0}
+a.tarjeta{text-decoration:none;color:inherit;display:block}
+a.tarjeta:hover{border-color:var(--hoja)}
+.ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0 6px}
+.ficha > div{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:12px 14px}
+.ficha b{display:block;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--arequipe);margin-bottom:4px}
+.ficha p{margin:0;font-size:.97rem}
+.aviso{border-radius:12px;padding:12px 16px 12px 48px;margin:16px 0;position:relative;font-size:.97rem}
+.aviso::before{position:absolute;left:14px;top:11px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 .85rem/1 var(--sans);color:#fff}
+.aviso p:last-child,.aviso ul:last-child{margin-bottom:0}
+.aviso strong:first-child{display:block;margin-bottom:2px}
+.aviso.consejo{background:var(--ok-suave);border:1px solid #c5e0cc}.aviso.consejo::before{content:"✓";background:var(--ok)}
+.aviso.ojo{background:var(--alerta-suave);border:1px solid #ecd6a6}.aviso.ojo::before{content:"!";background:var(--alerta)}
+.aviso.falta{background:var(--error-suave);border:1px solid #ebc4c0}.aviso.falta::before{content:"?";background:var(--error)}
+.aviso.nota{background:var(--info-suave);border:1px solid #c5d9ea}.aviso.nota::before{content:"i";background:var(--info)}
+.pasos{counter-reset:paso;list-style:none;padding:0;margin:12px 0 18px}
+.pasos > li{counter-increment:paso;position:relative;padding:2px 0 10px 46px;margin:0}
+.pasos > li::before{content:counter(paso);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--verde);color:#fff;display:grid;place-items:center;font:700 .95rem/1 var(--sans)}
+.pasos > li:not(:last-child)::after{content:"";position:absolute;left:15px;top:34px;bottom:2px;width:2px;background:var(--borde)}
+.resultado{background:var(--arequipe-suave);border:1px solid #ebcfa9;border-radius:12px;padding:12px 16px;margin:8px 0 18px}
+.resultado b{color:var(--cacao)}
+.ui{font-weight:650;color:var(--verde);background:#fff;border:1px solid var(--borde);border-radius:7px;padding:0 .35em;white-space:nowrap}
+.tabla{width:100%;overflow-x:auto;margin:14px 0 20px;border:1px solid var(--borde);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--borde);vertical-align:top}
+thead th{background:var(--crema-2);font-size:.82rem;letter-spacing:.04em;text-transform:uppercase;color:var(--cacao)}
+tbody tr:last-child td{border-bottom:0}
+td.si{color:var(--ok);font-weight:700}td.no{color:var(--error)}
+figure{margin:18px 0}
+figcaption{font-size:.88rem;color:var(--texto-2);margin-top:8px}
+.capturas{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.capturas figure{margin:0;flex:0 1 230px}
+.capturas figure.ancha{flex:1 1 420px}
+.capturas img{border:1px solid var(--borde);border-radius:14px;box-shadow:var(--sombra);background:#fff;max-height:640px;object-fit:cover;object-position:top}
+.capturas a{display:block}
+details{background:#fff;border:1px solid var(--borde);border-radius:12px;margin:12px 0;padding:0 16px}
+details > summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--verde);list-style:none}
+details > summary::-webkit-details-marker{display:none}
+details > summary::before{content:"▸";margin-right:8px;transition:transform .2s}
+details[open] > summary::before{transform:rotate(90deg)}
+details[open]{padding-bottom:10px}
+
+/* Mapa de funciones */
+.mapa{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch;margin:18px 0}
+.mapa .columna{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:14px}
+.mapa .columna h3{font-size:1.05rem;margin:0 0 8px;color:var(--verde)}
+.mapa .columna ul{list-style:none;padding:0;margin:0}
+.mapa .columna li{background:var(--crema);border:1px solid var(--borde);border-radius:10px;padding:7px 10px;margin:6px 0;font-size:.93rem}
+.mapa .columna li a{text-decoration:none;font-weight:650}
+.mapa .flecha{display:grid;place-items:center;color:var(--arequipe);font-size:1.6rem}
+.conexiones li{margin:.45em 0}
+
+/* Reproductor de video */
+.video{background:#fff;border:1px solid var(--borde);border-radius:18px;padding:14px;margin:18px 0 22px;box-shadow:var(--sombra)}
+.video .titulo-video{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:2px 4px 12px}
+.video .titulo-video h3,.video .titulo-video h4{margin:0;font-size:1.12rem;color:var(--cacao)}
+.video .titulo-video span{font-size:.85rem;color:var(--texto-2)}
+.video-cuerpo{display:grid;gap:16px}
+.video.vertical .video-cuerpo{grid-template-columns:minmax(0,330px) minmax(0,1fr)}
+.columna-video{min-width:0}
+.marco{position:relative;background:#111;border-radius:12px;overflow:hidden}
+.marco video{width:100%;background:#111}
+.video.vertical .marco video{max-height:72vh;object-fit:contain}
+.boton-grande{position:absolute;inset:0;margin:auto;width:78px;height:78px;border-radius:50%;border:0;background:rgba(31,77,43,.92);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.boton-grande svg{width:34px;height:34px;margin-left:4px}
+.boton-grande[hidden]{display:none}
+.controles{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px}
+.controles button,.controles select{min-height:40px;min-width:40px;border:1px solid var(--borde);background:#fff;border-radius:10px;color:var(--verde);font:600 .85rem/1 var(--sans);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px}
+.controles button:hover,.controles select:hover{background:var(--crema-2)}
+.controles .reproducir{background:var(--verde);color:#fff;border-color:var(--verde);min-width:118px}
+.controles .reproducir:hover{background:var(--verde-2)}
+.controles svg{width:18px;height:18px}
+.tiempo{font:600 .85rem/1 ui-monospace,Menlo,Consolas,monospace;color:var(--texto-2);min-width:96px;text-align:center}
+.barra{position:relative;flex:1 1 100%;order:-1;height:30px;display:flex;align-items:center}
+.barra input[type=range]{width:100%;margin:0;accent-color:var(--verde);height:30px;cursor:pointer;position:relative;z-index:2;background:transparent}
+.barra .marcas{position:absolute;left:8px;right:8px;top:0;bottom:0;pointer-events:none;z-index:1}
+.barra .marcas i{position:absolute;top:6px;width:3px;height:18px;border-radius:2px;background:var(--arequipe);transform:translateX(-50%)}
+.barra .marcas i.pregunta{background:var(--cacao);width:9px;height:9px;top:10.5px;border-radius:50%}
+@media (min-width:721px){.video:not(.vertical) .panel-video{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}.video:not(.vertical) .panel-video > .atajos,.video:not(.vertical) .panel-video > details{grid-column:1/-1}}
+.panel-video h4{font:700 .78rem/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--texto-2);margin:4px 0 8px}
+.lista-capitulos{list-style:none;padding:0;margin:0 0 14px}
+.lista-capitulos li{margin:0 0 6px}
+.lista-capitulos button{width:100%;text-align:left;min-height:42px;border:1px solid var(--borde);background:var(--crema);border-radius:10px;padding:8px 10px;cursor:pointer;display:flex;gap:10px;align-items:center;font:500 .93rem/1.3 var(--sans);color:var(--texto)}
+.lista-capitulos button:hover{border-color:var(--hoja)}
+.lista-capitulos button[aria-current=true]{background:var(--verde);border-color:var(--verde);color:#fff}
+.lista-capitulos .t{font:700 .8rem/1 ui-monospace,Menlo,Consolas,monospace;color:var(--arequipe);min-width:38px}
+.lista-capitulos button[aria-current=true] .t{color:#ffd9a8}
+.comprobaciones{list-style:none;padding:0;margin:0 0 12px}
+.comprobaciones li{display:flex;gap:10px;align-items:flex-start;font-size:.92rem;margin:0 0 8px;background:var(--arequipe-suave);border-radius:10px;padding:8px 10px}
+.comprobaciones li.hecha{background:var(--ok-suave)}
+.comprobaciones button{flex:none;min-height:32px;border:1px solid #e2c49c;background:#fff;border-radius:8px;cursor:pointer;font:600 .8rem/1 var(--sans);color:var(--cacao);padding:0 8px}
+.ajuste-preguntas{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--texto-2);margin:4px 0 10px}
+.ajuste-preguntas input{width:20px;height:20px;accent-color:var(--verde)}
+.transcripcion ol{list-style:none;padding:0;margin:6px 0 0}
+.transcripcion li{margin:0}
+.transcripcion button{background:none;border:0;padding:6px 4px;text-align:left;cursor:pointer;font:inherit;font-size:.92rem;color:var(--texto);display:flex;gap:10px;width:100%;border-radius:8px}
+.transcripcion button:hover{background:var(--crema-2)}
+.transcripcion .t{font:700 .8rem/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--arequipe);min-width:38px}
+.atajos{font-size:.82rem;color:var(--texto-2);margin:10px 2px 0}
+.pregunta-video{position:absolute;inset:0;background:rgba(43,33,27,.78);display:flex;align-items:center;justify-content:center;padding:12px;z-index:5}
+.pregunta-video[hidden]{display:none}
+.pregunta-video .caja{background:#fff;border-radius:14px;padding:16px;max-width:420px;width:100%;max-height:100%;overflow:auto}
+.pregunta-video .caja p.encabezado{font:700 .75rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--arequipe);margin:0 0 6px}
+.pregunta-video .caja h5{font:700 1.02rem/1.35 var(--sans);color:var(--texto);margin:0 0 10px}
+.pregunta-video .opciones{display:grid;gap:8px;margin:0 0 10px}
+.pregunta-video .opciones button{text-align:left;min-height:44px;border:1px solid var(--borde);background:var(--crema);border-radius:10px;padding:8px 12px;font:500 .93rem/1.35 var(--sans);cursor:pointer;color:var(--texto)}
+.pregunta-video .opciones button:hover{border-color:var(--hoja)}
+.pregunta-video .opciones button.correcta{background:var(--ok-suave);border-color:var(--ok)}
+.pregunta-video .opciones button.incorrecta{background:var(--error-suave);border-color:var(--error)}
+.pregunta-video .retro{font-size:.92rem;margin:0 0 10px}
+.pregunta-video .acciones{display:flex;gap:8px;flex-wrap:wrap}
+.video-pendiente{border:2px dashed #c9b79c;background:repeating-linear-gradient(45deg,#fff,#fff 12px,#fbf6ee 12px,#fbf6ee 24px);border-radius:18px;padding:18px;margin:18px 0 22px}
+.video-pendiente .sello{display:inline-block;background:var(--cacao);color:#fff;font:700 .74rem/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;padding:7px 10px;border-radius:999px;margin-bottom:10px}
+.video-pendiente h3,.video-pendiente h4{margin-top:0}
+
+/* Flujos */
+.flujo{background:#fff;border:1px solid var(--borde);border-radius:18px;padding:18px clamp(14px,3vw,24px);margin:18px 0;box-shadow:var(--sombra)}
+.flujo h3{margin-top:0}
+.flujo .ruta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 12px;font-size:.88rem}
+.flujo .ruta span{background:var(--crema-2);border-radius:999px;padding:4px 10px;font-weight:600;color:var(--cacao)}
+.flujo .ruta i{font-style:normal;color:var(--arequipe);font-weight:700}
+
+/* Glosario */
+dl.glosario{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:0;margin:16px 0;background:#fff;border:1px solid var(--borde);border-radius:14px;overflow:hidden}
+dl.glosario dt,dl.glosario dd{margin:0;padding:10px 14px;border-bottom:1px solid var(--borde)}
+dl.glosario dt{font-weight:700;color:var(--cacao);background:var(--crema)}
+dl.glosario dt:last-of-type,dl.glosario dd:last-of-type{border-bottom:0}
+
+/* Lista de tareas */
+.tareas{list-style:none;padding:0;margin:12px 0}
+.tareas li{background:#fff;border:1px solid var(--borde);border-radius:12px;margin:0 0 8px;padding:0}
+.tareas label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;cursor:pointer}
+.tareas input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--verde)}
+.tareas small{display:block;color:var(--texto-2);font-size:.86rem}
+.tareas li:has(input:checked){background:var(--ok-suave);border-color:#c5e0cc}
+.tareas li:has(input:checked) .texto-tarea{text-decoration:line-through;text-decoration-color:rgba(36,102,58,.5)}
+.avance{display:flex;align-items:center;gap:12px;margin:8px 0 14px;flex-wrap:wrap}
+.avance .barra-avance{flex:1 1 200px;height:12px;background:var(--crema-2);border-radius:999px;overflow:hidden;border:1px solid var(--borde)}
+.avance .barra-avance span{display:block;height:100%;width:0;background:var(--hoja);transition:width .3s}
+
+.subir{position:fixed;right:16px;bottom:16px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:var(--verde);color:#fff;box-shadow:var(--sombra);cursor:pointer;display:grid;place-items:center}
+.subir[hidden]{display:none}
+.subir svg{width:22px;height:22px}
+footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--texto-2);font-size:.9rem;text-align:center}
+
+/* Celular y tableta */
+@media (max-width:980px){
+  .contenedor{grid-template-columns:1fr;gap:0}
+  #abrir-indice{display:inline-flex}
+  .indice{position:fixed;inset:64px auto 0 0;height:calc(100dvh - 64px);align-self:stretch;justify-self:start;max-height:none;z-index:60;background:var(--crema);padding:18px 18px 40px;transform:translateX(-102%);transition:transform .25s;border-right:1px solid var(--borde);width:min(92vw,360px)}
+  .indice.abierto{transform:none;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+  .velo{position:fixed;inset:64px 0 0 0;background:rgba(43,33,27,.35);z-index:55}
+  .velo[hidden]{display:none}
+  main{max-width:none}
+  .mapa{grid-template-columns:1fr}
+  .mapa .flecha{transform:rotate(90deg);height:28px}
+}
+@media (max-width:600px){
+  .tabla.apilada{border:0;background:none;overflow:visible}
+  .tabla.apilada thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .tabla.apilada tr{display:block;background:#fff;border:1px solid var(--borde);border-radius:12px;margin:0 0 10px;padding:6px 0}
+  .tabla.apilada th,.tabla.apilada td{display:block;border:0;padding:4px 14px}
+  .tabla.apilada tbody th{font-family:var(--serif);font-size:1.05rem;color:var(--cacao);padding-top:8px}
+  .tabla.apilada td[data-etiqueta]::before{content:attr(data-etiqueta);display:block;font:700 .72rem/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--arequipe)}
+}
+@media (max-width:480px){.marca .nombre{display:none}.cabecera-in{gap:10px;padding:10px 12px}}
+@media (max-width:720px){
+  body{font-size:16px}
+  .video.vertical .video-cuerpo{grid-template-columns:1fr}
+  .video.vertical .columna-video{max-width:360px;margin:0 auto;width:100%}
+  .marca .sub{display:none}
+  .boton{white-space:nowrap}
+  dl.glosario{grid-template-columns:1fr}
+  dl.glosario dt{border-bottom:0;padding-bottom:2px}
+  .tiempo{min-width:0}
+}
+@media print{
+  .cabecera,.indice,.subir,.controles,.boton-grande,.ajuste-preguntas,.atajos,.portada .acciones{display:none!important}
+  .contenedor{display:block}
+  body{background:#fff;font-size:12pt}
+  section.capitulo{break-inside:auto}
+  .video,.flujo,.tarjeta{box-shadow:none}
+  details{display:block}
+}
+</style>
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="cabecera-in">
+    <button class="boton secundario chico" id="abrir-indice" type="button" aria-expanded="false" aria-controls="indice">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Contenido
+    </button>
+    <a class="marca" href="#portada">
+      <span class="monograma" aria-hidden="true">M</span>
+      <span class="nombre"><strong>Manual práctico</strong><span class="sub">Monet · Gestión</span></span>
+    </a>
+    <span class="espacio"></span>
+    <a class="boton chico" href="https://monet-erp.pages.dev/" target="_blank" rel="noopener">Abrir la app<span class="visualmente-oculto"> (se abre en otra pestaña)</span></a>
+  </div>
+</header>
+<div class="velo" hidden></div>
+
+<div class="contenedor">
+<nav class="indice" id="indice" aria-label="Contenido del manual">
+  <div class="progreso-lectura" aria-hidden="true"><span></span></div>
+  <label for="buscar-indice">Buscar un tema</label>
+  <input type="search" id="buscar-indice" placeholder="Ej.: pedido, merma, feria…" autocomplete="off">
+  <ol id="lista-indice">
+    <li><a href="#portada">Bienvenida</a></li>
+    <li><a href="#antes">Antes de empezar</a></li>
+    <li><a href="#primeros-pasos">Primeros pasos</a></li>
+    <li><a href="#mapa">Cómo se conectan las funciones</a></li>
+    <li class="grupo" aria-hidden="true">Funciones, una por una</li>
+    <li><a href="#productos">Productos y recetas</a></li>
+    <li><a href="#clientes">Clientes y precios</a></li>
+    <li><a href="#pedidos">Pedidos</a></li>
+    <li><a href="#portal">Portal del cliente mayorista</a></li>
+    <li><a href="#inventario">Inventario y producción</a></li>
+    <li><a href="#finanzas">Ingresos y gastos</a></li>
+    <li><a href="#ferias">Ferias y eventos</a></li>
+    <li><a href="#informes">Informes</a></li>
+    <li><a href="#ajustes">Ajustes y usuarios</a></li>
+    <li class="grupo" aria-hidden="true">En la práctica</li>
+    <li><a href="#flujos">Flujos de trabajo paso a paso</a>
+      <ol>
+        <li><a href="#flujo-pedido">Pedido mayorista completo</a></li>
+        <li><a href="#flujo-portal">Pedido que llega por el portal</a></li>
+        <li><a href="#flujo-feria">Un día de feria</a></li>
+        <li><a href="#flujo-compra">Compra de insumos</a></li>
+        <li><a href="#flujo-produccion">Producción con procesos delegados</a></li>
+        <li><a href="#flujo-cierre">Cierre de mes</a></li>
+        <li><a href="#flujo-equipo">Sumar a alguien al equipo</a></li>
+      </ol>
+    </li>
+    <li><a href="#otros-negocios">Si tu negocio es otro</a></li>
+    <li><a href="#consejos">Consejos prácticos</a></li>
+    <li><a href="#errores">Errores frecuentes</a></li>
+    <li><a href="#pendiente">Información que falta</a></li>
+    <li><a href="#glosario">Glosario</a></li>
+    <li><a href="#tareas">Lista de práctica</a></li>
+  </ol>
+  <p class="sin-resultados" hidden>Ningún tema coincide.</p>
+</nav>
+
+<main id="contenido" tabindex="-1">
+<section class="capitulo" id="portada" aria-labelledby="t-portada">
+  <div class="portada">
+    <span class="etiqueta">Manual práctico · diciembre de 2026</span>
+    <h1 id="t-portada">Aprende a usar Monet · Gestión</h1>
+    <p class="entradilla">Una guía en palabras sencillas para manejar tu negocio con la app <a href="https://monet-erp.pages.dev/">monet-erp.pages.dev</a>: recetas y costos, pedidos, inventario, dinero, ferias e informes.</p>
+    <div class="tarjetas" style="margin-bottom:0">
+      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Primera vez?</h3><p>Lee <a href="#antes">Antes de empezar</a> y sigue <a href="#primeros-pasos">Primeros pasos</a>. Te toma unos 20 minutos.</p></div>
+      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Buscas una tarea?</h3><p>Ve a <a href="#flujos">Flujos de trabajo</a>: «primero haces esto, luego aquello y obtienes este resultado».</p></div>
+      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Algo no cuadra?</h3><p>Revisa <a href="#errores">Errores frecuentes</a> y <a href="#pendiente">Información que falta</a>.</p></div>
+    </div>
+    <div class="acciones">
+      <a class="boton" href="#primeros-pasos">Empezar por los primeros pasos</a>
+      <a class="boton secundario" href="#tareas">Ver la lista de práctica</a>
+    </div>
+    <p class="datos-version">Cómo usar este manual: el índice de la izquierda (en el celular, botón <span class="ui">Contenido</span>) te lleva a cada tema y tiene un buscador. Cada función tiene un video corto con capítulos y preguntas de repaso. Todo se puede recorrer con el teclado: <kbd>Tab</kbd> para avanzar y <kbd>Enter</kbd> para activar.</p>
+  </div>
+</section>
+
+<section class="capitulo" id="antes" aria-labelledby="t-antes">
+  <span class="etiqueta">Orientación</span>
+  <h2 id="t-antes">Antes de empezar</h2>
+  <h3>¿Qué es Monet · Gestión?</h3>
+  <p>Es la app con la que se administra Monet, una heladería artesanal («Sabores del Llano»). Funciona en el navegador del celular o del computador y se puede <a href="#instalar">instalar como una app</a>. Reúne en un solo lugar:</p>
+  <ul>
+    <li><b>Productos y recetas</b>, con su costo y su margen (lo que te queda de cada venta).</li>
+    <li><b>Pedidos</b> de clientes mayoristas, que también pueden pedir solos desde su <b>portal</b>.</li>
+    <li><b>Inventario y producción</b>: lo que tienes, lo que produces y lo que se pierde.</li>
+    <li><b>Ingresos y gastos</b>, con foto o PDF de las facturas.</li>
+    <li><b>Ferias y eventos</b>, con venta rápida que funciona <b>aunque no haya señal</b>.</li>
+    <li><b>Informes</b> de ventas, margen, inventario y actividad.</li>
+  </ul>
+  <p>Trabaja en pesos colombianos (COP) y con la hora de Bogotá. Escribe los números como en Colombia: punto para miles y <b>coma para decimales</b> (por ejemplo, <code>1,5</code> kilos).</p>
+
+  <h3 id="roles">Tres tipos de cuenta: quién ve qué</h3>
+  <p>Nadie se registra solo: <b>la administración crea todas las cuentas</b> y decide qué puede hacer cada persona.</p>
+  <div class="ficha">
+    <div><b>Administración</b><p>La dueña o quien maneja el negocio. Ve y cambia todo: costos, márgenes, dinero, notas internas, informes y cuentas.</p></div>
+    <div><b>Operador</b><p>Alguien del equipo. Solo ve lo que le habilites: pedidos, producción, inventario, ingresos y gastos, o ferias. Nunca ve costos, márgenes ni notas internas.</p></div>
+    <div><b>Cliente mayorista</b><p>Un negocio que te compra (por ejemplo, un restaurante). Solo ve su portal: sus pedidos, sus precios y su cuenta.</p></div>
+  </div>
+  <div class="tabla" role="region" aria-label="Tabla de permisos por tipo de cuenta" tabindex="0">
+    <table>
+      <caption class="visualmente-oculto">Qué puede ver y hacer cada tipo de cuenta</caption>
+      <thead><tr><th scope="col">Función</th><th scope="col">Administración</th><th scope="col">Operador</th><th scope="col">Cliente mayorista</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Inicio</th><td class="si">Todo el resumen</td><td>Solo las tarjetas de sus permisos</td><td class="no">No (entra a «Mis pedidos»)</td></tr>
+        <tr><th scope="row">Productos y recetas</th><td class="si">Sí</td><td class="no">No</td><td class="no">No</td></tr>
+        <tr><th scope="row">Clientes y precios</th><td class="si">Sí, y los edita</td><td>Solo consulta, con permiso <b>Pedidos</b> (sin notas internas)</td><td>Solo «Mis precios»</td></tr>
+        <tr><th scope="row">Pedidos</th><td class="si">Sí</td><td>Con permiso <b>Pedidos</b></td><td>Solo los suyos, en el portal</td></tr>
+        <tr><th scope="row">Inventario y producción</th><td class="si">Sí</td><td>Permiso <b>Inventario</b> (entradas, mermas, conteos) o <b>Producción</b> (registrar producción)</td><td class="no">No</td></tr>
+        <tr><th scope="row">Ingresos y gastos</th><td class="si">Todo, y puede eliminar</td><td>Permiso <b>Ingresos y gastos</b>: registra y ve solo lo suyo; no elimina</td><td class="no">No</td></tr>
+        <tr><th scope="row">Ferias y eventos</th><td class="si">Sí, y crea eventos</td><td>Permiso <b>Ferias</b>: vende y registra gastos del evento</td><td class="no">No</td></tr>
+        <tr><th scope="row">Informes y Ajustes</th><td class="si">Sí</td><td class="no">No</td><td class="no">No</td></tr>
+        <tr><th scope="row">Mi cuenta</th><td class="si">Sí</td><td class="si">Sí</td><td class="si">Sí</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Si alguien entra a una sección sin permiso, la app muestra «No tienes acceso a esta sección» y le pide hablar con la administración.</p>
+
+  <h3 id="sobre-videos">Sobre los videos y las capturas</h3>
+  <div class="aviso nota">
+    <strong>Los videos muestran la app real con datos de ejemplo.</strong>
+    <p>Se grabaron con la misma versión que está publicada en monet-erp.pages.dev, conectada a una base de datos de <b>demostración</b>. Esa base arranca con los datos iniciales reales del negocio (Envuelto, Quesadillo, Pargo Rojo, Los Arrayanes…). Los pedidos, ventas, gastos y personas que se crean en los videos (por ejemplo «Hotel Llanero», «Camila Ventas» o «Feria de Navidad») <b>son ejemplos y no existen en tu cuenta</b>. Por eso cada video lleva la etiqueta «DEMO · datos de ejemplo».</p>
+    <p>Las capturas de <a href="#ingresar">Ingresar</a> y <a href="#recuperar">Recuperar acceso</a> sí son del sitio publicado. Los videos no tienen audio: los pasos aparecen como rótulos verdes y en el texto de cada video.</p>
+  </div>
+</section>
+
+<section class="capitulo" id="primeros-pasos" aria-labelledby="t-primeros">
+  <span class="etiqueta">Empieza aquí</span>
+  <h2 id="t-primeros">Primeros pasos</h2>
+  <p class="entradilla">Entra a la app, instálala en tu celular y aprende a moverte. Al final tienes la configuración recomendada para el primer día.</p>
+
+  <figure class="video vertical" data-video="primeros-pasos">
+    <div class="titulo-video"><h3 id="v-primeros-pasos">Video 1 · Entrar y moverte por la app</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/primeros-pasos.jpg" aria-labelledby="v-primeros-pasos"><source src="media/primeros-pasos.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3 id="invitacion">1. Recibe tu invitación y crea tu contraseña</h3>
+  <ol class="pasos">
+    <li>La administración te invita desde <span class="ui">Ajustes → Usuarios</span>. Te llega un correo de Monet.</li>
+    <li>Abre el enlace del correo. Verás «Crea tu contraseña».</li>
+    <li>Escribe una contraseña de <b>al menos 8 caracteres, con letras y números</b>, repítela y toca <span class="ui">Guardar contraseña</span>. Entras directo a la app.</li>
+  </ol>
+  <div class="aviso ojo"><strong>Si el enlace no sirve</strong><p>La app dice «El enlace no es válido»: pudo vencerse o ya se usó. Toca <span class="ui">Pedir un enlace nuevo</span> o pide a la administración <span class="ui">Reenviar acceso</span>.</p></div>
+
+  <div class="video-pendiente" role="region" aria-labelledby="vp-invitacion">
+    <span class="sello">Espacio reservado para un video</span>
+    <h4 id="vp-invitacion">Video sugerido: «Recibe tu invitación y crea tu contraseña» (40 s aprox.)</h4>
+    <p><b>Por qué no está:</b> requiere un correo real de invitación enviado por la app publicada, y este manual no tuvo acceso a una cuenta real. Grábalo en un celular con una invitación de prueba e insértalo aquí.</p>
+    <details><summary>Ver el guion sugerido</summary>
+      <div class="tabla"><table>
+        <thead><tr><th scope="col">Escena</th><th scope="col">Qué se ve</th><th scope="col">Qué se dice o se rotula</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Bandeja de entrada con el correo de Monet.</td><td>«La administración te invitó. Abre el correo de Monet.»</td></tr>
+          <tr><td>2</td><td>Toque en el enlace; se abre «Crea tu contraseña».</td><td>«El enlace te lleva a crear tu contraseña.»</td></tr>
+          <tr><td>3</td><td>Se escribe la contraseña dos veces.</td><td>«Mínimo 8 caracteres, con letras y números.»</td></tr>
+          <tr><td>4</td><td>Toque en «Guardar contraseña»; aparece el Inicio.</td><td>«Listo: ya estás dentro de Monet.»</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+  </div>
+
+  <h3 id="ingresar">2. Ingresa con tu correo</h3>
+  <div class="capturas">
+    <figure><a href="media/img/real-ingresar.webp"><img src="media/img/real-ingresar.webp" width="390" height="844" loading="lazy" alt="Pantalla Ingresar del sitio publicado: logo de Monet, campos Correo y Contraseña, enlace ¿La olvidaste? y botón Ingresar."></a><figcaption>Pantalla real de monet-erp.pages.dev. Toca cualquier captura para verla completa.</figcaption></figure>
+    <div style="flex:1 1 300px">
+      <ol class="pasos">
+        <li>Abre <a href="https://monet-erp.pages.dev/">monet-erp.pages.dev</a> (o la app instalada).</li>
+        <li>Escribe tu <b>Correo</b> y tu <b>Contraseña</b>. El ojo muestra lo que escribiste.</li>
+        <li>Toca <span class="ui">Ingresar</span>. Llegas al Inicio; si eres cliente mayorista, a «Mis pedidos».</li>
+      </ol>
+      <p>Para entrar necesitas internet. La sesión queda abierta en ese dispositivo hasta que la cierres.</p>
+      <h4 id="recuperar">¿Olvidaste la contraseña?</h4>
+      <ol class="pasos">
+        <li>Toca <span class="ui">¿La olvidaste?</span>.</li>
+        <li>Escribe el correo de tu cuenta y toca <span class="ui">Enviar enlace</span>.</li>
+        <li>Abre el correo (revisa también spam) y crea una contraseña nueva.</li>
+      </ol>
+      <p>Si pides varios seguidos, la app te pedirá esperar unos minutos.</p>
+    </div>
+    <figure><a href="media/img/real-recuperar.webp"><img src="media/img/real-recuperar.webp" width="390" height="844" loading="lazy" alt="Pantalla Recuperar acceso del sitio publicado, con el campo Correo de tu cuenta y el botón Enviar enlace."></a><figcaption>Recuperar acceso, en el sitio publicado.</figcaption></figure>
+  </div>
+
+  <h3 id="instalar">3. Instala la app en tu celular</h3>
+  <p>No hay que descargar nada de una tienda. Se instala desde el navegador y queda con su ícono, como cualquier app. No hay un botón de instalar dentro de Monet: se hace desde el menú del navegador.</p>
+  <div class="tarjetas">
+    <div class="tarjeta"><h4>Android (Chrome)</h4><ol><li>Abre la dirección de la app.</li><li>Toca el menú <b>⋮</b>.</li><li>Elige <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li></ol></div>
+    <div class="tarjeta"><h4>iPhone (Safari)</h4><ol><li>Abre la dirección en <b>Safari</b>.</li><li>Toca <b>Compartir</b>.</li><li>Elige <b>Agregar a inicio</b>.</li></ol></div>
+    <div class="tarjeta"><h4>Computador (Chrome o Edge)</h4><ol><li>Abre la dirección de la app.</li><li>Usa el ícono de instalar de la barra de direcciones.</li></ol></div>
+  </div>
+  <div class="aviso nota"><strong>Cuando haya una versión nueva</strong><p>Verás «Hay una versión nueva de Monet» con el botón <span class="ui">Actualizar</span>. La app no se recarga sola para no borrar lo que estés escribiendo: actualiza cuando termines.</p></div>
+  <div class="video-pendiente" role="region" aria-labelledby="vp-instalar">
+    <span class="sello">Espacio reservado para un video</span>
+    <h4 id="vp-instalar">Video sugerido: «Instala Monet en tu celular» (45 s aprox.)</h4>
+    <p><b>Por qué no está:</b> instalar la app se hace con los menús del celular (fuera de la app), y eso no se pudo grabar en este entorno. Grábalo con la pantalla de un Android y de un iPhone.</p>
+    <details><summary>Ver el guion sugerido</summary>
+      <div class="tabla"><table>
+        <thead><tr><th scope="col">Escena</th><th scope="col">Qué se ve</th><th scope="col">Qué se dice o se rotula</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Chrome en Android con monet-erp.pages.dev abierto.</td><td>«Abre la dirección de Monet en Chrome.»</td></tr>
+          <tr><td>2</td><td>Menú ⋮ → «Instalar app».</td><td>«En el menú, elige Instalar app.»</td></tr>
+          <tr><td>3</td><td>Ícono de Monet en la pantalla de inicio; se abre a pantalla completa.</td><td>«Queda como una app más.»</td></tr>
+          <tr><td>4</td><td>Safari en iPhone → Compartir → «Agregar a inicio».</td><td>«En iPhone, usa Safari: Compartir y Agregar a inicio.»</td></tr>
+          <tr><td>5</td><td>Aviso «Hay una versión nueva de Monet» y botón Actualizar.</td><td>«Si ves este aviso, actualiza cuando termines lo que estás haciendo.»</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+  </div>
+
+  <h3 id="inicio-pantalla">4. Conoce el Inicio</h3>
+  <p>Es la primera pantalla. Te saluda por tu nombre y muestra la fecha. Lo que ves depende de tu cuenta:</p>
+  <ul>
+    <li><b>Administración:</b> arriba eliges el periodo (<span class="ui">Hoy</span>, <span class="ui">Últimos 7 días</span>, <span class="ui">Este mes</span>) y ves <b>Ventas</b>, <b>Gastos</b> y <b>Margen estimado</b>. Toca cada cifra para ir al detalle.</li>
+    <li><b>Pedidos pendientes:</b> los pedidos activos, con los vencidos en rojo.</li>
+    <li><b>Por producir:</b> cuánto te falta producir para cubrir los pedidos activos.</li>
+    <li><b>Alertas de inventario:</b> lo que está bajo el mínimo o en negativo.</li>
+    <li><b>Ferias y eventos:</b> los eventos en curso y próximos, y si hay ventas sin enviar.</li>
+    <li><b>Datos por confirmar</b> (solo administración): lo que impide calcular costos exactos. Ver <a href="#productos">Productos y recetas</a>.</li>
+  </ul>
+  <p>Un operador solo ve las tarjetas de sus permisos. Si no tiene ninguno, la app le dice que pida permisos a la administración.</p>
+  <div class="capturas"><figure class="ancha"><a href="media/img/inicio-escritorio.webp"><img src="media/img/inicio-escritorio.webp" width="1280" height="1018" loading="lazy" alt="Inicio de la administración en el computador con datos de ejemplo: ventas, gastos y margen estimado sin calcular; pedidos pendientes con uno vencido, por producir, alertas de inventario, ferias y datos por confirmar."></a><figcaption>Inicio en el computador, con datos de ejemplo. El margen dice «Sin calcular» porque las recetas aún no tienen costos confirmados.</figcaption></figure></div>
+
+  <h3 id="moverse">5. Muévete por la app</h3>
+  <div class="capturas">
+    <figure><a href="media/img/menu-mas.webp"><img src="media/img/menu-mas.webp" width="390" height="844" loading="lazy" alt="Menú Más opciones abierto en el celular, con Ferias, Productos y recetas, Clientes y precios, Informes, Ajustes, Mi cuenta y Cerrar sesión."></a><figcaption>En el celular, «Más» abre el resto de secciones.</figcaption></figure>
+    <div style="flex:1 1 300px">
+      <ul>
+        <li><b>En el celular:</b> barra de abajo con <span class="ui">Inicio</span>, <span class="ui">Pedidos</span>, <span class="ui">Inventario</span>, <span class="ui">Finanzas</span> y <span class="ui">Más</span>. En <span class="ui">Más</span> están Ferias, Productos y recetas, Clientes y precios, Informes, Ajustes, Mi cuenta y Cerrar sesión.</li>
+        <li><b>En el computador o tableta:</b> todas las secciones están en la barra de la izquierda.</li>
+        <li>Los formularios se abren como una hoja desde abajo (celular) o una ventana (computador). Casi todo pide <b>revisar antes de guardar</b>.</li>
+        <li>Las listas tienen un buscador arriba que no distingue tildes ni mayúsculas.</li>
+      </ul>
+      <h4 id="indicador">El indicador de guardado (arriba a la derecha)</h4>
+      <div class="tabla"><table>
+        <thead><tr><th scope="col">Dice</th><th scope="col">Significa</th></tr></thead>
+        <tbody>
+          <tr><td><b>Guardado</b></td><td>Todo llegó al servidor.</td></tr>
+          <tr><td><b>Guardando…</b></td><td>Está enviando algo; espera.</td></tr>
+          <tr><td><b>Sin conexión</b></td><td>No hay internet. Solo las ventas y gastos de feria se pueden registrar así.</td></tr>
+          <tr><td><b>Sin conexión · N pendientes</b></td><td>Hay registros de feria guardados solo en ese celular.</td></tr>
+          <tr><td><b>Sincronizando N…</b></td><td>Volvió la señal y está enviando lo pendiente.</td></tr>
+          <tr><td><b>N registros fallaron</b></td><td>El servidor rechazó algo de una feria. Tócalo para ir a revisarlo.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <h3 id="mi-cuenta">6. Mi cuenta</h3>
+  <div class="capturas"><figure><a href="media/img/mi-cuenta.webp"><img src="media/img/mi-cuenta.webp" width="390" height="844" loading="lazy" alt="Pantalla Mi cuenta con nombre, correo, rol, botón Cerrar sesión en este dispositivo y formulario Cambiar contraseña."></a><figcaption>Mi cuenta.</figcaption></figure><div style="flex:1 1 300px">
+  <p>En <span class="ui">Más → Mi cuenta</span> ves tu nombre, correo, tipo de cuenta y permisos. Ahí puedes <b>cambiar tu contraseña</b> (no te pide la anterior) y <span class="ui">Cerrar sesión en este dispositivo</span>. Tu nombre y correo solo los cambia la administración.</p></div></div>
+
+  <h3 id="primer-dia">Configuración recomendada para el primer día (administración)</h3>
+  <p>Hazlo en este orden: cada paso alimenta al siguiente.</p>
+  <ol class="pasos">
+    <li><b>Ajustes → Negocio:</b> revisa nombre, NIT, teléfono y ciudad.</li>
+    <li><b>Ajustes → Configuración:</b> deja activos solo los métodos de pago y las categorías que usas.</li>
+    <li><b>Productos y recetas:</b> confirma si los valores anotados son por helado o por tanda, y define el rendimiento de cada receta.</li>
+    <li><b>Insumos:</b> pon la unidad de inventario (gramos, litros, unidades…) a lo que quieras controlar, y su mínimo.</li>
+    <li><b>Clientes y precios:</b> revisa cada cliente y su precio acordado; resuelve las reglas «Por confirmar».</li>
+    <li><b>Ajustes → Usuarios:</b> invita a tu equipo y a tus clientes mayoristas.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> la app calcula costos y márgenes, pone solos los precios de los pedidos y descuenta ingredientes al producir.</div>
+</section>
+
+<section class="capitulo" id="mapa" aria-labelledby="t-mapa">
+  <span class="etiqueta">La idea general</span>
+  <h2 id="t-mapa">Cómo se conectan las funciones</h2>
+  <p class="entradilla">Piensa en tres momentos: preparas la información una vez, trabajas con ella cada día y revisas los resultados cada semana o mes.</p>
+  <div class="mapa" role="group" aria-label="Mapa de funciones en tres momentos">
+    <div class="columna"><h3>1. Preparas</h3><ul>
+      <li><a href="#ajustes">Ajustes</a><br><small>Equipo, métodos de pago, categorías, estados</small></li>
+      <li><a href="#productos">Productos y recetas</a><br><small>Costo y margen de cada producto</small></li>
+      <li><a href="#clientes">Clientes y precios</a><br><small>Quién te compra y a qué precio</small></li>
+    </ul></div>
+    <div class="flecha" aria-hidden="true">➜</div>
+    <div class="columna"><h3>2. Trabajas</h3><ul>
+      <li><a href="#pedidos">Pedidos</a> y <a href="#portal">portal</a><br><small>Lo que te piden y entregas</small></li>
+      <li><a href="#inventario">Inventario y producción</a><br><small>Lo que produces, compras y pierdes</small></li>
+      <li><a href="#ferias">Ferias</a><br><small>Venta rápida, con o sin señal</small></li>
+      <li><a href="#finanzas">Ingresos y gastos</a><br><small>El dinero que entra y sale</small></li>
+    </ul></div>
+    <div class="flecha" aria-hidden="true">➜</div>
+    <div class="columna"><h3>3. Revisas</h3><ul>
+      <li><a href="#inicio-pantalla">Inicio</a><br><small>Resumen del día, semana o mes</small></li>
+      <li><a href="#informes">Informes</a><br><small>Ventas, margen, inventario y actividad</small></li>
+    </ul></div>
+  </div>
+  <h3>Qué alimenta a qué</h3>
+  <ul class="conexiones">
+    <li><b>Receta confirmada → costo → margen.</b> El costo de la receta se usa en Productos, en el margen del Inicio y de Informes, y en la utilidad de cada feria.</li>
+    <li><b>Receta con rendimiento y cantidades + insumos con unidad → la producción descuenta ingredientes.</b> Lo que falte se muestra antes de guardar y no se descuenta.</li>
+    <li><b>Reglas de precio → precio automático</b> en Pedidos y en el portal. La regla de feria llena la lista de precios de cada evento nuevo.</li>
+    <li><b>Pedido «Entregado» → sale del inventario y cuenta como venta</b> en Inicio e Informes.</li>
+    <li><b>Pedidos activos − existencia → «Por producir»</b> en Inicio e Inventario.</li>
+    <li><b>Botón «Pago» del pedido → ingreso en Ingresos y gastos</b>, ligado a ese pedido.</li>
+    <li><b>Producción hecha por otra persona → «Registrar pago»</b> abre un gasto de procesos delegados.</li>
+    <li><b>Venta de feria → descuenta inventario, aparece como ingreso y cuenta como venta.</b> Los gastos del evento van a Ingresos y gastos.</li>
+    <li><b>Mínimos de existencia → alertas</b> en Inventario e Inicio.</li>
+    <li><b>Cambios importantes → Actividad</b> (en Informes): quién hizo qué y cuándo.</li>
+  </ul>
+  <div class="aviso ojo">
+    <strong>Ventas y pagos no son lo mismo</strong>
+    <p>Las <b>ventas</b> salen de los pedidos entregados y de las ventas de feria. Los <b>pagos</b> que registras en Ingresos y gastos son la caja. Un pedido entregado cuenta como venta aunque no hayas registrado su pago, y registrar un pago no cambia el estado del pedido.</p>
+  </div>
+</section>
+<section class="capitulo" id="productos" aria-labelledby="t-productos">
+  <span class="etiqueta">Función · Solo administración</span>
+  <h2 id="t-productos">Productos y recetas</h2>
+  <p class="entradilla">Aquí defines qué vendes y de qué está hecho. Con eso la app calcula cuánto te cuesta cada unidad y cuánto te queda al venderla.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Llevar tu catálogo, la receta de cada producto, sus insumos y su costo por unidad.</p></div>
+    <div><b>Cuándo usarla</b><p>Al empezar, cuando lanzas un producto, cuando cambia un precio de compra o una receta.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Productos y recetas</span>. Tiene dos pestañas: <span class="ui">Productos</span> e <span class="ui">Insumos</span>.</p></div>
+  </div>
+
+  <figure class="video vertical" data-video="productos-recetas">
+    <div class="titulo-video"><h3 id="v-productos-recetas">Video 2 · Recetas, costos e insumos</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/productos-recetas.jpg" aria-labelledby="v-productos-recetas"><source src="media/productos-recetas.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Palabras que vas a ver</h3>
+  <ul>
+    <li><b>Presentación:</b> cómo se vende el producto (por ejemplo «Unidad» o «Caja x 6»).</li>
+    <li><b>Insumo:</b> todo lo que usas para producir: ingredientes, empaques, procesos (mano de obra que a veces pagas a otra persona) u otros.</li>
+    <li><b>Tanda y rendimiento:</b> una tanda es una preparación completa; el rendimiento es cuántas unidades salen de ella.</li>
+  </ul>
+
+  <h3>Cómo empezar: crea un producto</h3>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Nuevo producto</span>.</li>
+    <li>Escribe el <b>Nombre</b>, la <b>Presentación</b> (viene «Unidad») y, si quieres, una descripción.</li>
+    <li>Toca <span class="ui">Crear producto</span>. La app abre su receta, todavía vacía.</li>
+    <li>Toca <span class="ui">Rendimiento</span> y escribe cuántas unidades salen de una tanda. Si tus cantidades son por unidad, escribe 1.</li>
+    <li>Toca <span class="ui">Agregar insumo</span> por cada ingrediente, empaque o proceso (ver abajo).</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> cuando todos los datos estén completos, la tarjeta «Costo y margen» muestra el costo por unidad y el margen con cada precio.</div>
+
+  <h3>Agrega un insumo a la receta</h3>
+  <p>Cada línea de la receta tiene estos campos:</p>
+  <ul>
+    <li><b>Insumo:</b> elige de la lista. Si no está, créalo en la pestaña <span class="ui">Insumos</span>.</li>
+    <li><b>¿Cómo se costea?</b>
+      <ul>
+        <li><b>Por helado:</b> el valor es lo que cuesta ese insumo en una unidad.</li>
+        <li><b>Por tanda:</b> el valor es lo que cuesta en una tanda; se divide entre el rendimiento.</li>
+        <li><b>Cantidad × costo del insumo:</b> la app multiplica la cantidad por tanda por el costo de compra del insumo.</li>
+        <li><b>Sin confirmar:</b> no se usa en costos hasta que lo confirmes.</li>
+      </ul></li>
+    <li><b>Cantidad por tanda y Unidad</b> (opcional): sin cantidad, la producción <b>no descuenta</b> ese insumo del inventario.</li>
+    <li><b>Qué tan seguro es el dato:</b> Confirmado, Aproximado o Por confirmar.</li>
+    <li>En los procesos: <b>«A veces se paga a otra persona»</b> marca la línea como proceso delegable.</li>
+  </ul>
+
+  <h3 id="estado-costo">Qué significa la etiqueta de costo</h3>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Etiqueta</th><th scope="col">Qué pasa</th><th scope="col">Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sin receta</b></td><td>El producto no tiene insumos.</td><td>Agrega los insumos.</td></tr>
+      <tr><td><b>Costo incompleto</b></td><td>Falta algún dato. No se muestra costo ni margen («Faltan N datos…»).</td><td>Abre la receta: la tarjeta dice exactamente qué falta.</td></tr>
+      <tr><td><b>Costo aproximado</b></td><td>Se puede calcular, pero algún dato es aproximado. Las cifras llevan «≈».</td><td>Confirma los datos cuando los tengas.</td></tr>
+      <tr><td><b>Costo completo</b></td><td>Todos los datos están confirmados.</td><td>Nada: el costo es confiable.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ningún costo se muestra como exacto si falta algo, y lo que está sin confirmar <b>no entra</b> en los márgenes ni en los informes. El costo no incluye la mano de obra de la dueña en la mezcla.</p>
+
+  <h3>Confirma los valores anotados</h3>
+  <p>Si la receta tiene valores sin saber si son por unidad o por tanda, verás «N valores sin confirmar» y el botón <span class="ui">Confirmar valores</span>.</p>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Confirmar valores</span>.</li>
+    <li>Elige <b>Son por helado</b> o <b>Son por tanda</b> (esta opción exige haber definido el rendimiento). La ventana muestra cómo quedaría el costo.</li>
+    <li>Toca <span class="ui">Confirmar N valores</span>. Si son mixtos, cancela y edita cada línea.</li>
+  </ol>
+  <div class="capturas">
+    <figure><a href="media/img/confirmar-valores.webp"><img src="media/img/confirmar-valores.webp" width="390" height="844" loading="lazy" alt="Ventana ¿Qué representan los valores anotados? con las opciones Son por helado y Son por tanda, la vista previa del costo y una pista sobre los procesos que suman 800 pesos."></a><figcaption>Antes de confirmar ves una vista previa del costo.</figcaption></figure>
+    <figure><a href="media/img/costo-completo.webp"><img src="media/img/costo-completo.webp" width="390" height="2463" loading="lazy" alt="Receta del Envuelto con Costo completo, costo por unidad y márgenes por precio, con el interruptor La dueña hace los procesos delegables encendido."></a><figcaption>Con el interruptor de procesos encendido el costo baja (solo para ver, no se guarda).</figcaption></figure>
+    <div style="flex:1 1 260px">
+      <h4>Ejemplo real de Monet</h4>
+      <p>El <b>Envuelto</b> tiene 12 valores anotados, entre ellos «Hechura de cucuruchos» ($500) y «Proceso de envoltura» ($300). En el video se confirman como <b>por helado</b> solo para mostrar el resultado: costo de $2.246,67 y margen de $5.753 (72 %) con el precio de feria de $8.000.</p>
+      <p>Si la dueña hace esos dos procesos, el interruptor <span class="ui">La dueña hace los procesos delegables</span> muestra el costo sin pagarlos: $800 menos.</p>
+      <div class="aviso falta"><strong>Pendiente en tu cuenta real</strong><p>Esto es una vista hipotética: en la cuenta real los valores siguen <b>sin confirmar</b>. Confírmalos solo cuando la dueña sepa si son por helado o por tanda. Ver <a href="#pendiente">Información que falta</a>.</p></div>
+    </div>
+  </div>
+
+  <h3>Pestaña Insumos</h3>
+  <p>Aquí está todo lo que compras o pagas. Para que un insumo se pueda inventariar y descontar al producir, necesita <b>Unidad de inventario</b> (gramos, kilogramos, mililitros, litros o unidades). La app avisa cuántos insumos no la tienen.</p>
+  <ul>
+    <li><b>Nuevo insumo:</b> nombre, tipo (Ingrediente, Empaque, Proceso u Otro), unidad, costo de compra por esa unidad (opcional), qué tan seguro es ese costo, existencia mínima para alertas y nota.</li>
+    <li>Los <b>procesos</b> (mano de obra) no llevan inventario; su costo va en la receta.</li>
+    <li>Un insumo <b>inactivo</b> deja de ofrecerse en las recetas y en el inventario.</li>
+  </ul>
+  <div class="capturas"><figure><a href="media/img/insumos.webp"><img src="media/img/insumos.webp" width="390" height="844" loading="lazy" alt="Pestaña Insumos con el aviso de insumos sin unidad y la lista de insumos; Arequipe ya tiene la unidad gramos."></a><figcaption>Insumos: la app avisa cuántos no tienen unidad.</figcaption></figure></div>
+  <div class="aviso consejo"><strong>Consejo</strong><p>Pon la unidad en la que <b>compras y cuentas</b> el insumo. Si compras arequipe por kilos pero la receta usa gramos, no importa: la app convierte entre gramos y kilos, y entre mililitros y litros.</p></div>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>No hay botón para borrar productos ni insumos: se desactivan.</li>
+    <li>La app no permite agregar una segunda presentación a un producto existente.</li>
+    <li>Para que avise cuando queden pocas unidades de un producto, edítalo y llena <b>Existencia mínima (alerta)</b>.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="clientes" aria-labelledby="t-clientes">
+  <span class="etiqueta">Función · Administración (y consulta con permiso Pedidos)</span>
+  <h2 id="t-clientes">Clientes y precios</h2>
+  <p class="entradilla">Guarda los datos de quienes te compran y los precios que acordaste con cada uno. Esos precios se ponen solos en los pedidos.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Fichas de clientes, reglas de precio por cantidad y notas privadas.</p></div>
+    <div><b>Cuándo usarla</b><p>Cuando llega un cliente nuevo o cambias un acuerdo de precio.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Clientes y precios</span>. Pestañas <span class="ui">Clientes</span> y <span class="ui">Reglas de precio</span>.</p></div>
+  </div>
+
+  <figure class="video" data-video="clientes-precios">
+    <div class="titulo-video"><h3 id="v-clientes-precios">Video 3 · Clientes, precios y notas internas</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/clientes-precios.jpg" aria-labelledby="v-clientes-precios"><source src="media/clientes-precios.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Cómo empezar: crea un cliente y su precio</h3>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Nuevo cliente</span>. Escribe el nombre del negocio y, si quieres, contacto, teléfono o WhatsApp, correo, dirección y ciudad.</li>
+    <li>Toca <span class="ui">Crear cliente</span>. Se abre su ficha, que dice «Sin precio acordado».</li>
+    <li>En <b>Precios</b>, toca <span class="ui">Regla</span>. Ponle un nombre, el precio por unidad y, si aplica, desde y hasta cuántas unidades.</li>
+    <li>Deja el estado en <b>Activa</b> con <b>Aplicar automáticamente en los pedidos</b> encendido y toca <span class="ui">Guardar</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> cuando hagas un pedido para ese cliente, el precio aparece solo. Prueba con <b>¿Cuánto pagaría?</b> en su ficha: eliges producto y unidades y te dice el precio y la regla que se aplica.</div>
+
+  <h3>La ficha del cliente</h3>
+  <ul>
+    <li><b>Contacto:</b> teléfono y correo se pueden tocar para llamar o escribir.</li>
+    <li><b>Precios:</b> sus reglas y el simulador «¿Cuánto pagaría?».</li>
+    <li><b>Notas internas</b> (con candado): solo las ve la administración; nunca salen en el portal ni en los resúmenes. Útiles para acuerdos de pago o preferencias.</li>
+    <li><b>Historial de pedidos:</b> los últimos 20, y el botón <span class="ui">Pedido</span> para crear uno con el cliente ya elegido.</li>
+  </ul>
+  <div class="capturas"><figure class="ancha"><a href="media/img/ficha-cliente.webp"><img src="media/img/ficha-cliente.webp" width="1280" height="800" loading="lazy" alt="Ficha del cliente Los Arrayanes en el computador: contacto, precios por tramo, simulador ¿Cuánto pagaría? y notas internas."></a><figcaption>Ficha de Los Arrayanes con sus dos tramos de precio y una nota interna de ejemplo.</figcaption></figure></div>
+
+  <h3>Cómo funcionan las reglas de precio</h3>
+  <ul>
+    <li><b>Cliente:</b> una regla es de un cliente o «General». Las generales pueden ser de <b>Ferias y eventos (público)</b> o para <b>Todos los mayoristas</b>.</li>
+    <li><b>Producto:</b> uno en particular o «Todos los productos».</li>
+    <li><b>Desde / Hasta (unidades):</b> el tramo de cantidad. Se mide <b>por producto dentro del pedido</b>, no por el total del pedido ni por semana.</li>
+    <li><b>Estado:</b> <b>Activa</b>, <b>Por confirmar</b> (no se aplica) o <b>Inactiva</b>.</li>
+    <li><b>Cantidad contada «Por semana»:</b> esas condiciones nunca se aplican solas; se revisan a mano.</li>
+  </ul>
+  <h4>Si varias reglas sirven, ¿cuál gana?</h4>
+  <ol>
+    <li>La del cliente antes que la general.</li>
+    <li>La de un producto concreto antes que la de «Todos los productos».</li>
+    <li>La que tiene la cantidad mínima más alta.</li>
+  </ol>
+  <p>Si dos tramos se cruzan, la app te avisa al guardar. Si ninguna regla aplica, la línea del pedido queda con <b>precio por confirmar</b> y puedes escribirlo a mano.</p>
+  <div class="aviso nota"><strong>Ejemplo real: Los Arrayanes</strong><p>Paga $6.000 de 20 a 50 unidades y $5.500 desde 51. Si pide 12, no hay precio acordado: el pedido pedirá precio manual. Pargo Rojo paga $5.000, Café Amada Mía $5.500 y Jerónimo $5.500, en cualquier cantidad. El precio de feria al público es $8.000.</p></div>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>Un operador con permiso Pedidos ve contactos, precios activos e historial, pero no edita ni ve notas internas ni reglas por confirmar.</li>
+    <li>Eliminar una regla no cambia los pedidos ya hechos. Si solo quieres pausarla, márcala como Inactiva.</li>
+    <li>No hay botón para borrar clientes: se desactivan. Un cliente inactivo no aparece al crear pedidos.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="pedidos" aria-labelledby="t-pedidos">
+  <span class="etiqueta">Función · Administración y operador con permiso Pedidos</span>
+  <h2 id="t-pedidos">Pedidos</h2>
+  <p class="entradilla">Registra lo que te piden, sigue cada pedido paso a paso, compártelo con el cliente y anota su pago.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Llevar los pedidos de tus clientes, los que tú anotas y los que llegan por el portal.</p></div>
+    <div><b>Cuándo usarla</b><p>Cada vez que un cliente te pide algo por teléfono, WhatsApp o en persona.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Pedidos</span>, en la barra principal.</p></div>
+  </div>
+
+  <figure class="video vertical" data-video="pedidos">
+    <div class="titulo-video"><h3 id="v-pedidos">Video 4 · Crear, entregar y cobrar un pedido</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/pedidos.jpg" aria-labelledby="v-pedidos"><source src="media/pedidos.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Cómo empezar: crea un pedido</h3>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Nuevo pedido</span> y elige el <b>Cliente</b>.</li>
+    <li>Escribe las unidades de cada producto (o usa − y +). Debajo de cada uno ves el precio acordado («$6.000 c/u») o «Sin precio acordado».</li>
+    <li>Si no hay precio, o quieres otro, toca <span class="ui">Escribir precio</span> o <span class="ui">Cambiar precio</span>. Para volver al acordado: <span class="ui">Usar precio acordado</span>.</li>
+    <li>Opcional: <b>Fecha de entrega</b>, <b>Notas para el cliente</b> (salen en el resumen) y <b>Nota interna</b> (solo el equipo).</li>
+    <li>Toca <span class="ui">Revisar pedido</span>, mira el resumen y toca <span class="ui">Crear pedido</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> el pedido queda en estado <b>Recibido</b> y se abre su detalle. El precio final lo confirma el servidor con las reglas vigentes.</div>
+  <div class="capturas">
+    <figure><a href="media/img/nuevo-pedido.webp"><img src="media/img/nuevo-pedido.webp" width="390" height="844" loading="lazy" alt="Formulario Nuevo pedido para Los Arrayanes: 30 Envueltos a 6.000 pesos por regla y 10 Quesadillos con precio escrito a mano de 6.500 pesos."></a><figcaption>Precio automático (Envuelto) y precio escrito a mano (Quesadillo).</figcaption></figure>
+    <figure><a href="media/img/detalle-pedido.webp"><img src="media/img/detalle-pedido.webp" width="390" height="1943" loading="lazy" alt="Detalle del pedido número 1 con estado, productos, entrega, opciones para enviar al cliente, pagos, notas internas e historial."></a><figcaption>Detalle del pedido: todo en una sola pantalla.</figcaption></figure>
+  </div>
+
+  <h3>Los estados del pedido</h3>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Estado</th><th scope="col">Qué significa</th></tr></thead>
+    <tbody>
+      <tr><td><b>Recibido</b></td><td>Así nace todo pedido. Si vino del portal, el cliente aún puede cancelarlo.</td></tr>
+      <tr><td><b>Confirmado</b></td><td>Aceptaste el pedido.</td></tr>
+      <tr><td><b>En producción</b></td><td>Lo estás preparando.</td></tr>
+      <tr><td><b>Listo</b></td><td>Está listo para entregar.</td></tr>
+      <tr><td><b>Entregado</b></td><td>Cierra el pedido y <b>descuenta el producto del inventario</b>. Cuenta como venta.</td></tr>
+      <tr><td><b>Cancelado</b></td><td>Cierra el pedido. Pide un motivo obligatorio.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>El botón principal avanza al siguiente paso («Marcar como confirmado»…). <span class="ui">Otro estado</span> te deja saltar pasos.</li>
+    <li>La <b>nota</b> que escribas al cambiar de estado queda en el historial <b>y el cliente puede verla en su portal</b>.</li>
+    <li>Un pedido cerrado (Entregado o Cancelado) ya no cambia productos ni precios. Para corregirlo, usa <span class="ui">Cambiar estado</span> y pásalo a un estado abierto: si estaba entregado, el producto vuelve al inventario.</li>
+    <li>Los estados se pueden renombrar o agregar en <a href="#ajustes">Ajustes → Configuración</a>.</li>
+  </ul>
+
+  <h3>Envía el resumen al cliente</h3>
+  <p>En la tarjeta <b>Enviar al cliente</b>: <span class="ui">WhatsApp</span> abre el chat con el resumen escrito (directo al número si el cliente tiene un celular colombiano), <span class="ui">Copiar resumen</span> lo copia para pegarlo donde quieras, <span class="ui">Imprimir o PDF</span> abre la impresión del navegador (ahí eliges «Guardar como PDF») y, en celulares, <span class="ui">Compartir</span>. El resumen <b>nunca incluye las notas internas</b>.</p>
+
+  <h3>Registra el pago</h3>
+  <p>La tarjeta <b>Pagos</b> (administración, o con permiso Ingresos y gastos) muestra «Saldo $…» o «Pagado». El botón <span class="ui">Pago</span> abre un ingreso ya lleno: concepto «Pago pedido #N · cliente», categoría «Ventas a mayoristas», el saldo como valor y el pedido ligado. Solo eliges cómo te pagaron y guardas.</p>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>No hay botón para borrar pedidos ni para cambiar el cliente de un pedido ya creado.</li>
+    <li>Si entregas un pedido con precios «por confirmar», luego tendrás que reabrirlo para corregirlos.</li>
+    <li>Entregar no revisa si hay existencia suficiente: el inventario puede quedar en negativo.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="portal" aria-labelledby="t-portal">
+  <span class="etiqueta">Función · Clientes mayoristas</span>
+  <h2 id="t-portal">Portal del cliente mayorista</h2>
+  <p class="entradilla">Tus clientes mayoristas pueden pedirte desde su celular, ver su precio acordado y seguir el estado de sus pedidos, sin llamarte.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Que el cliente haga y siga sus pedidos solo.</p></div>
+    <div><b>Cuándo usarla</b><p>Con clientes que te compran seguido (restaurantes, cafés, tiendas).</p></div>
+    <div><b>Cómo se activa</b><p>En <span class="ui">Ajustes → Usuarios → Invitar usuario</span>, rol «Cliente mayorista» y su ficha de cliente.</p></div>
+  </div>
+
+  <figure class="video vertical" data-video="portal-mayorista">
+    <div class="titulo-video"><h3 id="v-portal-mayorista">Video 5 · El portal visto por el cliente y por Monet</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/portal-mayorista.jpg" aria-labelledby="v-portal-mayorista"><source src="media/portal-mayorista.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Qué hace el cliente</h3>
+  <ol class="pasos">
+    <li>Entra con su correo. Llega a <b>Mis pedidos</b> (en curso y anteriores).</li>
+    <li>En <span class="ui">Pedir</span> elige cantidades. Ve su precio («$5.000 c/u») o «Precio por confirmar con Monet».</li>
+    <li>Opcional: <b>¿Para cuándo lo necesitas?</b> y <b>Notas</b> (horario, dirección…).</li>
+    <li>Toca <span class="ui">Revisar pedido</span> y luego <span class="ui">Enviar pedido</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> el pedido te llega en <a href="#pedidos">Pedidos</a> con la marca «Portal», en estado Recibido. El precio lo pone el servidor; el cliente nunca puede cambiarlo.</div>
+  <ul>
+    <li>En <b>Seguimiento</b> el cliente ve cada cambio de estado y las notas que escribas al cambiarlo.</li>
+    <li>Puede <span class="ui">Cancelar pedido</span> solo mientras esté <b>Recibido</b> y si lo hizo él desde el portal.</li>
+    <li>En <b>Mis precios</b> ve sus precios acordados activos.</li>
+    <li>No ve costos, notas internas ni pedidos de otros clientes.</li>
+  </ul>
+  <div class="capturas">
+    <figure><a href="media/img/portal-nuevo.webp"><img src="media/img/portal-nuevo.webp" width="390" height="844" loading="lazy" alt="Portal mayorista de Pargo Rojo: nuevo pedido con 24 Envueltos a 5.000 pesos cada uno, total 120.000."></a><figcaption>El cliente ve su precio antes de enviar.</figcaption></figure>
+    <figure><a href="media/img/portal-precios.webp"><img src="media/img/portal-precios.webp" width="390" height="844" loading="lazy" alt="Pantalla Mis precios del portal: Todos los productos, cualquier cantidad, 5.000 pesos por unidad."></a><figcaption>«Mis precios» de Restaurante Pargo Rojo.</figcaption></figure>
+  </div>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>«Mis precios» y la vista previa del pedido solo muestran las reglas propias del cliente. Si usas una regla general «Todos los mayoristas», el portal dirá «Precio por confirmar», aunque al enviar el servidor sí la aplique.</li>
+    <li>El campo «Condiciones comerciales» de la ficha dice que el cliente lo ve en su portal, pero hoy ninguna pantalla del portal lo muestra. Ver <a href="#pendiente">Información que falta</a>.</li>
+  </ul></div>
+</section>
+<section class="capitulo" id="inventario" aria-labelledby="t-inventario">
+  <span class="etiqueta">Función · Administración y operador con permiso Inventario o Producción</span>
+  <h2 id="t-inventario">Inventario y producción</h2>
+  <p class="entradilla">Lleva la cuenta de lo que tienes: producto terminado e insumos. Cada producción, compra, pérdida o conteo queda registrado.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Saber cuánto hay, cuánto falta producir y qué se gastó, sin contar a mano cada vez.</p></div>
+    <div><b>Cuándo usarla</b><p>Al producir, al recibir una compra, cuando algo se daña y al hacer un conteo físico.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Inventario</span>. Pestañas <span class="ui">Existencias</span> y <span class="ui">Movimientos</span>.</p></div>
+  </div>
+
+  <figure class="video vertical" data-video="inventario-produccion">
+    <div class="titulo-video"><h3 id="v-inventario-produccion">Video 6 · Producción, entradas, mermas y conteos</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/inventario-produccion.jpg" aria-labelledby="v-inventario-produccion"><source src="media/inventario-produccion.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+  <p class="atajos">En este video la receta del Envuelto ya tiene rendimiento (40 por tanda) y la cantidad de arequipe (2 kg por tanda), como quedó en el video 2. Son datos de ejemplo.</p>
+
+  <h3>Las cuatro acciones</h3>
+  <div class="tarjetas">
+    <div class="tarjeta"><h4>Registrar producción</h4><p>Suma producto terminado y descuenta los ingredientes que la receta permita. Permiso <b>Producción</b>.</p></div>
+    <div class="tarjeta"><h4>Entrada</h4><p>Suma lo que compraste o recibiste. Permiso <b>Inventario</b>.</p></div>
+    <div class="tarjeta"><h4>Merma</h4><p>Resta lo que se perdió, con su motivo. Permiso <b>Inventario</b>.</p></div>
+    <div class="tarjeta"><h4>Ajustar por conteo</h4><p>Escribes lo que contaste y la app guarda solo la diferencia. Permiso <b>Inventario</b>.</p></div>
+  </div>
+
+  <h3>Cómo empezar: registra una producción</h3>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Registrar producción</span>, elige el <b>Producto</b> y escribe las <b>Unidades producidas</b>.</li>
+    <li>Lee la vista previa <b>«Qué pasa con el inventario»</b>: qué se descuenta y qué no, con el motivo (por ejemplo «falta la cantidad en la receta»).</li>
+    <li>Si la receta tiene procesos delegables, responde <b>¿Quién hizo la hechura y la envoltura?</b>: «La dueña» (no se pagan) u «Otra persona» (se pagan).</li>
+    <li>Toca <span class="ui">Revisar</span>, confirma y toca <span class="ui">Registrar producción</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> sube la existencia del producto y bajan los insumos con datos completos. Si los procesos los hizo otra persona, aparece <span class="ui">Registrar pago</span> para anotar ese gasto (si tienes permiso de Ingresos y gastos).</div>
+  <div class="capturas">
+    <figure><a href="media/img/produccion.webp"><img src="media/img/produccion.webp" width="390" height="844" loading="lazy" alt="Formulario Registrar producción de 20 Envueltos con la vista previa: se descuenta arequipe 1.000 gramos y no se descuentan otros insumos por falta de cantidad en la receta."></a><figcaption>La vista previa te dice qué se descuenta y por qué no se descuenta lo demás.</figcaption></figure>
+    <figure><a href="media/img/movimientos.webp"><img src="media/img/movimientos.webp" width="390" height="844" loading="lazy" alt="Pestaña Movimientos con el historial: ajuste por conteo, merma, consumo en producción, producción y entrada."></a><figcaption>Cada cambio queda en Movimientos.</figcaption></figure>
+    <div style="flex:1 1 260px">
+      <h4>Para que la producción descuente ingredientes</h4>
+      <p>Se necesitan cuatro cosas, todas en <a href="#productos">Productos y recetas</a>:</p>
+      <ol>
+        <li>El <b>rendimiento</b> de la receta.</li>
+        <li>La <b>cantidad por tanda</b> y su unidad en cada línea.</li>
+        <li>La <b>unidad de inventario</b> del insumo.</li>
+        <li>Que las unidades se puedan convertir (gramos con kilos, mililitros con litros).</li>
+      </ol>
+      <p>Si falta algo, la producción igual suma el producto, pero ese insumo no se descuenta.</p>
+    </div>
+  </div>
+
+  <h3>Entradas, mermas y conteos</h3>
+  <ul>
+    <li>Elige el producto o insumo: la app muestra la existencia actual. Escribe la cantidad y la unidad; convierte sola (5 kilogramos entran como 5.000 gramos).</li>
+    <li>Ves en vivo «Existencia: antes → después».</li>
+    <li><b>Merma:</b> el motivo es obligatorio: Se derritió, Vencido, Dañado o roto, Degustación u Otro (con detalle).</li>
+    <li><b>Conteo:</b> si lo contado es igual a lo que dice la app, no hay nada que ajustar.</li>
+    <li>Siempre confirmas antes de guardar. Si algo queda en negativo, la app lo advierte.</li>
+  </ul>
+  <h3>Existencias, alertas y «por producir»</h3>
+  <ul>
+    <li><b>Alertas:</b> aparecen cuando algo queda por debajo de su mínimo o en negativo.</li>
+    <li><b>Por producir:</b> unidades de pedidos activos menos la existencia. Lo ve quien tiene permiso Pedidos.</li>
+    <li>Toca una fila para ver su ficha, sus últimos movimientos y los botones de acción.</li>
+    <li>Los insumos sin unidad aparecen aparte y no se pueden registrar.</li>
+  </ul>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>Los movimientos <b>no se editan ni se borran</b>. Un error se corrige con un ajuste por conteo o una merma.</li>
+    <li>No hay botón para anular una producción: se corrige con conteos del producto y de cada insumo.</li>
+    <li>Entregar un pedido y vender en feria también descuentan producto, aunque quien lo haga no tenga permiso de inventario.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="finanzas" aria-labelledby="t-finanzas">
+  <span class="etiqueta">Función · Administración y operador con permiso Ingresos y gastos</span>
+  <h2 id="t-finanzas">Ingresos y gastos</h2>
+  <p class="entradilla">Anota el dinero que entra y sale, guarda la foto de cada factura y descarga todo para Excel.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Saber cuánto entró, cuánto salió y la diferencia, por periodo.</p></div>
+    <div><b>Cuándo usarla</b><p>Cada vez que pagas o te pagan: compras, servicios, transporte, pagos de pedidos.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Finanzas</span>, en la barra principal.</p></div>
+  </div>
+
+  <figure class="video vertical" data-video="finanzas">
+    <div class="titulo-video"><h3 id="v-finanzas">Video 7 · Ingresos, gastos y comprobantes</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/finanzas.jpg" aria-labelledby="v-finanzas"><source src="media/finanzas.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Cómo empezar: registra un gasto con su factura</h3>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Gasto</span> (o <span class="ui">Ingreso</span>).</li>
+    <li>Escribe el <b>Valor</b> y el <b>Concepto</b> (por ejemplo «Arequipe 5 kg»).</li>
+    <li>Elige la <b>Categoría</b> y el <b>Método de pago</b>. La fecha viene en hoy; no acepta fechas futuras.</li>
+    <li>Si quieres, liga un <b>Pedido relacionado</b> y toca <span class="ui">Adjuntar comprobante</span> para tomar la foto o elegir el PDF.</li>
+    <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span> (o <span class="ui">Guardar y subir comprobante</span>).</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> el registro aparece en la lista del día, con un clip si tiene comprobante, y los totales del periodo se actualizan.</div>
+  <div class="capturas">
+    <figure><a href="media/img/confirmar-gasto.webp"><img src="media/img/confirmar-gasto.webp" width="390" height="844" loading="lazy" alt="Confirmación ¿Registrar este gasto? con tipo, valor, concepto, categoría, pago, fecha y comprobante adjunto, y botón Guardar y subir comprobante."></a><figcaption>Siempre revisas antes de guardar.</figcaption></figure>
+    <figure><a href="media/img/finanzas.webp"><img src="media/img/finanzas.webp" width="390" height="844" loading="lazy" alt="Pantalla Ingresos y gastos con los totales del mes: ingresos, gastos y diferencia, filtros y la lista del día."></a><figcaption>Totales del periodo, filtros y lista por día.</figcaption></figure>
+  </div>
+
+  <h3>Lo que encuentras en la pantalla</h3>
+  <ul>
+    <li><b>Periodo:</b> Este mes, Mes anterior, Últimos 7 días o Elegir fechas.</li>
+    <li><b>Totales:</b> Ingresos, Gastos y Diferencia (en rojo si es negativa). Respetan el buscador y el filtro.</li>
+    <li><b>Filtro:</b> Todos, Ingresos o Gastos, y buscador por concepto, categoría o método.</li>
+    <li><b>Ventas de ferias:</b> aparecen solas como ingresos de solo lectura («Ventas en …»), agrupadas por evento, día y método.</li>
+    <li><b>Detalle:</b> toca un registro para ver su comprobante (se abre con un enlace temporal), adjuntarlo o reemplazarlo, editarlo o (solo administración) eliminarlo.</li>
+    <li><span class="ui">Exportar a Excel (CSV)</span>: descarga lo que ves. Un <dfn>CSV</dfn> es un archivo de texto que Excel abre como tabla; los gastos salen en negativo para que puedas sumar la columna.</li>
+  </ul>
+  <div class="aviso nota"><strong>Comprobantes privados</strong><p>Foto (JPG, PNG, WEBP, HEIC) o PDF de hasta 10 MB. Solo los ven la administración y quien los subió. Si el archivo no se pudo subir, el registro igual queda guardado y la app te avisa para adjuntarlo de nuevo desde el detalle.</p></div>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>Un operador solo ve y edita lo que él registró, y no puede eliminar.</li>
+    <li>Un registro no puede pasar de ingreso a gasto: si te equivocaste, elimínalo (administración) y créalo de nuevo.</li>
+    <li>Esta sección necesita internet. Sin señal solo funcionan los gastos de feria.</li>
+    <li>Los atajos «Pago» de un pedido y «Registrar pago» de una producción buscan la categoría por su nombre. Si la renombras en Ajustes, el formulario se abrirá sin categoría.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="ferias" aria-labelledby="t-ferias">
+  <span class="etiqueta">Función · Administración y operador con permiso Ferias</span>
+  <h2 id="t-ferias">Ferias y eventos</h2>
+  <p class="entradilla">Vende con un toque en ferias y eventos, incluso sin señal, y cuadra la caja al final del día.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Registrar ventas y gastos de un evento y ver su resultado.</p></div>
+    <div><b>Cuándo usarla</b><p>Antes de la feria (prepararla), durante (vender) y al cierre (cuadrar).</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Ferias</span>.</p></div>
+  </div>
+
+  <figure class="video vertical" data-video="ferias">
+    <div class="titulo-video"><h3 id="v-ferias">Video 8 · Vender en una feria, con y sin señal</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/ferias.jpg" aria-labelledby="v-ferias"><source src="media/ferias.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Antes de la feria (con internet)</h3>
+  <ol class="pasos">
+    <li><b>Administración:</b> toca <span class="ui">Nuevo evento</span>, escribe nombre, lugar y fechas, y toca <span class="ui">Crear evento</span>. Se crea con el precio de feria vigente de cada producto.</li>
+    <li>Revisa <span class="ui">Precios</span>: las ventas solo se aceptan con esos precios.</li>
+    <li>Toca <span class="ui">Iniciar evento</span> y confirma. Pasa de «Planeado» a «En curso».</li>
+    <li><b>Quien va a vender:</b> instala la app, entra con su cuenta y abre el evento, o toca <span class="ui">Preparar sin conexión</span> en la lista. Debe decir «Listo sin conexión».</li>
+  </ol>
+  <h3>Durante la feria</h3>
+  <ol class="pasos">
+    <li>Toca cada producto que te compran (cada toque suma uno; − y + corrigen).</li>
+    <li>Elige cómo te pagaron (Efectivo, Nequi…).</li>
+    <li>Toca <span class="ui">Cobrar $…</span>. No pide confirmación.</li>
+    <li>Para un gasto del evento (hielo, transporte…), ve a la pestaña <span class="ui">Gastos</span> → <span class="ui">Registrar gasto del evento</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> con señal, la venta queda «Guardada». Sin señal, queda «Pendiente de sincronizar» en el celular y se envía sola cuando vuelve la conexión.</div>
+  <div class="capturas">
+    <figure><a href="media/img/venta-rapida.webp"><img src="media/img/venta-rapida.webp" width="390" height="844" loading="lazy" alt="Venta rápida del evento Feria de Navidad: 2 Envueltos y 1 Quesadillo en el carrito, método de pago Nequi y botón Cobrar 24.000 pesos."></a><figcaption>Venta rápida: toca, elige el pago y cobra.</figcaption></figure>
+    <figure><a href="media/img/feria-sin-conexion.webp"><img src="media/img/feria-sin-conexion.webp" width="390" height="844" loading="lazy" alt="Evento sin conexión: el indicador dice Sin conexión con 2 pendientes y el gasto Hielo aparece pendiente de sincronizar."></a><figcaption>Sin señal: los registros esperan en el celular.</figcaption></figure>
+    <figure><a href="media/img/cuadre.webp"><img src="media/img/cuadre.webp" width="390" height="1301" loading="lazy" alt="Pestaña Cuadre del evento con totales por método de pago y por producto."></a><figcaption>Cuadre por método de pago y por producto.</figcaption></figure>
+  </div>
+  <h3>Al cerrar el día</h3>
+  <ul>
+    <li><b>Cuadre:</b> totales por método de pago y por producto. Ojo: suma <b>todo el evento</b> (todos los días y todos los vendedores).</li>
+    <li><b>Resumen:</b> unidades vendidas, ventas y gastos. La administración ve la <b>utilidad estimada</b> = ventas − costo estimado de lo vendido − gastos. Si los productos no tienen costo confirmado, dice «Sin calcular».</li>
+    <li>Al terminar la feria, la administración toca <span class="ui">Cerrar evento</span>: ya no se aceptan ventas. Se puede reabrir.</li>
+  </ul>
+  <h3>Si algo sale mal</h3>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Estado de una venta</th><th scope="col">Qué puedes hacer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Pendiente de sincronizar</b></td><td>Esperar la señal. Si te equivocaste: <span class="ui">Deshacer esta venta</span>.</td></tr>
+      <tr><td><b>Falló</b> (con su motivo)</td><td><span class="ui">Reintentar</span> o <span class="ui">Descartar</span>. Motivos: el evento se cerró, el producto no está en la lista, el precio cambió o falta permiso.</td></tr>
+      <tr><td><b>Guardada</b></td><td>La administración, con señal, puede <span class="ui">Anular</span>: se borra y las unidades vuelven al inventario.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="aviso ojo"><strong>Cuidados importantes</strong><ul>
+    <li><b>No borres los datos del navegador ni desinstales la app</b> si hay ventas pendientes: solo están en ese celular.</li>
+    <li><b>No cambies los precios del evento durante la feria:</b> las ventas pendientes con el precio anterior serán rechazadas. «Reintentar» envía el mismo precio, así que volverá a fallar.</li>
+    <li>Si cierras sesión con pendientes, la app avisa. Se envían cuando vuelvas a entrar con la misma cuenta.</li>
+    <li>Los gastos de feria no llevan foto de comprobante y su fecha siempre es hoy.</li>
+    <li>La app deja vender en un evento «Planeado» (sin iniciar); solo bloquea los cerrados.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="informes" aria-labelledby="t-informes">
+  <span class="etiqueta">Función · Solo administración</span>
+  <h2 id="t-informes">Informes</h2>
+  <p class="entradilla">Mira cómo va el negocio: qué vendiste, cuánto te quedó, cuánto vale tu inventario y quién hizo cada cambio.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Tomar decisiones con números: qué producto deja más, qué cliente compra más.</p></div>
+    <div><b>Cuándo usarla</b><p>Cada semana y al cierre de cada mes.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Informes</span>. Pestañas Ventas, Margen, Inventario y Actividad.</p></div>
+  </div>
+
+  <figure class="video" data-video="informes">
+    <div class="titulo-video"><h3 id="v-informes">Video 9 · Inicio con datos e informes</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/informes.jpg" aria-labelledby="v-informes"><source src="media/informes.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+  <p class="atajos">Datos de ejemplo de este video: un pedido entregado de Pargo Rojo (30 Envueltos a $5.000), un pedido confirmado y vencido de Los Arrayanes, 3 Envueltos vendidos en «Feria del Llano» y un gasto de $90.000.</p>
+
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Pestaña</th><th scope="col">Qué muestra</th><th scope="col">Úsala para</th></tr></thead>
+    <tbody>
+      <tr><td><b>Ventas</b></td><td>Ventas, pedidos entregados, ferias y unidades; gráfica por día (o por mes en rangos largos) con <span class="ui">Ver tabla</span>; rankings por producto, cliente y evento.</td><td>Ver qué y a quién vendes más. <span class="ui">Exportar detalle a Excel (CSV)</span>.</td></tr>
+      <tr><td><b>Margen</b></td><td>Ventas con costo conocido, costo estimado, margen y tabla por producto.</td><td>Saber qué producto deja más. Avisa qué ventas quedaron fuera por falta de costo.</td></tr>
+      <tr><td><b>Inventario</b></td><td>Valor estimado de lo que tienes hoy y lo que no tiene costo.</td><td>Saber cuánto dinero tienes en existencias.</td></tr>
+      <tr><td><b>Actividad</b></td><td>Los últimos 100 cambios: quién, qué y cuándo.</td><td>Revisar quién cambió un pedido, un precio o un gasto.</td></tr>
+    </tbody>
+  </table></div>
+  <p>El periodo (Este mes, Mes anterior, Últimos 7 días o Elegir fechas) cambia Ventas y Margen. Inventario siempre muestra el día de hoy.</p>
+  <div class="capturas"><figure class="ancha"><a href="media/img/informe-ventas.webp"><img src="media/img/informe-ventas.webp" width="1280" height="1072" loading="lazy" alt="Informe de ventas en el computador: tarjetas de ventas, pedidos entregados, ferias y unidades; gráfica de ventas por día y rankings por producto, cliente y evento."></a><figcaption>Informe de ventas con datos de ejemplo.</figcaption></figure></div>
+  <div class="aviso ojo"><strong>Cómo se cuentan las ventas</strong><p>Ventas = pedidos <b>entregados</b> (en la fecha de entrega) + ventas de feria <b>ya sincronizadas</b>. Un pedido reabierto deja de contar. Los pagos de Ingresos y gastos no cambian este informe.</p></div>
+</section>
+
+<section class="capitulo" id="ajustes" aria-labelledby="t-ajustes">
+  <span class="etiqueta">Función · Solo administración</span>
+  <h2 id="t-ajustes">Ajustes y usuarios</h2>
+  <p class="entradilla">Decide quién entra y qué puede hacer, y adapta las listas de la app a tu forma de trabajar.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Cuentas del equipo y de clientes, datos del negocio, estados, categorías y métodos de pago.</p></div>
+    <div><b>Cuándo usarla</b><p>Al empezar, cuando entra o sale alguien del equipo, o cuando cambias tu forma de cobrar.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Ajustes</span>. Pestañas Usuarios, Negocio, Configuración y Este dispositivo.</p></div>
+  </div>
+
+  <figure class="video" data-video="ajustes">
+    <div class="titulo-video"><h3 id="v-ajustes">Video 10 · Usuarios, permisos y configuración</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/ajustes.jpg" aria-labelledby="v-ajustes"><source src="media/ajustes.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
+  <h3>Cómo empezar: invita a una persona</h3>
+  <ol class="pasos">
+    <li>En <span class="ui">Usuarios</span>, toca <span class="ui">Invitar usuario</span>.</li>
+    <li>Escribe su <b>Correo</b> y su <b>Nombre</b>, y elige el <b>Rol</b>: Administración, Operador o Cliente mayorista.</li>
+    <li>Operador: marca solo sus permisos. Cliente mayorista: elige su ficha de cliente.</li>
+    <li>Toca <span class="ui">Enviar invitación</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> le llega un correo para crear su contraseña y su cuenta queda activa con ese rol.</div>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Permiso de operador</th><th scope="col">Qué le deja hacer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Pedidos</b></td><td>Registrar pedidos y ver clientes y sus precios.</td></tr>
+      <tr><td><b>Producción</b></td><td>Registrar producción (ve cantidades de receta, no costos).</td></tr>
+      <tr><td><b>Inventario</b></td><td>Entradas, mermas y ajustes.</td></tr>
+      <tr><td><b>Ingresos y gastos</b></td><td>Registrar; solo ve lo que registra.</td></tr>
+      <tr><td><b>Ferias</b></td><td>Vender y registrar gastos en eventos.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Editar una cuenta:</b> toca la persona. Puedes cambiar nombre, rol y permisos, apagar <b>Cuenta activa</b> (pierde el acceso de inmediato) o <span class="ui">Reenviar acceso</span> si no le llegó el correo.</li>
+    <li>No puedes desactivar tu propia cuenta, y siempre debe quedar al menos un administrador activo.</li>
+    <li>No se pueden borrar cuentas, cambiar el correo ni poner la contraseña de otra persona.</li>
+  </ul>
+  <div class="capturas">
+    <figure class="ancha"><a href="media/img/usuarios.webp"><img src="media/img/usuarios.webp" width="1280" height="800" loading="lazy" alt="Ajustes, pestaña Usuarios: lista de cuentas con su rol y permisos, y botón Invitar usuario."></a><figcaption>Lista de cuentas con su rol y permisos.</figcaption></figure>
+    <figure class="ancha"><a href="media/img/invitar.webp"><img src="media/img/invitar.webp" width="1280" height="800" loading="lazy" alt="Ventana Invitar usuario con correo, nombre, rol Operador y la lista de permisos, con Pedidos marcado."></a><figcaption>Invitar a una persona del equipo con el permiso Pedidos.</figcaption></figure>
+  </div>
+
+  <h3>Negocio, Configuración y Este dispositivo</h3>
+  <ul>
+    <li><b>Negocio:</b> nombre, NIT, teléfono, correo, ciudad y una nota sobre cómo se interpretan los costos. La moneda (COP) y la zona horaria (Bogotá) son fijas.</li>
+    <li><b>Configuración:</b>
+      <ul>
+        <li><b>Estados de pedido:</b> nombre, orden, color y si «cierra el pedido» o «descuenta el producto del inventario (entrega)».</li>
+        <li><b>Categorías de ingresos y gastos:</b> nombre, tipo y si está activa. El tipo no se cambia después.</li>
+        <li><b>Métodos de pago:</b> nombre y orden en que aparecen al vender y registrar.</li>
+        <li>Nada se borra: lo que no uses, desactívalo. Lo inactivo se conserva en los registros anteriores.</li>
+      </ul>
+      <div class="capturas"><figure class="ancha"><a href="media/img/configuracion.webp"><img src="media/img/configuracion.webp" width="1280" height="1961" loading="lazy" alt="Ajustes, pestaña Configuración: estados de pedido, categorías de ingresos y gastos, y métodos de pago, cada lista con el botón Agregar."></a><figcaption>Configuración: los estados de pedido, las categorías y los métodos de pago que vienen de fábrica.</figcaption></figure></div></li>
+    <li><b>Este dispositivo:</b> los eventos preparados para vender sin señal en ese aparato y los registros que aún no se envían. Puedes quitar un evento de la memoria del dispositivo si no tiene registros pendientes.</li>
+  </ul>
+  <div class="aviso falta"><strong>Por verificar en la cuenta real</strong><p>La guía técnica del proyecto indica que falta probar una invitación desde <span class="ui">Ajustes → Usuarios</span> con la cuenta de administración real. Haz una prueba con un correo tuyo antes de invitar a tu equipo.</p></div>
+</section>
+<section class="capitulo" id="flujos" aria-labelledby="t-flujos">
+  <span class="etiqueta">En la práctica</span>
+  <h2 id="t-flujos">Flujos de trabajo paso a paso</h2>
+  <p class="entradilla">Las tareas habituales del negocio, de principio a fin, con las funciones en el orden en que las usas.</p>
+
+  <article class="flujo" id="flujo-pedido" aria-labelledby="t-flujo-pedido">
+    <h3 id="t-flujo-pedido">1. Un pedido mayorista de principio a fin</h3>
+    <p><b>Ejemplo:</b> el Restaurante Pargo Rojo te pide 30 Envueltos por WhatsApp.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Clientes y precios</span><i aria-hidden="true">→</i><span>Pedidos</span><i aria-hidden="true">→</i><span>Inventario</span><i aria-hidden="true">→</i><span>Pedidos</span><i aria-hidden="true">→</i><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Informes</span></div>
+    <ol class="pasos">
+      <li><b>Primero</b>, en <a href="#pedidos">Pedidos</a> toca <span class="ui">Nuevo pedido</span>, elige Pargo Rojo y escribe 30 Envueltos. El precio acordado ($5.000) aparece solo: total $150.000. Toca <span class="ui">Revisar pedido</span> → <span class="ui">Crear pedido</span>.</li>
+      <li><b>Luego</b> toca <span class="ui">Marcar como confirmado</span> y envíale el resumen con <span class="ui">WhatsApp</span>.</li>
+      <li>En el Inicio, «Por producir» te dice cuántos faltan. Ve a <a href="#inventario">Inventario</a> → <span class="ui">Registrar producción</span> con esas unidades.</li>
+      <li>Avanza el pedido a «En producción» y «Listo». Al entregar, toca <span class="ui">Marcar como entregado</span>: los 30 salen del inventario.</li>
+      <li>Cuando te pague, en la tarjeta <b>Pagos</b> toca <span class="ui">Pago</span>, elige el método y guarda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> el pedido cerrado y «Pagado», el inventario al día, $150.000 en las ventas del mes (Inicio e Informes, «Por cliente») y el ingreso en la caja.</div>
+  </article>
+
+  <article class="flujo" id="flujo-portal" aria-labelledby="t-flujo-portal">
+    <h3 id="t-flujo-portal">2. Un pedido que llega por el portal</h3>
+    <p><b>Ejemplo:</b> Café Amada Mía prefiere pedirte desde su celular.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Ajustes</span><i aria-hidden="true">→</i><span>Portal</span><i aria-hidden="true">→</i><span>Pedidos</span></div>
+    <ol class="pasos">
+      <li><b>Una sola vez:</b> en <a href="#ajustes">Ajustes → Usuarios</a> invita a la persona de compras del café como <b>Cliente mayorista</b> y elige la ficha «Café Amada Mía».</li>
+      <li><b>El cliente</b> entra, toca <span class="ui">Pedir</span>, escribe cantidades (ve su precio de $5.500) y toca <span class="ui">Enviar pedido</span>.</li>
+      <li><b>Tú</b> lo ves en <a href="#pedidos">Pedidos</a> con la marca «Portal». Ábrelo y toca <span class="ui">Marcar como confirmado</span>; si escribes una nota, el cliente la verá.</li>
+      <li>Desde aquí sigue igual que el flujo 1: producir, entregar y registrar el pago.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> menos mensajes y llamadas. El cliente sigue el estado de su pedido en «Seguimiento» y puede cancelarlo solo mientras esté «Recibido».</div>
+  </article>
+
+  <article class="flujo" id="flujo-feria" aria-labelledby="t-flujo-feria">
+    <h3 id="t-flujo-feria">3. Un día de feria, aunque no haya señal</h3>
+    <p><b>Ejemplo:</b> vas a una feria de fin de semana con Envueltos y Quesadillos a $8.000.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Ferias</span><i aria-hidden="true">→</i><span>Inventario</span><i aria-hidden="true">→</i><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Informes</span></div>
+    <ol class="pasos">
+      <li><b>La noche antes, con internet:</b> crea el evento, revisa <span class="ui">Precios</span>, toca <span class="ui">Iniciar evento</span>. En el celular de quien vende, abre el evento y verifica «Listo sin conexión».</li>
+      <li><b>En la feria:</b> toca los productos, elige el método de pago y <span class="ui">Cobrar</span>. Anota el hielo o el transporte en <span class="ui">Gastos</span>. Sin señal, todo queda pendiente en el celular.</li>
+      <li><b>Al volver la señal:</b> espera a que el indicador diga «Guardado». Si algo dice «Falló», lee el motivo y decide.</li>
+      <li><b>Al cerrar:</b> abre <span class="ui">Cuadre</span> y compara el total por método con el efectivo y las transferencias que recibiste. Luego <span class="ui">Cerrar evento</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> las unidades descontadas del inventario, las ventas como ingresos en Ingresos y gastos, los gastos del evento registrados y la feria en Informes (canal «Ferias» y ranking «Por evento»).</div>
+  </article>
+
+  <article class="flujo" id="flujo-compra" aria-labelledby="t-flujo-compra">
+    <h3 id="t-flujo-compra">4. Compraste insumos</h3>
+    <p><b>Ejemplo:</b> compras 5 kg de arequipe por $90.000 en efectivo.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Inventario</span></div>
+    <ol class="pasos">
+      <li><b>Primero el dinero:</b> en <a href="#finanzas">Ingresos y gastos</a> toca <span class="ui">Gasto</span>: $90.000, «Arequipe 5 kg», categoría Insumos, Efectivo, y adjunta la foto de la factura.</li>
+      <li><b>Luego la mercancía:</b> en <a href="#inventario">Inventario</a> toca <span class="ui">Entrada</span>: Arequipe, 5, kilogramos. En «Detalle» anota el proveedor.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la caja y la existencia cuadradas, con el soporte de la compra guardado. Son dos registros separados: la app no los une sola.</div>
+  </article>
+
+  <article class="flujo" id="flujo-produccion" aria-labelledby="t-flujo-produccion">
+    <h3 id="t-flujo-produccion">5. Producción con procesos hechos por otra persona</h3>
+    <p><b>Ejemplo:</b> esta semana otra persona hizo los cucuruchos y la envoltura de 40 Envueltos.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Inventario</span><i aria-hidden="true">→</i><span>Ingresos y gastos</span></div>
+    <ol class="pasos">
+      <li>En <span class="ui">Registrar producción</span> elige el producto y 40 unidades.</li>
+      <li>En «¿Quién hizo la hechura y la envoltura?» elige <b>Otra persona</b> y registra.</li>
+      <li>Aparece por unos segundos <span class="ui">Registrar pago</span>: tócalo. El gasto se abre con la categoría «Procesos delegados (cucuruchos, envoltura)» y el concepto escrito. Pon el valor y el método, y guarda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la producción en el inventario y su costo de mano de obra externa en los gastos. Si se te pasó el botón, registra el gasto a mano con esa categoría.</div>
+  </article>
+
+  <article class="flujo" id="flujo-cierre" aria-labelledby="t-flujo-cierre">
+    <h3 id="t-flujo-cierre">6. Cierre de mes</h3>
+    <div class="ruta" aria-label="Funciones que usas"><span>Inventario</span><i aria-hidden="true">→</i><span>Pedidos</span><i aria-hidden="true">→</i><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Informes</span></div>
+    <ol class="pasos">
+      <li>Cuenta lo principal y usa <span class="ui">Ajustar por conteo</span> donde no coincida.</li>
+      <li>En <span class="ui">Pedidos</span> → «Activos», revisa los vencidos: ¿ya se entregaron? Márcalos.</li>
+      <li>Revisa los pedidos entregados con «Saldo»: registra los pagos que falten.</li>
+      <li>En <span class="ui">Ingresos y gastos</span> → «Este mes», busca registros sin clip y adjunta su comprobante. Luego <span class="ui">Exportar a Excel (CSV)</span>.</li>
+      <li>En <span class="ui">Informes</span> mira Ventas y Margen, y descarga <span class="ui">Exportar detalle a Excel (CSV)</span>. Si el margen dejó ventas por fuera, confirma esos costos.</li>
+      <li>Cierra los eventos de feria que ya terminaron.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> los números del mes completos y dos archivos de Excel para guardar o enviar a quien lleve tu contabilidad.</div>
+  </article>
+
+  <article class="flujo" id="flujo-equipo" aria-labelledby="t-flujo-equipo">
+    <h3 id="t-flujo-equipo">7. Sumar a alguien al equipo (y quitarle el acceso)</h3>
+    <p><b>Ejemplo:</b> contratas a una persona para vender en ferias.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Ajustes</span><i aria-hidden="true">→</i><span>Ferias</span></div>
+    <ol class="pasos">
+      <li>En <a href="#ajustes">Ajustes → Usuarios</a> toca <span class="ui">Invitar usuario</span>: correo, nombre, rol Operador y solo el permiso <b>Ferias</b>.</li>
+      <li>La persona crea su contraseña desde el correo e instala la app en su celular.</li>
+      <li>Antes de cada feria, abre el evento con señal para dejarlo «Listo sin conexión».</li>
+      <li>Si deja de trabajar contigo: toca su nombre, apaga <b>Cuenta activa</b> y guarda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> una persona que vende sin ver costos, márgenes ni otras secciones, y cuyo acceso cortas al instante cuando lo necesites.</div>
+  </article>
+</section>
+
+<section class="capitulo" id="otros-negocios" aria-labelledby="t-otros">
+  <span class="etiqueta">Ejemplos</span>
+  <h2 id="t-otros">Si tu negocio es una tienda, un restaurante o un servicio</h2>
+  <p>Monet · Gestión se hizo para una heladería que produce, vende a mayoristas y va a ferias. Si tu negocio se parece, así se traducen sus funciones. Esta tabla solo usa funciones que existen en la app.</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Función</th><th scope="col">Tienda o panadería</th><th scope="col">Restaurante o cocina</th><th scope="col">Servicio profesional</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Productos y recetas</th><td>Lo que produces (pan, tortas) con su receta y costo.</td><td>Cada plato con sus ingredientes y su costo por porción.</td><td>Cada servicio como «producto»; los insumos tipo «Proceso» sirven para costear mano de obra.</td></tr>
+      <tr><th scope="row">Clientes y precios</th><td>Precio especial para negocios que te compran al por mayor.</td><td>Precio para empresas que te encargan almuerzos o catering.</td><td>Tarifa acordada por cliente y por cantidad.</td></tr>
+      <tr><th scope="row">Pedidos y portal</th><td>Encargos con fecha de entrega.</td><td>Encargos de catering o domicilios corporativos.</td><td>Cada encargo como un pedido, con sus estados.</td></tr>
+      <tr><th scope="row">Inventario</th><td>Harina, empaques y producto terminado, con mínimos.</td><td>Insumos de cocina con mínimos y mermas («Vencido», «Dañado o roto»).</td><td>Poco uso, salvo materiales.</td></tr>
+      <tr><th scope="row">Ferias</th><td>Mercados y bazares.</td><td>Festivales gastronómicos.</td><td>Normalmente no aplica.</td></tr>
+      <tr><th scope="row">Ingresos y gastos</th><td colspan="3">Igual para todos: compras, servicios, transporte, pagos recibidos, con su comprobante.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="aviso falta"><strong>Lo que la app no tiene (revisado en el código)</strong><ul>
+    <li>Punto de venta de mostrador para el día a día: la venta rápida solo existe dentro de un evento de feria.</li>
+    <li>Facturación electrónica, impuestos (IVA) ni descuentos.</li>
+    <li>Mesas, comandas, propinas, agenda de citas, horas facturables ni nómina.</li>
+    <li>Varias sedes o bodegas, lotes ni fechas de vencimiento.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="consejos" aria-labelledby="t-consejos">
+  <span class="etiqueta">Para que te rinda</span>
+  <h2 id="t-consejos">Consejos prácticos</h2>
+  <div class="tarjetas">
+    <div class="tarjeta"><h3>Empieza el día en Inicio</h3><p>Pedidos vencidos, lo que falta producir y las alertas, en una sola mirada.</p></div>
+    <div class="tarjeta"><h3>Confirma los costos primero</h3><p>Sin costos confirmados, el margen y la utilidad de ferias dicen «Sin calcular». Es lo que más valor te da.</p></div>
+    <div class="tarjeta"><h3>Una cuenta por persona</h3><p>Así la pestaña Actividad dice quién hizo cada cambio, y puedes cortar un acceso sin afectar a nadie más.</p></div>
+    <div class="tarjeta"><h3>Lo privado, en notas internas</h3><p>Las notas de un cambio de estado las ve el cliente. Lo que no quieras que vea va en «Notas internas».</p></div>
+    <div class="tarjeta"><h3>Foto de la factura al pagar</h3><p>Adjúntala en el momento desde el celular; luego se olvida.</p></div>
+    <div class="tarjeta"><h3>Mínimos en lo crítico</h3><p>Pon «Existencia mínima» a los insumos que no pueden faltar y la app te avisará.</p></div>
+    <div class="tarjeta"><h3>Feria preparada la noche antes</h3><p>Con wifi, abre el evento en cada celular que vaya a vender y verifica «Listo sin conexión».</p></div>
+    <div class="tarjeta"><h3>Decimales con coma</h3><p>Escribe <code>1,5</code>, no <code>1.5</code>: el punto se toma como separador de miles.</p></div>
+    <div class="tarjeta"><h3>Listas cortas</h3><p>Desactiva en Ajustes los métodos de pago y categorías que no uses: registrar será más rápido.</p></div>
+    <div class="tarjeta"><h3>Guarda tus archivos del mes</h3><p>Exporta los CSV de Ingresos y gastos y de Informes al cerrar cada mes.</p></div>
+  </div>
+</section>
+
+<section class="capitulo" id="errores" aria-labelledby="t-errores">
+  <span class="etiqueta">Para evitar sustos</span>
+  <h2 id="t-errores">Errores frecuentes y cómo evitarlos</h2>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Error</th><th scope="col">Qué pasa</th><th scope="col">Cómo evitarlo o corregirlo</th></tr></thead>
+    <tbody>
+      <tr><td>Escribir <code>1.5</code> para un decimal</td><td>La app lo lee como 15.</td><td>Usa coma: <code>1,5</code>.</td></tr>
+      <tr><td>Borrar datos del navegador o desinstalar con ventas de feria pendientes</td><td>Esas ventas se pierden: solo estaban en ese celular.</td><td>Espera a que el indicador diga «Guardado». Revisa <span class="ui">Ajustes → Este dispositivo</span>.</td></tr>
+      <tr><td>Cambiar precios del evento en plena feria</td><td>Las ventas pendientes con el precio anterior se rechazan («Falló»).</td><td>Fija los precios antes. Si pasó, descarta y vuelve a registrar esas ventas.</td></tr>
+      <tr><td>Esperar margen sin confirmar costos</td><td>Dice «Sin calcular» o «Costo incompleto».</td><td>Confirma valores y rendimiento en Productos y recetas.</td></tr>
+      <tr><td>La producción no descontó un ingrediente</td><td>Falta rendimiento, cantidad por tanda, unidad del insumo o las unidades no se convierten.</td><td>La vista previa dice el motivo exacto: complétalo en Productos o Insumos.</td></tr>
+      <tr><td>Marcar «Entregado» el pedido equivocado</td><td>Descuenta el inventario y cuenta como venta.</td><td><span class="ui">Cambiar estado</span> a un estado abierto: el producto vuelve con un ajuste.</td></tr>
+      <tr><td>Entregar con precios «por confirmar»</td><td>Ya no puedes cambiar los precios del pedido cerrado.</td><td>Pon el precio antes de entregar, o reabre el pedido para corregirlo.</td></tr>
+      <tr><td>Creer que el pago cierra el pedido</td><td>Pago y estado son independientes.</td><td>Marca «Entregado» y registra el «Pago»: son dos pasos.</td></tr>
+      <tr><td>Registrar una compra solo en un lado</td><td>La caja y el inventario no cuadran.</td><td>Haz el gasto y la entrada (<a href="#flujo-compra">flujo 4</a>).</td></tr>
+      <tr><td>Querer editar un movimiento de inventario</td><td>No se puede editar ni borrar.</td><td>Corrige con un ajuste por conteo o una merma.</td></tr>
+      <tr><td>Escribir algo privado al cambiar el estado</td><td>El cliente lo ve en su portal.</td><td>Usa las notas internas del pedido.</td></tr>
+      <tr><td>Escribir un precio a mano «por si acaso»</td><td>Esa línea queda manual: el servidor no la recalcula si cambian las reglas.</td><td>Si quieres el precio acordado, toca <span class="ui">Usar precio acordado</span>.</td></tr>
+      <tr><td>Renombrar las categorías «Ventas a mayoristas» o «Procesos delegados…»</td><td>Los atajos «Pago» y «Registrar pago» abren sin categoría.</td><td>Mantén esos nombres o elige la categoría a mano.</td></tr>
+      <tr><td>Buscar en Informes una venta de feria aún pendiente</td><td>No aparece: solo cuenta lo sincronizado.</td><td>Espera «Guardado» en el celular que vendió.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="capitulo" id="pendiente" aria-labelledby="t-pendiente">
+  <span class="etiqueta">Transparencia</span>
+  <h2 id="t-pendiente">Información que falta o está por confirmar</h2>
+  <p>Esto no se inventó ni se completó en el manual. Conviene resolverlo para sacarle todo el provecho a la app.</p>
+  <h3>Datos del negocio por confirmar con la dueña</h3>
+  <div class="aviso falta"><ul>
+    <li><b>Envuelto:</b> ¿los 12 valores anotados son por helado o por tanda? ¿Cuántos helados rinde una tanda?</li>
+    <li><b>Quesadillo:</b> la misma pregunta; además sus 7 valores están marcados como aproximados.</li>
+    <li><b>Cantidades y unidades</b> de cada ingrediente por tanda. Sin ellas, la producción no descuenta ingredientes.</li>
+    <li><b>Unidad y costo de compra</b> de los 18 insumos iniciales (hoy no tienen ninguno).</li>
+    <li>¿Los precios mayoristas y el de feria aplican a <b>ambos</b> productos? Hoy las reglas dicen «Todos los productos».</li>
+    <li><b>Los Arrayanes</b> con menos de 20 unidades: ¿qué precio?</li>
+    <li>La condición <b>«Mínimo 30 helados semanales»</b>: ¿de qué cliente y a qué precio? Está «Por confirmar» y no se aplica.</li>
+    <li><b>Métodos de pago</b> que se usan de verdad. Vienen Efectivo, Nequi, Daviplata, Transferencia, Tarjeta y Otro.</li>
+  </ul></div>
+  <h3>Configuración por verificar</h3>
+  <ul>
+    <li>Probar una invitación real desde <span class="ui">Ajustes → Usuarios</span> (la guía técnica del proyecto indica que falta).</li>
+    <li>Los correos salen por Resend, con un máximo configurado de 30 por hora; el plan gratuito permite 100 al día y 3.000 al mes.</li>
+    <li>La pantalla dice que el enlace de recuperación vence en una hora; el tiempo real depende de la configuración del servidor, que no está en el repositorio.</li>
+  </ul>
+  <h3>Cosas que la app aún no hace o que la pantalla dice distinto</h3>
+  <ul>
+    <li>«Condiciones comerciales» dice que el cliente las ve en su portal, pero ninguna pantalla del portal las muestra.</li>
+    <li>«Mis precios» del portal no muestra las reglas generales «Todos los mayoristas»; en ese caso el portal dice «Precio por confirmar», aunque el servidor sí las aplica al enviar.</li>
+    <li>La ficha de un cliente dice «Sin precio acordado» aunque le aplique una regla general.</li>
+    <li>Un producto inactivo sigue apareciendo en Inventario y en el simulador «¿Cuánto pagaría?».</li>
+    <li>Los datos de <span class="ui">Ajustes → Negocio</span> no aparecen en otras pantallas; el resumen del pedido usa un encabezado fijo de Monet.</li>
+    <li>La pista de «$800 de ahorro por helado» está fija en la app.</li>
+    <li>Se puede vender en un evento «Planeado» (sin iniciar).</li>
+    <li>Un operador con permiso Pedidos ve los botones para editar o borrar notas internas del pedido, aunque el servidor solo se lo permite a la administración (no se pudo verificar en la app real).</li>
+    <li>No existe borrar productos, clientes, pedidos ni cuentas; ni agregar una segunda presentación a un producto.</li>
+  </ul>
+  <h3>Sobre este manual</h3>
+  <ul>
+    <li>No hubo acceso a una cuenta real de monet-erp.pages.dev. Las pantallas internas se grabaron con la misma versión del sitio (comparada con el archivo de estilos publicado) y una base de datos de demostración.</li>
+    <li>Los videos no tienen narración en audio. Quedan dos espacios para videos por grabar: <a href="#invitacion">la invitación</a> y <a href="#instalar">la instalación</a>.</li>
+    <li>Revisado contra el código del repositorio al 1 de diciembre de 2026. Si la app cambia, algunos textos de pantalla pueden variar.</li>
+  </ul>
+</section>
+
+<section class="capitulo" id="glosario" aria-labelledby="t-glosario">
+  <span class="etiqueta">Palabras clave</span>
+  <h2 id="t-glosario">Glosario breve</h2>
+  <dl class="glosario">
+    <dt>Administración</dt><dd>Tipo de cuenta con acceso a todo. Crea las cuentas de los demás.</dd>
+    <dt>Ajuste por conteo</dt><dd>Corrige la existencia con lo que contaste físicamente; guarda solo la diferencia.</dd>
+    <dt>App instalable</dt><dd>Una página web que se instala en el celular con su ícono, sin tienda de apps (técnicamente, una «PWA»).</dd>
+    <dt>Bitácora o Actividad</dt><dd>Registro de quién cambió qué y cuándo. Está en Informes.</dd>
+    <dt>Comprobante</dt><dd>Foto o PDF de una factura o recibo, adjunto a un ingreso o gasto.</dd>
+    <dt>Costo completo, aproximado o incompleto</dt><dd>Qué tan confiable es el costo de un producto según sus datos.</dd>
+    <dt>CSV</dt><dd>Archivo de texto que Excel abre como tabla. Así exporta la app.</dd>
+    <dt>Cuadre</dt><dd>Totales de una feria por método de pago y por producto, para comparar con la caja.</dd>
+    <dt>Entrada</dt><dd>Lo que suma al inventario por una compra o recepción.</dd>
+    <dt>Estado final</dt><dd>Estado que cierra el pedido (Entregado o Cancelado): ya no cambian productos ni precios.</dd>
+    <dt>Existencia</dt><dd>Cuánto tienes hoy de un producto o insumo.</dd>
+    <dt>Insumo</dt><dd>Ingrediente, empaque, proceso u otro elemento que usas para producir.</dd>
+    <dt>Margen</dt><dd>Lo que te queda de una venta después del costo del producto: precio − costo.</dd>
+    <dt>Merma</dt><dd>Lo que se pierde (se derritió, se venció, se dañó, degustación).</dd>
+    <dt>Movimiento</dt><dd>Cada cambio del inventario: entrada, producción, consumo, entrega, merma o ajuste.</dd>
+    <dt>Operador</dt><dd>Cuenta del equipo con permisos limitados.</dd>
+    <dt>Pendiente de sincronizar</dt><dd>Registro de feria guardado en el celular que aún no llega al servidor.</dd>
+    <dt>Portal</dt><dd>La parte de la app que usan los clientes mayoristas.</dd>
+    <dt>Por producir</dt><dd>Unidades de pedidos activos que no alcanzas a cubrir con la existencia.</dd>
+    <dt>Precio manual</dt><dd>Precio escrito a mano en un pedido cuando no hay regla o quieres otro.</dd>
+    <dt>Presentación</dt><dd>Forma en que se vende un producto (Unidad, Caja x 6…).</dd>
+    <dt>Proceso delegable</dt><dd>Mano de obra que a veces pagas a otra persona (hechura de cucuruchos, envoltura).</dd>
+    <dt>Regla de precio</dt><dd>Precio acordado para un cliente o canal, por producto y tramo de cantidad.</dd>
+    <dt>Rendimiento</dt><dd>Cuántas unidades salen de una tanda.</dd>
+    <dt>Servidor</dt><dd>El sistema en internet donde se guardan los datos y se verifican precios y permisos.</dd>
+    <dt>Sincronizar</dt><dd>Enviar al servidor lo que se guardó en el celular sin señal.</dd>
+    <dt>Tanda</dt><dd>Una preparación completa de la receta.</dd>
+    <dt>Tramo</dt><dd>Rango de cantidad de una regla de precio (por ejemplo, de 20 a 50 unidades).</dd>
+    <dt>Utilidad estimada</dt><dd>En una feria: ventas − costo estimado de lo vendido − gastos.</dd>
+  </dl>
+</section>
+
+<section class="capitulo" id="tareas" aria-labelledby="t-tareas">
+  <span class="etiqueta">Pon en práctica lo aprendido</span>
+  <h2 id="t-tareas">Lista de práctica</h2>
+  <p>Marca cada tarea al terminarla. Tu avance se guarda en este navegador.</p>
+  <div class="avance">
+    <div class="barra-avance" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="texto-avance"><span></span></div>
+    <span id="texto-avance">0 de 0 tareas</span>
+    <button type="button" class="boton secundario chico" id="reiniciar-tareas">Reiniciar lista</button>
+    <button type="button" class="boton secundario chico" onclick="window.print()">Imprimir</button>
+  </div>
+  <h3>Configura (administración)</h3>
+  <ul class="tareas">
+    <li><label><input type="checkbox" data-tarea="instalar"><span><span class="texto-tarea">Instala la app en tu celular y entra con tu cuenta.</span><small><a href="#instalar">Cómo instalarla</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="negocio"><span><span class="texto-tarea">Revisa los datos del negocio, los métodos de pago y las categorías.</span><small><a href="#ajustes">Ajustes</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="confirmar"><span><span class="texto-tarea">Confirma con la dueña si los valores del Envuelto son por helado o por tanda, y su rendimiento.</span><small><a href="#pendiente">Información que falta</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="unidades"><span><span class="texto-tarea">Pon unidad de inventario y mínimo a 3 insumos clave.</span><small><a href="#productos">Pestaña Insumos</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="reglas"><span><span class="texto-tarea">Resuelve las reglas «Por confirmar» y el precio de Los Arrayanes bajo 20 unidades.</span><small><a href="#clientes">Clientes y precios</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="invitar"><span><span class="texto-tarea">Invita a una persona del equipo con solo los permisos que necesita.</span><small><a href="#flujo-equipo">Flujo 7</a></small></span></label></li>
+  </ul>
+  <h3>Practica</h3>
+  <ul class="tareas">
+    <li><label><input type="checkbox" data-tarea="pedido"><span><span class="texto-tarea">Crea un pedido, confírmalo y envía el resumen por WhatsApp.</span><small><a href="#flujo-pedido">Flujo 1</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="produccion"><span><span class="texto-tarea">Registra una producción y lee qué se descontó y qué no.</span><small><a href="#inventario">Inventario y producción</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="entregar"><span><span class="texto-tarea">Entrega el pedido y registra su pago.</span><small><a href="#pedidos">Pedidos</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="compra"><span><span class="texto-tarea">Registra una compra: el gasto con su foto y la entrada al inventario.</span><small><a href="#flujo-compra">Flujo 4</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="merma"><span><span class="texto-tarea">Registra una merma con su motivo y haz un ajuste por conteo.</span><small><a href="#inventario">Inventario y producción</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="feria"><span><span class="texto-tarea">Prepara un evento y verifica que diga «Listo sin conexión» en el celular de quien vende.</span><small><a href="#flujo-feria">Flujo 3</a></small></span></label></li>
+  </ul>
+  <h3>Revisa</h3>
+  <ul class="tareas">
+    <li><label><input type="checkbox" data-tarea="inicio"><span><span class="texto-tarea">Durante una semana, empieza el día revisando el Inicio.</span><small><a href="#inicio-pantalla">Inicio</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="informes"><span><span class="texto-tarea">Abre Informes: mira ventas por producto y cliente, y el margen.</span><small><a href="#informes">Informes</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="cierre"><span><span class="texto-tarea">Haz tu primer cierre de mes y guarda los dos archivos CSV.</span><small><a href="#flujo-cierre">Flujo 6</a></small></span></label></li>
+  </ul>
+  <div class="aviso consejo"><strong>¿Terminaste?</strong><p>Ya conoces todo el ciclo del negocio en Monet: preparar, trabajar y revisar. Vuelve a <a href="#errores">Errores frecuentes</a> cuando algo no cuadre.</p></div>
+</section>
+</main>
+</div>
+<button class="subir" type="button" hidden aria-label="Volver al inicio del manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<footer class="pie">
+  <p>Manual práctico de Monet · Gestión. Elaborado a partir del repositorio <code>monet-erp</code> y de la app publicada en <a href="https://monet-erp.pages.dev/">monet-erp.pages.dev</a>, diciembre de 2026.</p>
+  <p>Los videos usan una base de datos de demostración: los pedidos, ventas, gastos y personas creados en ellos son ejemplos.</p>
+</footer>
+<div class="visualmente-oculto" aria-live="polite" id="anuncios"></div>
+
+<script id="datos-videos" type="application/json">{"ajustes":{"duracion":45.43,"capitulos":[{"t":0,"titulo":"Las cuentas de tu equipo"},{"t":2.72,"titulo":"Invitar a una persona"},{"t":18.67,"titulo":"Cambiar permisos o desactivar"},{"t":27.92,"titulo":"Datos del negocio"},{"t":32.76,"titulo":"Estados, categorías y métodos de pago"},{"t":39.95,"titulo":"Este dispositivo"}],"marcas":[{"t":18.67,"clave":"pregunta-permisos"}],"rotulos":[{"t":0,"texto":"Las cuentas se crean solo por invitación de la administración","paso":"Ajustes · Usuarios"},{"t":8.98,"texto":"Operador: marca solo lo que puede hacer","paso":"Invitar usuario"},{"t":16.67,"texto":"Le llega un correo para crear su contraseña","paso":"Invitar usuario"},{"t":20.82,"texto":"Los cambios aplican de inmediato. Aquí también puedes desactivar la cuenta","paso":"Editar cuenta"},{"t":27.92,"texto":"Nombre, NIT, contacto y la nota de cómo se interpretan los costos","paso":"Negocio"},{"t":32.76,"texto":"Estados de pedido, categorías de dinero y métodos de pago","paso":"Configuración"},{"t":39.95,"texto":"Eventos preparados para vender sin señal y registros sin enviar","paso":"Este dispositivo"}]},"clientes-precios":{"duracion":57.6,"capitulos":[{"t":0,"titulo":"Tus clientes"},{"t":6.4,"titulo":"La ficha del cliente"},{"t":18.17,"titulo":"Notas internas"},{"t":24.41,"titulo":"Reglas por confirmar"},{"t":34.97,"titulo":"Crear un cliente con su precio"}],"marcas":[{"t":18.17,"clave":"pregunta-tramo"}],"rotulos":[{"t":0,"texto":"Cada ficha muestra cuántos precios acordados tiene","paso":"Clientes y precios"},{"t":2.67,"texto":"La búsqueda no distingue tildes ni mayúsculas","paso":"Clientes y precios"},{"t":8.86,"texto":"Sus precios por cantidad: de 20 a 50 y desde 51 unidades","paso":"Ficha de Los Arrayanes"},{"t":11.7,"texto":"«¿Cuánto pagaría?» calcula el precio para una cantidad","paso":"Ficha de Los Arrayanes"},{"t":18.17,"texto":"Las notas internas solo las ve la administración","paso":"Ficha de Los Arrayanes"},{"t":28.71,"texto":"Una condición «Por confirmar» nunca se aplica sola","paso":"Reglas de precio"},{"t":36.83,"texto":"Crea la ficha del cliente con su contacto","paso":"Nuevo cliente"},{"t":45.11,"texto":"Sin regla, cada pedido pedirá precio manual. Agrega su precio","paso":"Nuevo cliente"}]},"ferias":{"duracion":65.13,"capitulos":[{"t":0,"titulo":"Crear el evento"},{"t":11.02,"titulo":"Precios e inicio del evento"},{"t":21.3,"titulo":"Vender con un toque"},{"t":30.61,"titulo":"Sin señal: sigue vendiendo"},{"t":52.93,"titulo":"Al volver la señal"},{"t":55.85,"titulo":"Cuadre de caja"}],"marcas":[{"t":52.93,"clave":"pregunta-sin-senal"}],"rotulos":[{"t":0,"texto":"Crea el evento con conexión, antes de la feria","paso":"Ferias y eventos"},{"t":8.81,"texto":"Se crea con el precio de feria vigente de cada producto","paso":"Evento creado"},{"t":14.17,"texto":"Las ventas solo se aceptan con estos precios","paso":"Precios del evento"},{"t":21.3,"texto":"Toca cada producto, elige cómo pagó y cobra","paso":"Venta rápida"},{"t":30.61,"texto":"Sin señal la venta queda guardada en el celular","paso":"Sin conexión"},{"t":38.94,"texto":"Los gastos del evento también funcionan sin señal","paso":"Sin conexión"},{"t":52.93,"texto":"Al volver la señal, todo se envía solo","paso":"Sincronización"},{"t":55.85,"texto":"El cuadre suma por método de pago y por producto","paso":"Cuadre"},{"t":62.02,"texto":"La utilidad solo se calcula con costos confirmados","paso":"Resumen"}]},"finanzas":{"duracion":54.73,"capitulos":[{"t":0,"titulo":"El dinero del periodo"},{"t":2.51,"titulo":"Registrar un ingreso"},{"t":19.84,"titulo":"Registrar un gasto con su factura"},{"t":38.35,"titulo":"Totales, filtros y comprobantes"},{"t":51.09,"titulo":"Exportar a Excel"}],"marcas":[{"t":50.38,"clave":"pregunta-comprobante"}],"rotulos":[{"t":0,"texto":"Aquí anotas el dinero que entra y sale, por periodo","paso":"Ingresos y gastos"},{"t":16.09,"texto":"Antes de guardar, revisa el resumen","paso":"Ingreso"},{"t":19.84,"texto":"Gasto: compra de arequipe, con la foto o PDF de la factura","paso":"Gasto"},{"t":38.35,"texto":"Arriba: ingresos, gastos y diferencia del periodo","paso":"Ingresos y gastos"},{"t":47.52,"texto":"En el detalle puedes ver el comprobante guardado","paso":"Detalle"},{"t":51.09,"texto":"«Exportar a Excel (CSV)» descarga lo que ves en pantalla","paso":"Exportar"}]},"informes":{"duracion":44,"capitulos":[{"t":0,"titulo":"Inicio con el negocio andando"},{"t":10.53,"titulo":"Informe de ventas"},{"t":27.74,"titulo":"Margen"},{"t":33.21,"titulo":"Inventario valorizado"},{"t":38.14,"titulo":"Actividad"}],"marcas":[{"t":33.21,"clave":"pregunta-margen"}],"rotulos":[{"t":0,"texto":"Inicio: ventas, gastos y margen del periodo, más lo pendiente","paso":"Inicio"},{"t":4.59,"texto":"Margen «Sin calcular»: las recetas aún no tienen costos confirmados","paso":"Inicio"},{"t":7.72,"texto":"Pedidos vencidos y lo que falta producir, de un vistazo","paso":"Inicio"},{"t":13.28,"texto":"Ventas = pedidos entregados + ventas de ferias","paso":"Informes"},{"t":22.48,"texto":"Rankings por producto, cliente y evento","paso":"Informes"},{"t":27.74,"texto":"Te dice qué ventas quedaron fuera por falta de costos","paso":"Margen"},{"t":33.21,"texto":"Existencias de hoy con su valor estimado","paso":"Inventario"},{"t":38.14,"texto":"Quién hizo qué y cuándo (últimos 100 cambios)","paso":"Actividad"}]},"inventario-produccion":{"duracion":70.24,"capitulos":[{"t":0,"titulo":"Qué hay en existencia"},{"t":5.86,"titulo":"Registrar una compra (entrada)"},{"t":20.67,"titulo":"Registrar producción"},{"t":40.24,"titulo":"Registrar una merma"},{"t":51.92,"titulo":"Ajustar por conteo"},{"t":64.1,"titulo":"Historial de movimientos"}],"marcas":[{"t":40.24,"clave":"pregunta-produccion"}],"rotulos":[{"t":0,"texto":"Arriba el producto terminado; abajo ingredientes y empaques","paso":"Inventario"},{"t":3.65,"texto":"Solo se inventarían los insumos que tienen unidad","paso":"Inventario"},{"t":5.86,"texto":"Compraste arequipe: regístralo como entrada","paso":"Entrada"},{"t":20.67,"texto":"Produjiste 20 envueltos: regístralo","paso":"Producción"},{"t":27.65,"texto":"La vista previa dice qué se descuenta y qué no, y por qué","paso":"Producción"},{"t":33.41,"texto":"Indica quién hizo la hechura y la envoltura","paso":"Producción"},{"t":40.24,"texto":"Se derritieron 2: regístralo como merma, con su motivo","paso":"Merma"},{"t":51.92,"texto":"Contaste lo que hay de verdad: la app guarda solo la diferencia","paso":"Ajuste por conteo"},{"t":64.1,"texto":"«Movimientos» guarda cada entrada, producción, merma y ajuste","paso":"Movimientos"}]},"pedidos":{"duracion":66.29,"capitulos":[{"t":0,"titulo":"Crear un pedido"},{"t":24.05,"titulo":"El detalle del pedido"},{"t":29.71,"titulo":"Avanzar el estado"},{"t":36.63,"titulo":"Enviar el resumen al cliente"},{"t":41.97,"titulo":"Entregar el pedido"},{"t":51.08,"titulo":"Registrar el pago"}],"marcas":[{"t":51.08,"clave":"pregunta-entregado"}],"rotulos":[{"t":0,"texto":"Toca «Nuevo pedido» y elige el cliente","paso":"Pedidos"},{"t":5,"texto":"Escribe las cantidades: el precio acordado aparece solo","paso":"Nuevo pedido"},{"t":7.74,"texto":"Si no hay precio acordado para esa cantidad, escríbelo tú","paso":"Nuevo pedido"},{"t":19.83,"texto":"Revisa el resumen antes de crear el pedido","paso":"Nuevo pedido"},{"t":24.05,"texto":"Cada precio dice de dónde salió: regla acordada o precio manual","paso":"Pedido #1"},{"t":27.19,"texto":"Más abajo: entrega, envío al cliente, pagos, notas internas e historial","paso":"Pedido #1"},{"t":29.71,"texto":"Avanza paso a paso: confirmado, en producción, listo, entregado","paso":"Estado del pedido"},{"t":36.63,"texto":"Comparte el resumen por WhatsApp, cópialo o imprímelo. No lleva notas internas","paso":"Enviar al cliente"},{"t":41.97,"texto":"«Otro estado» te deja saltar pasos, por ejemplo a «Entregado»","paso":"Estado del pedido"},{"t":48.58,"texto":"Entregado cierra el pedido y descuenta el producto del inventario","paso":"Pedido cerrado"},{"t":51.08,"texto":"En «Pagos» toca «Pago»: el ingreso se abre ya lleno","paso":"Pagos"},{"t":62.55,"texto":"El pedido queda «Pagado»","paso":"Pagos"}]},"portal-mayorista":{"duracion":39.02,"capitulos":[{"t":0,"titulo":"Qué ve tu cliente"},{"t":2.81,"titulo":"Sus precios"},{"t":7.68,"titulo":"Hacer un pedido"},{"t":21.33,"titulo":"Así le llega a Monet"}],"marcas":[{"t":21.33,"clave":"pregunta-portal"}],"rotulos":[{"t":0,"texto":"El cliente mayorista solo ve sus pedidos, sus precios y su cuenta","paso":"Portal mayorista"},{"t":5.26,"texto":"«Mis precios» muestra lo acordado con su negocio","paso":"Portal mayorista"},{"t":10.02,"texto":"Elige cantidades y ve su precio antes de enviar","paso":"Nuevo pedido"},{"t":18.19,"texto":"El pedido queda «Recibido». Mientras tanto, puede cancelarlo","paso":"Pedido enviado"},{"t":21.33,"texto":"Ahora entramos como administración","paso":"Del lado de Monet"},{"t":28.73,"texto":"El pedido aparece con la marca «Portal»","paso":"Pedidos"},{"t":33.82,"texto":"Lo confirmas y el cliente ve el cambio en su portal","paso":"Pedido #1"}]},"primeros-pasos":{"duracion":44.47,"capitulos":[{"t":0,"titulo":"Entrar con tu correo"},{"t":7.54,"titulo":"La pantalla de Inicio"},{"t":20.15,"titulo":"Moverte por la app"},{"t":31.04,"titulo":"El indicador de guardado"},{"t":37.22,"titulo":"Mi cuenta y cerrar sesión"}],"marcas":[{"t":20.15,"clave":"pregunta-inicio"}],"rotulos":[{"t":0,"texto":"Escribe el correo y la contraseña que te dio la administración","paso":"Paso 1 · Entrar"},{"t":7.54,"texto":"Inicio resume el negocio: ventas, gastos, margen y lo que está pendiente","paso":"Paso 2 · Inicio"},{"t":14.01,"texto":"Baja para ver pedidos pendientes, alertas y datos por confirmar","paso":"Paso 2 · Inicio"},{"t":20.16,"texto":"Abajo tienes las secciones principales. «Más» abre el resto","paso":"Paso 3 · Menú"},{"t":31.04,"texto":"Arriba a la derecha ves si todo está guardado. Sin internet, lo avisa","paso":"Paso 4 · Guardado"},{"t":37.22,"texto":"En «Más → Mi cuenta» cambias tu contraseña o cierras sesión","paso":"Paso 5 · Mi cuenta"}]},"productos-recetas":{"duracion":63.99,"capitulos":[{"t":0,"titulo":"Tu catálogo"},{"t":4.56,"titulo":"Abrir la receta"},{"t":12.54,"titulo":"Confirmar los valores"},{"t":26.84,"titulo":"Si tú haces los procesos"},{"t":32.46,"titulo":"Rendimiento y cantidades"},{"t":46.53,"titulo":"Insumos"}],"marcas":[{"t":23.7,"clave":"pregunta-costo"}],"rotulos":[{"t":0,"texto":"Cada producto dice si ya se puede calcular su costo","paso":"Productos y recetas"},{"t":7.03,"texto":"Hay valores anotados, pero no se sabe si son por helado o por tanda","paso":"Receta del Envuelto"},{"t":12.54,"texto":"«Confirmar valores» te deja decir qué representan","paso":"Receta del Envuelto"},{"t":15.01,"texto":"Antes de guardar ves cómo quedaría el costo","paso":"Vista previa"},{"t":23.7,"texto":"Ahora tiene «Costo completo» y se calcula el margen","paso":"Costo y margen"},{"t":26.84,"texto":"Si la dueña hace cucuruchos y envoltura, el costo en efectivo baja","paso":"Costo y margen"},{"t":32.46,"texto":"Rendimiento: cuántas unidades salen de una tanda","paso":"Receta"},{"t":37.94,"texto":"Cantidad por tanda: así la producción descuenta el ingrediente","paso":"Receta"},{"t":46.53,"texto":"En «Insumos» defines la unidad en que se inventaría cada uno","paso":"Insumos"},{"t":58.25,"texto":"El costo de compra es opcional (aquí lo dejamos vacío)","paso":"Insumos"}]}}</script>
+<script>
+(function () {
+  'use strict'
+  var DATOS = {}
+  try { DATOS = JSON.parse(document.getElementById('datos-videos').textContent) } catch (e) {}
+
+  // Preguntas de repaso: se muestran en el momento marcado de cada video.
+  var PREGUNTAS = {
+    'primeros-pasos': [{ marca: 'pregunta-inicio', texto: '¿Qué te avisa la tarjeta «Datos por confirmar» del Inicio?',
+      opciones: ['Los pedidos que aún no te han pagado.', 'Los valores de receta, rendimientos y condiciones comerciales sin confirmar, que impiden calcular costos exactos.', 'Los clientes que no han hecho pedidos este mes.'],
+      correcta: 1, explicacion: 'Mientras estén pendientes, los costos y márgenes no se calculan como exactos y la producción no descuenta ingredientes.' }],
+    'productos-recetas': [{ marca: 'pregunta-costo', texto: '¿Por qué el Envuelto pasó de «Costo incompleto» a «Costo completo»?',
+      opciones: ['Porque se le puso un precio de venta.', 'Porque se confirmó que sus 12 valores anotados son por helado.', 'Porque se registró una producción.'],
+      correcta: 1, explicacion: 'Los valores sin confirmar no se usan en el costo. Al confirmarlos, todas las líneas de la receta quedan completas.' }],
+    'clientes-precios': [{ marca: 'pregunta-tramo', texto: 'Los Arrayanes pide 12 unidades. ¿Qué precio se aplica?',
+      opciones: ['$6.000, el del primer tramo.', '$5.500, el más barato.', 'Ninguno: no hay precio acordado bajo 20 unidades, así que el pedido pedirá precio manual.'],
+      correcta: 2, explicacion: 'Sus reglas empiezan en 20 unidades. Bajo ese número no hay precio acordado y lo escribes a mano.' }],
+    'pedidos': [{ marca: 'pregunta-entregado', texto: '¿Qué pasó al marcar el pedido como «Entregado»?',
+      opciones: ['Se registró el pago automáticamente.', 'El pedido se cerró y el producto salió del inventario.', 'El cliente recibió un correo con la factura.'],
+      correcta: 1, explicacion: 'Entregar cierra el pedido y descuenta el producto. El pago es un paso aparte, en la tarjeta «Pagos».' }],
+    'portal-mayorista': [{ marca: 'pregunta-portal', texto: '¿Puede el cliente mayorista cambiar el precio de su pedido?',
+      opciones: ['Sí, antes de enviarlo.', 'No: el precio lo pone el servidor con las reglas acordadas.', 'Solo mientras el pedido esté «Recibido».'],
+      correcta: 1, explicacion: 'El cliente solo elige cantidades, fecha y notas. El servidor calcula el precio con sus reglas.' }],
+    'inventario-produccion': [{ marca: 'pregunta-produccion', texto: '¿Por qué no se descontó la leche al registrar la producción?',
+      opciones: ['Porque la leche no tiene precio de compra.', 'Porque en la receta le falta la cantidad por tanda.', 'Porque los procesos los hizo la dueña.'],
+      correcta: 1, explicacion: 'La vista previa lo dice: «falta la cantidad en la receta». Sin cantidad, ese insumo no se descuenta.' }],
+    'finanzas': [{ marca: 'pregunta-comprobante', texto: '¿Quién puede ver el comprobante que adjuntaste?',
+      opciones: ['Cualquier persona que tenga el enlace, para siempre.', 'Solo la administración y quien lo subió; se abre con un enlace temporal.', 'También el cliente, desde su portal.'],
+      correcta: 1, explicacion: 'Los comprobantes se guardan en un espacio privado y se abren con enlaces que vencen en segundos.' }],
+    'ferias': [{ marca: 'pregunta-sin-senal', texto: 'Vendiste sin señal y hay registros pendientes. ¿Qué NO debes hacer?',
+      opciones: ['Seguir vendiendo.', 'Borrar los datos del navegador o desinstalar la app.', 'Esperar a que vuelva la señal.'],
+      correcta: 1, explicacion: 'Los pendientes solo están en ese celular. Si borras los datos antes de que se envíen, se pierden.' }],
+    'informes': [{ marca: 'pregunta-margen', texto: '¿Por qué el margen dice «Sin calcular»?',
+      opciones: ['Porque no hubo ventas en el periodo.', 'Porque los productos vendidos no tienen costo confirmado en su receta.', 'Porque faltan pagos por registrar.'],
+      correcta: 1, explicacion: 'El margen solo usa costos confirmados. Confirma las recetas en Productos y recetas.' }],
+    'ajustes': [{ marca: 'pregunta-permisos', texto: 'Camila tiene solo el permiso «Pedidos». ¿Puede ver el costo de las recetas?',
+      opciones: ['Sí, porque registra pedidos.', 'No: los operadores nunca ven costos, márgenes ni notas internas.', 'Solo si la invitan de nuevo.'],
+      correcta: 1, explicacion: 'Un operador solo ve lo que habilitan sus permisos, y nunca costos ni márgenes.' }]
+  }
+
+  var ICONOS = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pausa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+    atras: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>',
+    adelante: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>',
+    pantalla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
+  }
+  var anuncios = document.getElementById('anuncios')
+  function anunciar(t) { anuncios.textContent = ''; setTimeout(function () { anuncios.textContent = t }, 30) }
+  function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+  function el(tag, attrs, html) {
+    var n = document.createElement(tag)
+    if (attrs) for (var k in attrs) { if (k === 'class') n.className = attrs[k]; else n.setAttribute(k, attrs[k]) }
+    if (html !== undefined) n.innerHTML = html
+    return n
+  }
+  var guardado = {}
+  try { guardado = JSON.parse(localStorage.getItem('monet-manual-preguntas') || '{}') } catch (e) {}
+  function guardar() { try { localStorage.setItem('monet-manual-preguntas', JSON.stringify(guardado)) } catch (e) {} }
+  var reproductores = []
+
+  document.querySelectorAll('figure.video[data-video]').forEach(function (fig) {
+    var id = fig.getAttribute('data-video')
+    var d = DATOS[id] || { capitulos: [], marcas: [], rotulos: [] }
+    var video = fig.querySelector('video')
+    var marco = fig.querySelector('.marco')
+    var panel = fig.querySelector('.panel-video')
+    var tituloId = fig.querySelector('.titulo-video h3, .titulo-video h4').id
+    var vertical = fig.classList.contains('vertical')
+    var duracion = d.duracion || 0
+    video.removeAttribute('controls')
+    video.setAttribute('tabindex', '-1')
+    var dur = fig.querySelector('.duracion')
+    if (dur && duracion) dur.textContent = fmt(duracion) + ' · grabado en ' + (vertical ? 'celular' : 'computador') + ' · sin audio'
+
+    var preguntas = (PREGUNTAS[id] || []).map(function (q, i) {
+      var m = (d.marcas || []).filter(function (x) { return x.clave === q.marca })[0]
+      return Object.assign({ t: m ? m.t : null, clave: id + ':' + i }, q)
+    }).filter(function (q) { return q.t !== null })
+
+    // Botón grande y caja de pregunta sobre el video
+    var grande = el('button', { type: 'button', class: 'boton-grande', 'aria-label': 'Reproducir el video' }, ICONOS.play)
+    marco.appendChild(grande)
+    var capa = el('div', { class: 'pregunta-video', role: 'dialog', 'aria-modal': 'false', hidden: '' })
+    marco.appendChild(capa)
+
+    // Controles
+    var ctr = el('div', { class: 'controles', role: 'group', 'aria-label': 'Controles del video' })
+    var barra = el('div', { class: 'barra' })
+    var rango = el('input', { type: 'range', min: '0', max: String(duracion || 100), step: '0.1', value: '0', 'aria-label': 'Posición del video' })
+    var marcas = el('div', { class: 'marcas', 'aria-hidden': 'true' })
+    ;(d.capitulos || []).forEach(function (c) { if (c.t > 0.5 && duracion) { var i = el('i'); i.style.left = (c.t / duracion * 100) + '%'; marcas.appendChild(i) } })
+    preguntas.forEach(function (q) { if (duracion) { var i = el('i', { class: 'pregunta' }); i.style.left = (q.t / duracion * 100) + '%'; marcas.appendChild(i) } })
+    barra.appendChild(rango); barra.appendChild(marcas)
+    var bAtras = el('button', { type: 'button', 'aria-label': 'Retroceder 5 segundos' }, ICONOS.atras + '5 s')
+    var bPlay = el('button', { type: 'button', class: 'reproducir' }, ICONOS.play + 'Reproducir')
+    var bAdelante = el('button', { type: 'button', 'aria-label': 'Avanzar 5 segundos' }, '5 s' + ICONOS.adelante)
+    var tiempo = el('span', { class: 'tiempo', 'aria-hidden': 'true' }, '0:00 / ' + fmt(duracion))
+    var vel = el('select', { 'aria-label': 'Velocidad de reproducción' })
+    ;[['0.75', '0,75×'], ['1', '1×'], ['1.25', '1,25×'], ['1.5', '1,5×'], ['2', '2×']].forEach(function (v) {
+      var o = el('option', { value: v[0] }, v[1]); if (v[0] === '1') o.selected = true; vel.appendChild(o)
+    })
+    var bPantalla = el('button', { type: 'button', 'aria-label': 'Pantalla completa' }, ICONOS.pantalla)
+    ;[barra, bAtras, bPlay, bAdelante, tiempo, vel, bPantalla].forEach(function (n) { ctr.appendChild(n) })
+    var columna = el('div', { class: 'columna-video' })
+    marco.parentNode.insertBefore(columna, marco)
+    columna.appendChild(marco)
+    columna.appendChild(ctr)
+
+    // Panel: capítulos, preguntas, transcripción
+    var hCap = el('h4', { id: 'cap-' + id }, 'Capítulos')
+    var lista = el('ol', { class: 'lista-capitulos', 'aria-labelledby': 'cap-' + id })
+    var botonesCap = (d.capitulos || []).map(function (c) {
+      var li = el('li'); var b = el('button', { type: 'button' })
+      b.innerHTML = '<span class="t">' + fmt(c.t) + '</span><span>' + c.titulo + '</span>'
+      b.setAttribute('aria-label', 'Ir al capítulo ' + c.titulo + ', minuto ' + fmt(c.t))
+      b.addEventListener('click', function () { ir(c.t, true) })
+      li.appendChild(b); lista.appendChild(li); return b
+    })
+    var bloqueCap = el('div'); bloqueCap.appendChild(hCap); bloqueCap.appendChild(lista); panel.appendChild(bloqueCap)
+    var itemsPreg = []
+    if (preguntas.length) {
+      var bloquePreg = el('div'); panel.appendChild(bloquePreg)
+      bloquePreg.appendChild(el('h4', { id: 'preg-' + id }, 'Punto de comprobación'))
+      var ul = el('ul', { class: 'comprobaciones', 'aria-labelledby': 'preg-' + id })
+      preguntas.forEach(function (q) {
+        var li = el('li'); var b = el('button', { type: 'button' }, 'Responder')
+        b.setAttribute('aria-label', 'Responder ahora: ' + q.texto)
+        b.addEventListener('click', function () { ir(q.t, false); mostrar(q) })
+        li.appendChild(b); li.appendChild(el('span', null, q.texto + ' <small>(' + fmt(q.t) + ')</small>'))
+        if (guardado[q.clave]) li.classList.add('hecha')
+        ul.appendChild(li); itemsPreg.push({ q: q, li: li })
+      })
+      bloquePreg.appendChild(ul)
+      var lab = el('label', { class: 'ajuste-preguntas' })
+      var chk = el('input', { type: 'checkbox' }); chk.checked = true
+      lab.appendChild(chk); lab.appendChild(document.createTextNode('Pausar el video en la pregunta'))
+      bloquePreg.appendChild(lab)
+    }
+    if ((d.rotulos || []).length) {
+      var det = el('details', { class: 'transcripcion' })
+      det.appendChild(el('summary', null, 'Texto del video, paso a paso'))
+      var ol = el('ol')
+      d.rotulos.forEach(function (r) {
+        var li = el('li'); var b = el('button', { type: 'button' })
+        b.innerHTML = '<span class="t">' + fmt(r.t) + '</span><span>' + (r.paso ? '<b>' + r.paso + ':</b> ' : '') + r.texto + '</span>'
+        b.addEventListener('click', function () { ir(r.t, true) })
+        li.appendChild(b); ol.appendChild(li)
+      })
+      det.appendChild(ol); panel.appendChild(det)
+    }
+    panel.appendChild(el('p', { class: 'atajos' }, 'Teclado: <kbd>K</kbd> reproducir o pausar · <kbd>J</kbd> y <kbd>L</kbd> retroceder o avanzar 5 s · <kbd>F</kbd> pantalla completa. Los puntos cafés de la barra son preguntas.'))
+
+    // Lógica
+    var ultimo = 0
+    var actual = null
+    function ir(t, reproducir) {
+      ocultar(false)
+      video.currentTime = Math.max(0, Math.min(t + 0.05, (duracion || video.duration || 0) - 0.1))
+      ultimo = video.currentTime
+      if (reproducir) video.play()
+    }
+    function alternar() { if (video.paused || video.ended) video.play(); else video.pause() }
+    function estadoPlay() {
+      var pausado = video.paused || video.ended
+      bPlay.innerHTML = (pausado ? ICONOS.play + 'Reproducir' : ICONOS.pausa + 'Pausar')
+      grande.hidden = !pausado || !capa.hidden
+    }
+    function mostrar(q) {
+      video.pause(); actual = q
+      capa.setAttribute('aria-labelledby', 'q-' + q.clave.replace(':', '-'))
+      var caja = el('div', { class: 'caja' })
+      caja.appendChild(el('p', { class: 'encabezado' }, 'Punto de comprobación'))
+      caja.appendChild(el('h5', { id: 'q-' + q.clave.replace(':', '-') }, q.texto))
+      var ops = el('div', { class: 'opciones', role: 'group', 'aria-label': 'Opciones' })
+      var retro = el('p', { class: 'retro', 'aria-live': 'polite' })
+      q.opciones.forEach(function (o, i) {
+        var b = el('button', { type: 'button' }, o)
+        b.addEventListener('click', function () {
+          ops.querySelectorAll('button').forEach(function (x) { x.classList.remove('correcta', 'incorrecta'); x.removeAttribute('aria-pressed') })
+          b.setAttribute('aria-pressed', 'true')
+          if (i === q.correcta) {
+            b.classList.add('correcta'); retro.innerHTML = '<b>¡Correcto!</b> ' + q.explicacion
+            guardado[q.clave] = true; guardar()
+            itemsPreg.forEach(function (x) { if (x.q === q) x.li.classList.add('hecha') })
+          } else { b.classList.add('incorrecta'); retro.innerHTML = '<b>No exactamente.</b> Intenta otra opción o vuelve a ver el tramo.' }
+        })
+        ops.appendChild(b)
+      })
+      caja.appendChild(ops); caja.appendChild(retro)
+      var acc = el('div', { class: 'acciones' })
+      var seguir = el('button', { type: 'button', class: 'boton chico' }, 'Continuar el video')
+      seguir.addEventListener('click', function () { ocultar(true); video.play() })
+      var repetir = el('button', { type: 'button', class: 'boton secundario chico' }, 'Ver de nuevo este tramo')
+      repetir.addEventListener('click', function () {
+        var cap = (d.capitulos || []).filter(function (c) { return c.t <= q.t - 0.5 }).pop()
+        ir(cap ? cap.t : 0, true)
+      })
+      acc.appendChild(seguir); acc.appendChild(repetir); caja.appendChild(acc)
+      capa.innerHTML = ''; capa.appendChild(caja); capa.hidden = false; grande.hidden = true
+      ops.querySelector('button').focus()
+    }
+    function ocultar(devolverFoco) {
+      if (capa.hidden) return
+      capa.hidden = true; actual = null; estadoPlay()
+      if (devolverFoco) bPlay.focus()
+    }
+    capa.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); ocultar(true) } })
+    grande.addEventListener('click', function () { video.play(); bPlay.focus() })
+    video.addEventListener('click', alternar)
+    bPlay.addEventListener('click', alternar)
+    bAtras.addEventListener('click', function () { ir(video.currentTime - 5, false) })
+    bAdelante.addEventListener('click', function () { ir(video.currentTime + 5, false) })
+    vel.addEventListener('change', function () { video.playbackRate = parseFloat(vel.value) })
+    rango.addEventListener('input', function () { ir(parseFloat(rango.value), false) })
+    bPantalla.addEventListener('click', function () {
+      if (document.fullscreenElement) document.exitFullscreen()
+      else if (marco.requestFullscreen) marco.requestFullscreen()
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen()
+    })
+    video.addEventListener('play', function () {
+      reproductores.forEach(function (r) { if (r !== video && !r.paused) r.pause() })
+      ocultar(false); estadoPlay()
+    })
+    video.addEventListener('pause', estadoPlay)
+    video.addEventListener('ended', function () { estadoPlay(); anunciar('El video terminó.') })
+    video.addEventListener('loadedmetadata', function () { if (!duracion) { duracion = video.duration; rango.max = String(duracion) } })
+    video.addEventListener('timeupdate', function () {
+      var t = video.currentTime
+      rango.value = String(t)
+      rango.setAttribute('aria-valuetext', fmt(t) + ' de ' + fmt(duracion))
+      tiempo.textContent = fmt(t) + ' / ' + fmt(duracion)
+      var idx = -1
+      ;(d.capitulos || []).forEach(function (c, i) { if (t + 0.05 >= c.t) idx = i })
+      botonesCap.forEach(function (b, i) { if (i === idx) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })
+      var pausar = panel.querySelector('.ajuste-preguntas input')
+      if (!video.paused && pausar && pausar.checked && t - ultimo > 0 && t - ultimo < 1.2) {
+        preguntas.forEach(function (q) { if (ultimo < q.t && t >= q.t && !guardado[q.clave]) mostrar(q) })
+      }
+      ultimo = t
+    })
+    fig.addEventListener('keydown', function (e) {
+      var tag = (e.target.tagName || '').toLowerCase()
+      if (tag === 'select' || (e.target.closest && e.target.closest('.pregunta-video'))) return
+      var k = e.key.toLowerCase()
+      if (k === 'k') { e.preventDefault(); alternar() }
+      else if (k === 'j' || (k === 'arrowleft' && tag !== 'input')) { e.preventDefault(); ir(video.currentTime - 5, false) }
+      else if (k === 'l' || (k === 'arrowright' && tag !== 'input')) { e.preventDefault(); ir(video.currentTime + 5, false) }
+      else if (k === 'f') { e.preventDefault(); bPantalla.click() }
+    })
+    reproductores.push(video)
+    estadoPlay()
+  })
+
+  // Índice: sección actual, búsqueda, menú del celular y progreso de lectura
+  var indice = document.getElementById('indice')
+  var enlaces = Array.prototype.slice.call(indice.querySelectorAll('a[href^="#"]'))
+  var secciones = enlaces.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)) })
+  function marcarActual() {
+    var y = window.scrollY + 120, actualIdx = 0
+    secciones.forEach(function (s, i) { if (s && s.getBoundingClientRect().top + window.scrollY <= y) actualIdx = i })
+    enlaces.forEach(function (a, i) { if (i === actualIdx) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current') })
+    var alto = document.documentElement.scrollHeight - window.innerHeight
+    indice.querySelector('.progreso-lectura span').style.width = (alto > 0 ? window.scrollY / alto * 100 : 0) + '%'
+    document.querySelector('.subir').hidden = window.scrollY < 900
+  }
+  var pendiente = false
+  window.addEventListener('scroll', function () { if (!pendiente) { pendiente = true; requestAnimationFrame(function () { pendiente = false; marcarActual() }) } }, { passive: true })
+  marcarActual()
+  function normal(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') }
+  var textos = secciones.map(function (s) { return s ? normal(s.textContent) : '' })
+  var buscador = document.getElementById('buscar-indice')
+  buscador.addEventListener('input', function () {
+    var q = normal(buscador.value.trim()), visibles = 0
+    enlaces.forEach(function (a, i) {
+      var ok = !q || normal(a.textContent).indexOf(q) >= 0 || textos[i].indexOf(q) >= 0
+      a.parentElement.style.display = ok ? '' : 'none'
+      if (ok) visibles++
+    })
+    indice.querySelectorAll('.grupo').forEach(function (g) { g.style.display = q ? 'none' : '' })
+    indice.querySelectorAll('#lista-indice > li').forEach(function (li) {
+      if (li.querySelector('ol') && li.querySelector('ol a') && Array.prototype.some.call(li.querySelectorAll('ol li'), function (x) { return x.style.display !== 'none' })) li.style.display = ''
+    })
+    indice.querySelector('.sin-resultados').hidden = visibles > 0
+  })
+  var abrir = document.getElementById('abrir-indice'), velo = document.querySelector('.velo')
+  function menu(abierto) {
+    indice.classList.toggle('abierto', abierto); velo.hidden = !abierto
+    abrir.setAttribute('aria-expanded', String(abierto))
+    if (abierto) buscador.focus(); else abrir.focus()
+  }
+  abrir.addEventListener('click', function () { menu(!indice.classList.contains('abierto')) })
+  velo.addEventListener('click', function () { menu(false) })
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && indice.classList.contains('abierto')) menu(false) })
+  enlaces.forEach(function (a) { a.addEventListener('click', function () { if (indice.classList.contains('abierto')) { indice.classList.remove('abierto'); velo.hidden = true; abrir.setAttribute('aria-expanded', 'false') } }) })
+  document.querySelector('.subir').addEventListener('click', function () { window.scrollTo(0, 0); document.getElementById('contenido').focus() })
+
+  // Tablas: en pantallas pequeñas cada fila se muestra como tarjeta con sus etiquetas.
+  document.querySelectorAll('.tabla').forEach(function (cont) {
+    var t = cont.querySelector('table'); if (!t || !t.tHead) return
+    var titulos = Array.prototype.map.call(t.tHead.rows[0].cells, function (c) { return c.textContent.trim() })
+    if (titulos.length < 3) return
+    cont.classList.add('apilada')
+    Array.prototype.forEach.call(t.tBodies[0].rows, function (fila) {
+      var col = 0
+      Array.prototype.forEach.call(fila.cells, function (celda) {
+        if (col > 0 || celda.tagName === 'TD') celda.setAttribute('data-etiqueta', (celda.colSpan || 1) > 1 ? 'En todos los casos' : titulos[col] || '')
+        col += celda.colSpan || 1
+      })
+    })
+  })
+
+  // Lista de práctica guardada en el navegador
+  var cajas = Array.prototype.slice.call(document.querySelectorAll('.tareas input[data-tarea]'))
+  var hechas = {}
+  try { hechas = JSON.parse(localStorage.getItem('monet-manual-tareas') || '{}') } catch (e) {}
+  function avance() {
+    var n = cajas.filter(function (c) { return c.checked }).length
+    var pct = cajas.length ? Math.round(n / cajas.length * 100) : 0
+    document.querySelector('.barra-avance span').style.width = pct + '%'
+    document.querySelector('.barra-avance').setAttribute('aria-valuenow', String(pct))
+    document.getElementById('texto-avance').textContent = n + ' de ' + cajas.length + ' tareas'
+  }
+  cajas.forEach(function (c) {
+    c.checked = Boolean(hechas[c.dataset.tarea])
+    c.addEventListener('change', function () {
+      hechas[c.dataset.tarea] = c.checked
+      try { localStorage.setItem('monet-manual-tareas', JSON.stringify(hechas)) } catch (e) {}
+      avance()
+    })
+  })
+  document.getElementById('reiniciar-tareas').addEventListener('click', function () {
+    cajas.forEach(function (c) { c.checked = false }); hechas = {}
+    try { localStorage.removeItem('monet-manual-tareas') } catch (e) {}
+    avance(); anunciar('Lista reiniciada.')
+  })
+  avance()
+})()
+</script>
+</body>
+</html>
