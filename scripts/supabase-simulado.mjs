@@ -24,6 +24,7 @@ export const USUARIOS = {
   'caja@monet.test': { id: '00000000-0000-0000-0000-0000000000a1', perfil: { nombre: 'Sofía Caja', rol: 'operador', perm_finanzas: true } },
   'bodega@monet.test': { id: '00000000-0000-0000-0000-0000000000b1', perfil: { nombre: 'Marta Bodega', rol: 'operador', perm_inventario: true, perm_produccion: true } },
   'pargo@monet.test': { id: '00000000-0000-0000-0000-0000000000c1', perfil: { nombre: 'Compras Pargo Rojo', rol: 'mayorista', cliente_id: 1 } },
+  'arrayanes@monet.test': { id: '00000000-0000-0000-0000-0000000000c2', perfil: { nombre: 'Compras Los Arrayanes', rol: 'mayorista', cliente_id: 3 } },
   'nuevo@monet.test': { id: '00000000-0000-0000-0000-0000000000e1', perfil: { nombre: '', rol: 'operador', activo: false } },
 }
 
@@ -274,10 +275,17 @@ export async function simularSupabase(contexto) {
     if (tabla === 'productos') return filas.map(anidarProducto)
     if (tabla === 'insumos') return filas.map(anidarInsumo)
     if (tabla === 'reglas_precio') {
-      if (perfil?.rol === 'mayorista') filas = filas.filter((r) => r.cliente_id === perfil.cliente_id && r.estado === 'activa')
+      // Como la RLS: el mayorista ve sus reglas activas y las activas para todos los mayoristas.
+      if (perfil?.rol === 'mayorista') {
+        filas = filas.filter((r) => r.estado === 'activa' && (r.cliente_id === perfil.cliente_id || (r.cliente_id === null && r.canal === 'mayorista')))
+      }
       if (perfil?.rol === 'operador') filas = filas.filter((r) => r.estado === 'activa')
-      return filas.map((r) => ({ ...r, presentaciones: null }))
+      return filas.map((r) => {
+        const pr = db.presentaciones.find((x) => x.id === r.presentacion_id)
+        return { ...r, presentaciones: pr && (pr.activo || perfil?.rol !== 'mayorista') ? anidarPresentacion(pr) : null }
+      })
     }
+    if (tabla === 'clientes' && perfil?.rol === 'mayorista') return filas.filter((c) => c.id === perfil.cliente_id)
     if (tabla === 'notas_internas' && perfil?.rol !== 'admin') return puedePedidos() ? filas.filter((n) => n.entidad === 'pedido') : []
     if (tabla === 'presentaciones') return filas.map(anidarPresentacion)
     const veInventario = puede('inventario') || puede('produccion')

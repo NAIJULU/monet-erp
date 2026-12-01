@@ -15,7 +15,7 @@ import { usePerfil } from '@/lib/auth'
 import { NOMBRE_TIPO_CLIENTE } from '@/lib/etiquetas'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { esAdmin } from '@/lib/permisos'
-import { precioAplicable, seSolapan } from '@/lib/precios'
+import { precioAplicable, reglasDelCliente, seSolapan } from '@/lib/precios'
 import { useCatalogo } from '@/lib/queries/catalogo'
 import { useClientes, useEstadosPedido, usePedidosCliente, useReglasPrecio } from '@/lib/queries/clientes'
 import type { Cliente, ReglaPrecio } from '@/lib/tipos'
@@ -119,7 +119,7 @@ function TarjetaContacto({ cliente }: { cliente: Cliente }) {
           </p>
         )}
         <div className="rounded-xl bg-secondary/60 p-3">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">Condiciones comerciales (las ve el cliente)</p>
+          <p className="mb-1 text-xs font-medium text-muted-foreground">Condiciones comerciales (el cliente las ve en su portal)</p>
           <p className="whitespace-pre-wrap">{cliente.condiciones ?? 'Sin condiciones registradas.'}</p>
         </div>
       </CardContent>
@@ -138,9 +138,22 @@ function TarjetaPrecios({ cliente, admin }: { cliente: Cliente; admin: boolean }
   const [presentacionId, setPresentacionId] = useState<number | null>(null)
   const elegida = presentacionId ?? presentaciones[0]?.id ?? null
 
-  const propias = (reglas.data ?? []).filter((r) => r.cliente_id === cliente.id)
+  const { propias, generales } = reglasDelCliente(reglas.data ?? [], cliente.id)
   const nombreProducto = (id: number | null) =>
     id === null ? 'Todos los productos' : (presentaciones.find((p) => p.id === id)?.nombre ?? 'Producto')
+  const listaReglas = (lista: ReglaPrecio[]) => (
+    <ul className="divide-y divide-border rounded-xl border border-border">
+      {lista.map((r) => (
+        <FilaRegla
+          key={r.id}
+          regla={r}
+          producto={nombreProducto(r.presentacion_id)}
+          conflicto={(reglas.data ?? []).some((o) => seSolapan(r, o))}
+          alEditar={admin ? () => setEditando(r) : undefined}
+        />
+      ))}
+    </ul>
+  )
   const simulada =
     cantidad && cantidad > 0 && elegida !== null
       ? precioAplicable(reglas.data ?? [], { clienteId: cliente.id, presentacionId: elegida, cantidad, canal: 'mayorista' })
@@ -163,20 +176,28 @@ function TarjetaPrecios({ cliente, admin }: { cliente: Cliente; admin: boolean }
       <CardContent className="flex flex-col gap-4">
         {reglas.isPending ? (
           <Skeleton className="h-16 w-full" />
-        ) : propias.length === 0 ? (
+        ) : propias.length === 0 && generales.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sin precio acordado: cada pedido necesitará precio manual.</p>
         ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border">
-            {propias.map((r) => (
-              <FilaRegla
-                key={r.id}
-                regla={r}
-                producto={nombreProducto(r.presentacion_id)}
-                conflicto={(reglas.data ?? []).some((o) => seSolapan(r, o))}
-                alEditar={admin ? () => setEditando(r) : undefined}
-              />
-            ))}
-          </ul>
+          <>
+            {propias.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Sin precio propio: se usan los precios para todos los mayoristas.</p>
+            ) : (
+              listaReglas(propias)
+            )}
+            {generales.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <div>
+                  <p className="text-sm font-medium">Para todos los mayoristas</p>
+                  <p className="text-sm text-muted-foreground">
+                    Aplican cuando el cliente no tiene un precio propio para ese producto y cantidad. El cliente también los ve en
+                    su portal.
+                  </p>
+                </div>
+                {listaReglas(generales)}
+              </div>
+            )}
+          </>
         )}
 
         {presentaciones.length > 0 && (

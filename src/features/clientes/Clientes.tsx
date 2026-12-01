@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePerfil } from '@/lib/auth'
 import { NOMBRE_TIPO_CLIENTE } from '@/lib/etiquetas'
 import { esAdmin } from '@/lib/permisos'
-import { seSolapan } from '@/lib/precios'
+import { reglasDelCliente, seSolapan } from '@/lib/precios'
 import { useCatalogo } from '@/lib/queries/catalogo'
 import { useClientes, useReglasPrecio } from '@/lib/queries/clientes'
 import { coincide } from '@/lib/texto'
@@ -77,7 +77,7 @@ function ListaClientes() {
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {visibles.map((c) => {
-            const propias = (reglas.data ?? []).filter((r) => r.cliente_id === c.id)
+            const { propias, generales } = reglasDelCliente(reglas.data ?? [], c.id)
             const activas = propias.filter((r) => r.estado === 'activa').length
             const pendientes = propias.filter((r) => r.estado === 'pendiente_confirmar').length
             return (
@@ -96,8 +96,12 @@ function ListaClientes() {
                           {c.telefono && ` · ${c.telefono}`}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
-                          <Badge variant={activas > 0 ? 'success' : 'neutral'}>
-                            {activas === 0 ? 'Sin precio acordado' : `${activas} ${activas === 1 ? 'precio' : 'precios'}`}
+                          <Badge variant={activas > 0 ? 'success' : generales.length > 0 ? 'info' : 'neutral'}>
+                            {activas > 0
+                              ? `${activas} ${activas === 1 ? 'precio' : 'precios'}`
+                              : generales.length > 0
+                                ? 'Precio general'
+                                : 'Sin precio acordado'}
                           </Badge>
                           {pendientes > 0 && <Badge variant="warning">{pendientes} por confirmar</Badge>}
                           {!c.activo && <Badge variant="neutral">Inactivo</Badge>}

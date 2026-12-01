@@ -509,6 +509,113 @@ try {
     await contexto.close()
   }
   // =========================================================================
+  // Portal: condiciones comerciales y precios para todos los mayoristas
+  // =========================================================================
+  const reglaGeneral = (o) => ({ descripcion: null, cliente_id: null, presentacion_id: null, canal: 'mayorista', cantidad_min: null,
+    cantidad_max: null, periodo: 'pedido', estado: 'activa', aplica_automaticamente: true, ...o })
+  const preciosGenerales = (db) => db.reglas_precio.push(
+    reglaGeneral({ id: 8, nombre: 'Mayoristas · menos de 20 unidades', cantidad_max: 19, precio_unitario: 7000 }),
+    reglaGeneral({ id: 9, nombre: 'Mayoristas · desde 20 unidades', cantidad_min: 20, precio_unitario: 6800 }),
+    reglaGeneral({ id: 10, nombre: 'Mayoristas · promoción sin confirmar', precio_unitario: 4000, estado: 'pendiente_confirmar',
+      aplica_automaticamente: false }),
+  )
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    preciosGenerales(db)
+    db.clientes.find((c) => c.id === 3).condiciones = 'Pago a 15 días.\nEntregas martes y viernes.'
+    await ingresar(p, 'arrayanes@monet.test')
+    await p.waitForURL(`${BASE}/portal`)
+    await verificar('Mis precios: condiciones comerciales y precios propios con su nombre', async () => {
+      await p.goto(`${BASE}/portal/precios`)
+      await visible(p, 'Condiciones comerciales')
+      await visible(p, 'Pago a 15 días.')
+      await visible(p, 'Entregas martes y viernes.')
+      await visible(p, 'Acordados contigo')
+      await visible(p, 'Los Arrayanes · de 20 a 50 unidades')
+      await visible(p, 'Los Arrayanes · más de 50 unidades')
+    })
+    await verificar('Mis precios: solo los precios generales que sí le aplican', async () => {
+      await visible(p, 'Para todos los mayoristas')
+      await visible(p, 'Se aplican cuando no tienes un precio propio para ese producto y cantidad.')
+      await visible(p, 'Mayoristas · menos de 20 unidades')
+      await p.getByText(/\$\s?7\.000/).first().waitFor()
+      await noVisible(p, 'Mayoristas · desde 20 unidades') // sus tramos propios cubren desde 20
+      await noVisible(p, 'promoción sin confirmar')
+      await noVisible(p, 'Precio al público en ferias y eventos')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/23-mis-precios-generales-movil.png`, fullPage: true })
+    await verificar('la vista previa del pedido usa el precio general, igual que el servidor', async () => {
+      await p.goto(`${BASE}/portal/nuevo`)
+      await p.getByLabel('Unidades de Envuelto · Unidad').fill('10')
+      await p.getByText(/\$\s?7\.000 c\/u/).first().waitFor()
+      await noVisible(p, 'Precio por confirmar con Monet')
+      await p.getByText(/^\$\s?70\.000/).first().waitFor()
+      await p.getByRole('button', { name: 'Revisar pedido' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Enviar pedido' }).click()
+      await p.waitForURL(/\/portal\/pedidos\/1$/)
+      await p.getByText(/^\$\s?70\.000$/).first().waitFor()
+      const linea = db.pedido_lineas.find((l) => l.pedido_id === 1)
+      if (linea?.precio_unitario !== 7000 || linea.regla_precio_id !== 8) throw new Error(JSON.stringify(linea))
+    })
+    await verificar('desde 20 unidades la vista previa usa su tramo propio', async () => {
+      await p.goto(`${BASE}/portal/nuevo`)
+      await p.getByLabel('Unidades de Envuelto · Unidad').fill('30')
+      await p.getByText(/\$\s?6\.000 c\/u/).first().waitFor()
+      await p.getByText(/^\$\s?180\.000/).first().waitFor()
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    preciosGenerales(db)
+    await ingresar(p, 'pargo@monet.test')
+    await p.waitForURL(`${BASE}/portal`)
+    await verificar('Pargo Rojo no ve precios generales que su precio propio tapa', async () => {
+      await p.goto(`${BASE}/portal/precios`)
+      await visible(p, 'Pargo Rojo · cualquier cantidad')
+      await noVisible(p, 'Para todos los mayoristas')
+      await noVisible(p, 'Mayoristas · menos de 20 unidades')
+      await noVisible(p, 'Condiciones comerciales')
+      await p.goto(`${BASE}/portal/nuevo`)
+      await p.getByLabel('Unidades de Envuelto · Unidad').fill('10')
+      await p.getByText(/\$\s?5\.000 c\/u/).first().waitFor()
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    preciosGenerales(db)
+    db.clientes.push({ id: 5, nombre: 'Hotel Llanero', tipo: 'mayorista', contacto: null, telefono: null, correo: null, direccion: null,
+      ciudad: null, condiciones: null, activo: true })
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('clientes: sin precio propio pero con precio general', async () => {
+      await p.goto(`${BASE}/clientes`)
+      await p.getByRole('link', { name: /Hotel Llanero/ }).getByText('Precio general').waitFor()
+      await p.getByRole('link', { name: /Los Arrayanes/ }).getByText('2 precios').waitFor()
+    })
+    await verificar('ficha: muestra los precios generales que le aplican y el simulador los usa', async () => {
+      await p.goto(`${BASE}/clientes/3`)
+      await visible(p, 'Para todos los mayoristas')
+      await visible(p, 'Mayoristas · menos de 20 unidades')
+      await noVisible(p, 'Mayoristas · desde 20 unidades')
+      await visible(p, 'Regla: Mayoristas · menos de 20 unidades')
+      await p.getByText(/total \$\s?70\.000/).waitFor()
+      await noVisible(p, 'Sin precio acordado para esa cantidad')
+    })
+    await p.screenshot({ path: `${CAPTURAS}/24-cliente-precio-general-escritorio.png` })
+    await verificar('ficha sin reglas propias: usa los precios generales, no "Sin precio acordado"', async () => {
+      await p.goto(`${BASE}/clientes/5`)
+      await visible(p, 'Sin precio propio: se usan los precios para todos los mayoristas.')
+      await visible(p, 'Mayoristas · desde 20 unidades')
+      await noVisible(p, 'Sin precio acordado')
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
   // Fase 3: inventario y producción
   // =========================================================================
   {

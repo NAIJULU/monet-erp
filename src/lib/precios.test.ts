@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describirRango, precioAplicable, seSolapan } from './precios'
+import { describirRango, opacadaPorPropias, precioAplicable, reglasDelCliente, seSolapan } from './precios'
 import type { ReglaPrecio } from './tipos'
 
 let id = 0
@@ -61,5 +61,55 @@ describe('tramos que se cruzan', () => {
     expect(describirRango(null, null)).toBe('Cualquier cantidad')
     expect(describirRango(20, 50)).toBe('De 20 a 50 unidades')
     expect(describirRango(51, null)).toBe('Desde 51 unidades')
+  })
+})
+
+describe('reglas generales para todos los mayoristas', () => {
+  const menosDe20 = regla({ cantidad_max: 19, precio_unitario: 7000 })
+  const desde20 = regla({ cantidad_min: 20, precio_unitario: 6800 })
+  const quesadillo = regla({ presentacion_id: 2, precio_unitario: 6200 })
+  const generales = [menosDe20, desde20, quesadillo]
+
+  it('el precio general aplica donde el cliente no tiene tramo propio (igual que el servidor)', () => {
+    const todas = [...reglas, ...generales]
+    const precio = (cantidad: number, presentacionId = 1) =>
+      precioAplicable(todas, { clienteId: ARRAYANES, presentacionId, cantidad, canal: 'mayorista' })?.precio_unitario ?? null
+    expect(precio(10)).toBe(7000)
+    expect(precio(20)).toBe(6000)
+    expect(precio(60)).toBe(5500)
+    expect(precio(10, 2)).toBe(6200) // entre generales, la del producto gana
+    expect(precio(30, 2)).toBe(6000) // la propia del cliente gana a la general del producto
+  })
+
+  it('una regla general tapada por las propias no se muestra', () => {
+    const propiasArrayanes = reglas.filter((r) => r.cliente_id === ARRAYANES)
+    expect(opacadaPorPropias(desde20, propiasArrayanes)).toBe(true)
+    expect(opacadaPorPropias(menosDe20, propiasArrayanes)).toBe(false)
+    expect(opacadaPorPropias(quesadillo, propiasArrayanes)).toBe(false)
+    const pargo = reglas.filter((r) => r.cliente_id === 1)
+    for (const g of generales) expect(opacadaPorPropias(g, pargo)).toBe(true)
+  })
+
+  it('las propias manuales, inactivas o de otro producto no tapan', () => {
+    const manual = regla({ cliente_id: 9, estado: 'activa', aplica_automaticamente: false })
+    const inactiva = regla({ cliente_id: 9, estado: 'inactiva', aplica_automaticamente: false })
+    const otroProducto = regla({ cliente_id: 9, presentacion_id: 3 })
+    expect(opacadaPorPropias(menosDe20, [manual, inactiva, otroProducto])).toBe(false)
+    expect(opacadaPorPropias(quesadillo, [regla({ cliente_id: 9, presentacion_id: 2 })])).toBe(true)
+  })
+
+  it('tramos propios contiguos cubren; con hueco, no', () => {
+    const contiguos = [regla({ cliente_id: 9, cantidad_max: 9 }), regla({ cliente_id: 9, cantidad_min: 10, cantidad_max: 19 })]
+    expect(opacadaPorPropias(menosDe20, contiguos)).toBe(true)
+    const conHueco = [regla({ cliente_id: 9, cantidad_max: 9 }), regla({ cliente_id: 9, cantidad_min: 11 })]
+    expect(opacadaPorPropias(menosDe20, conHueco)).toBe(false)
+  })
+
+  it('separa las propias de las generales que le aplican', () => {
+    const { propias, generales: aplican } = reglasDelCliente([...reglas, ...generales], ARRAYANES)
+    expect(propias.map((r) => r.precio_unitario)).toEqual([6000, 5500])
+    expect(aplican).toEqual([menosDe20, quesadillo])
+    // Ni ferias ni la condición pendiente cuentan como precio general.
+    expect(reglasDelCliente(reglas, 99).generales).toEqual([])
   })
 })

@@ -35,7 +35,8 @@ export function PortalNuevo() {
   if (presentaciones.isPending) return <ListaCargando />
   if (presentaciones.isError) return <ErrorCarga error={presentaciones.error} alReintentar={() => presentaciones.refetch()} />
 
-  // Vista previa con los precios acordados; el servidor los vuelve a calcular al enviar.
+  // Vista previa con las mismas reglas que usa privado.precio_para (las del cliente y las de todos los
+  // mayoristas, que la RLS deja leer); el servidor vuelve a calcular el precio al enviar.
   const precioDe = (presentacionId: number, cantidad: number) => {
     const r = precioAplicable(reglas.data ?? [], { clienteId: perfil?.cliente_id ?? null, presentacionId, cantidad, canal: 'mayorista' })
     return { precio: r?.precio_unitario ?? null, regla: null }

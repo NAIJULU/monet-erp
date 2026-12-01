@@ -32,6 +32,7 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `…140800_fase5_ferias.sql` | Lista de precios por evento, validación de cada venta en el servidor (precio de la lista y evento abierto), descuento de inventario por venta y `crear_evento` |
 | `…140900_fase6_informes.sql` | `informe_ventas`: ventas del periodo (pedidos entregados en su fecha de entrega + ventas de ferias), solo para la administración |
 | `…141000_cerrar_rls_auto_enable.sql` | Quita el acceso por API a `rls_auto_enable()`, la función que Supabase crea en proyectos nuevos para activar RLS sola (el Security Advisor la marca) |
+| `20261201120000_portal_precios_generales.sql` | El mayorista también lee las reglas activas para "Todos los mayoristas", así su portal muestra el mismo precio que fija el servidor |
 
 **Opción A: con la CLI** (recomendada)
 

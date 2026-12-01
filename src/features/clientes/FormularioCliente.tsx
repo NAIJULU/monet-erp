@@ -143,8 +143,8 @@ export function FormularioCliente({
             <FieldLabel htmlFor="c-condiciones">Condiciones comerciales</FieldLabel>
             <Textarea id="c-condiciones" rows={3} {...form.register('condiciones')} />
             <FieldDescription>
-              El cliente <strong>las ve en su portal</strong> (forma de pago, días de entrega…). Lo interno va en las notas
-              internas.
+              El cliente <strong>las ve en su portal</strong>, en «Mis precios» (forma de pago, días de entrega…). Lo
+              interno va en las notas internas.
             </FieldDescription>
           </Field>
           {cliente && (

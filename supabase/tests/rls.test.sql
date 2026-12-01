@@ -301,6 +301,25 @@ select public.crear_pedido_portal(jsonb_build_array(jsonb_build_object('presenta
 select pruebas.afirmar((select precio_pendiente from public.pedidos), 'pedido sin tramo queda con precio por confirmar');
 rollback;
 
+\echo '== Precios para todos los mayoristas'
+begin;
+-- Como superusuario: una regla general activa (menos de 20) y otra inactiva.
+insert into public.reglas_precio (nombre, canal, cantidad_max, precio_unitario, estado, aplica_automaticamente)
+values ('Mayoristas · menos de 20 unidades', 'mayorista', 19, 7000, 'activa', true),
+       ('Mayoristas · promoción vieja', 'mayorista', null, 4000, 'inactiva', false);
+select pruebas.ser('00000000-0000-0000-0000-0000000000c2');
+set local role authenticated;
+select pruebas.afirmar((select count(*) from public.reglas_precio) = 3, 've sus dos tramos y la regla activa para todos los mayoristas');
+select pruebas.afirmar((select count(*) from public.reglas_precio where canal = 'feria' or estado <> 'activa') = 0, 'no ve precios de ferias ni reglas generales inactivas');
+select pruebas.afirmar((select count(*) from public.reglas_precio where cliente_id <> (select cliente_id from public.perfiles)) = 0, 'no ve reglas de otros clientes');
+select pruebas.afirmar((select precio from public.consultar_precio((select cliente_id from public.perfiles), 1, 10)) = 7000, '10 unidades: el servidor aplica la general de $7.000 que el portal ya puede ver');
+select pruebas.afirmar((select precio from public.consultar_precio((select cliente_id from public.perfiles), 1, 20)) = 6000, '20 unidades: gana su tramo propio');
+reset role;
+select pruebas.ser('00000000-0000-0000-0000-0000000000f1');
+set local role authenticated;
+select pruebas.afirmar((select count(*) from public.reglas_precio) = 0, 'un operador sin pedidos no ve reglas de mayoristas');
+rollback;
+
 \echo '== Administradora: comprobantes de otros'
 begin;
 select pruebas.ser('00000000-0000-0000-0000-00000000000a');

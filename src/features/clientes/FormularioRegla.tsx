@@ -328,8 +328,9 @@ export function FormularioRegla({
               <FieldLabel htmlFor="r-descripcion">Descripción (opcional)</FieldLabel>
               <Textarea id="r-descripcion" rows={2} {...form.register('descripcion')} />
               <FieldDescription>
-                Si la regla es de un cliente y está activa, el cliente ve su nombre, tramo y precio en su portal. Lo
-                interno va en las notas internas.
+                Si la regla está activa y es de un cliente o de todos los mayoristas, el cliente ve en su portal el
+                nombre, el producto, el tramo y el precio. Esta descripción no se le muestra; lo interno va en las notas
+                internas.
               </FieldDescription>
             </Field>
             <PieFormulario
