@@ -8,6 +8,7 @@ Publicado en **https://monet-erp.pages.dev/manual/** (se despliega con la app de
 - `public/manual/media/*.json`: duración, capítulos, marcas de preguntas y rótulos de cada video.
 - `public/manual/media/img/*.webp`: capturas. `real-*` son del sitio publicado; las demás, de la grabación.
 - El service worker de la app ignora `/manual` (ver `vite.config.ts`): no se precarga ni se sirve como parte de la app.
+- Cloudflare Pages no entrega los archivos por partes (responde 200 a los pedidos `Range`). Por eso el reproductor descarga cada video completo (1 a 3 MB) la primera vez que se toca y lo reproduce desde la memoria del navegador: así se puede saltar a cualquier capítulo y funciona en Safari.
 
 ## Cómo se grabaron
 

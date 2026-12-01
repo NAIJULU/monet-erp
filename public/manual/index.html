@@ -1540,7 +1540,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       preguntas.forEach(function (q) {
         var li = el('li'); var b = el('button', { type: 'button' }, 'Responder')
         b.setAttribute('aria-label', 'Responder ahora: ' + q.texto)
-        b.addEventListener('click', function () { ir(q.t, false); mostrar(q) })
+        b.addEventListener('click', function () { ir(q.t, false, function () { mostrar(q) }) })
         li.appendChild(b); li.appendChild(el('span', null, q.texto + ' <small>(' + fmt(q.t) + ')</small>'))
         if (guardado[q.clave]) li.classList.add('hecha')
         ul.appendChild(li); itemsPreg.push({ q: q, li: li })
@@ -1568,16 +1568,47 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     // Lógica
     var ultimo = 0
     var actual = null
-    function ir(t, reproducir) {
-      ocultar(false)
-      video.currentTime = Math.max(0, Math.min(t + 0.05, (duracion || video.duration || 0) - 0.1))
-      ultimo = video.currentTime
-      if (reproducir) video.play()
+    // Algunos servidores (como Cloudflare Pages) no entregan el video por partes,
+    // y sin eso no se puede saltar a un minuto (y Safari puede no reproducirlo).
+    // Al primer uso se descarga el video completo (1 a 3 MB) y se reproduce desde
+    // la memoria del navegador. Si no se puede (por ejemplo, abierto como archivo
+    // local), se usa el archivo directo.
+    var fuente = video.querySelector('source')
+    var origen = fuente ? fuente.src : video.currentSrc
+    var carga = null, cargando = false
+    video.muted = true
+    function preparar() {
+      if (carga) return carga
+      if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.URL || !URL.createObjectURL) return (carga = Promise.resolve())
+      cargando = true; fig.setAttribute('aria-busy', 'true'); estadoPlay()
+      carga = fetch(origen).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob() })
+        .then(function (b) {
+          var t = video.currentTime
+          return new Promise(function (listo) {
+            function alCargar() { video.removeEventListener('loadedmetadata', alCargar); if (t) video.currentTime = t; listo() }
+            video.addEventListener('loadedmetadata', alCargar)
+            video.src = URL.createObjectURL(b)
+            video.load()
+          })
+        })
+        .catch(function () {})
+        .then(function () { cargando = false; fig.removeAttribute('aria-busy'); estadoPlay() })
+      return carga
     }
-    function alternar() { if (video.paused || video.ended) video.play(); else video.pause() }
+    function reproducir() { var r = video.play(); if (r && r.catch) r.catch(function () {}) }
+    function ir(t, play, despues) {
+      preparar().then(function () {
+        ocultar(false)
+        video.currentTime = Math.max(0, Math.min(t + 0.05, (duracion || video.duration || 0) - 0.1))
+        ultimo = video.currentTime
+        if (play) reproducir()
+        if (despues) despues()
+      })
+    }
+    function alternar() { if (video.paused || video.ended) preparar().then(reproducir); else video.pause() }
     function estadoPlay() {
       var pausado = video.paused || video.ended
-      bPlay.innerHTML = (pausado ? ICONOS.play + 'Reproducir' : ICONOS.pausa + 'Pausar')
+      bPlay.innerHTML = cargando ? ICONOS.play + 'Cargando…' : (pausado ? ICONOS.play + 'Reproducir' : ICONOS.pausa + 'Pausar')
       grande.hidden = !pausado || !capa.hidden
     }
     function mostrar(q) {
@@ -1604,7 +1635,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       caja.appendChild(ops); caja.appendChild(retro)
       var acc = el('div', { class: 'acciones' })
       var seguir = el('button', { type: 'button', class: 'boton chico' }, 'Continuar el video')
-      seguir.addEventListener('click', function () { ocultar(true); video.play() })
+      seguir.addEventListener('click', function () { ocultar(true); reproducir() })
       var repetir = el('button', { type: 'button', class: 'boton secundario chico' }, 'Ver de nuevo este tramo')
       repetir.addEventListener('click', function () {
         var cap = (d.capitulos || []).filter(function (c) { return c.t <= q.t - 0.5 }).pop()
@@ -1620,7 +1651,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       if (devolverFoco) bPlay.focus()
     }
     capa.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); ocultar(true) } })
-    grande.addEventListener('click', function () { video.play(); bPlay.focus() })
+    grande.addEventListener('click', function () { preparar().then(reproducir); bPlay.focus() })
     video.addEventListener('click', alternar)
     bPlay.addEventListener('click', alternar)
     bAtras.addEventListener('click', function () { ir(video.currentTime - 5, false) })
