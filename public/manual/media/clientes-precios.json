@@ -1,0 +1,76 @@
+{
+  "id": "clientes-precios",
+  "duracion": 57.6,
+  "ancho": 1600,
+  "alto": 1000,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Tus clientes"
+    },
+    {
+      "t": 6.4,
+      "titulo": "La ficha del cliente"
+    },
+    {
+      "t": 18.17,
+      "titulo": "Notas internas"
+    },
+    {
+      "t": 24.41,
+      "titulo": "Reglas por confirmar"
+    },
+    {
+      "t": 34.97,
+      "titulo": "Crear un cliente con su precio"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 18.17,
+      "clave": "pregunta-tramo"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Cada ficha muestra cuántos precios acordados tiene",
+      "paso": "Clientes y precios"
+    },
+    {
+      "t": 2.67,
+      "texto": "La búsqueda no distingue tildes ni mayúsculas",
+      "paso": "Clientes y precios"
+    },
+    {
+      "t": 8.86,
+      "texto": "Sus precios por cantidad: de 20 a 50 y desde 51 unidades",
+      "paso": "Ficha de Los Arrayanes"
+    },
+    {
+      "t": 11.7,
+      "texto": "«¿Cuánto pagaría?» calcula el precio para una cantidad",
+      "paso": "Ficha de Los Arrayanes"
+    },
+    {
+      "t": 18.17,
+      "texto": "Las notas internas solo las ve la administración",
+      "paso": "Ficha de Los Arrayanes"
+    },
+    {
+      "t": 28.71,
+      "texto": "Una condición «Por confirmar» nunca se aplica sola",
+      "paso": "Reglas de precio"
+    },
+    {
+      "t": 36.83,
+      "texto": "Crea la ficha del cliente con su contacto",
+      "paso": "Nuevo cliente"
+    },
+    {
+      "t": 45.11,
+      "texto": "Sin regla, cada pedido pedirá precio manual. Agrega su precio",
+      "paso": "Nuevo cliente"
+    }
+  ]
+}

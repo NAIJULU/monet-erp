@@ -1,0 +1,100 @@
+{
+  "id": "pedidos",
+  "duracion": 66.29,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Crear un pedido"
+    },
+    {
+      "t": 24.05,
+      "titulo": "El detalle del pedido"
+    },
+    {
+      "t": 29.71,
+      "titulo": "Avanzar el estado"
+    },
+    {
+      "t": 36.63,
+      "titulo": "Enviar el resumen al cliente"
+    },
+    {
+      "t": 41.97,
+      "titulo": "Entregar el pedido"
+    },
+    {
+      "t": 51.08,
+      "titulo": "Registrar el pago"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 51.08,
+      "clave": "pregunta-entregado"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Toca «Nuevo pedido» y elige el cliente",
+      "paso": "Pedidos"
+    },
+    {
+      "t": 5,
+      "texto": "Escribe las cantidades: el precio acordado aparece solo",
+      "paso": "Nuevo pedido"
+    },
+    {
+      "t": 7.74,
+      "texto": "Si no hay precio acordado para esa cantidad, escríbelo tú",
+      "paso": "Nuevo pedido"
+    },
+    {
+      "t": 19.83,
+      "texto": "Revisa el resumen antes de crear el pedido",
+      "paso": "Nuevo pedido"
+    },
+    {
+      "t": 24.05,
+      "texto": "Cada precio dice de dónde salió: regla acordada o precio manual",
+      "paso": "Pedido #1"
+    },
+    {
+      "t": 27.19,
+      "texto": "Más abajo: entrega, envío al cliente, pagos, notas internas e historial",
+      "paso": "Pedido #1"
+    },
+    {
+      "t": 29.71,
+      "texto": "Avanza paso a paso: confirmado, en producción, listo, entregado",
+      "paso": "Estado del pedido"
+    },
+    {
+      "t": 36.63,
+      "texto": "Comparte el resumen por WhatsApp, cópialo o imprímelo. No lleva notas internas",
+      "paso": "Enviar al cliente"
+    },
+    {
+      "t": 41.97,
+      "texto": "«Otro estado» te deja saltar pasos, por ejemplo a «Entregado»",
+      "paso": "Estado del pedido"
+    },
+    {
+      "t": 48.58,
+      "texto": "Entregado cierra el pedido y descuenta el producto del inventario",
+      "paso": "Pedido cerrado"
+    },
+    {
+      "t": 51.08,
+      "texto": "En «Pagos» toca «Pago»: el ingreso se abre ya lleno",
+      "paso": "Pagos"
+    },
+    {
+      "t": 62.55,
+      "texto": "El pedido queda «Pagado»",
+      "paso": "Pagos"
+    }
+  ]
+}

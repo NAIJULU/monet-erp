@@ -1,0 +1,67 @@
+{
+  "id": "portal-mayorista",
+  "duracion": 39.02,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Qué ve tu cliente"
+    },
+    {
+      "t": 2.81,
+      "titulo": "Sus precios"
+    },
+    {
+      "t": 7.68,
+      "titulo": "Hacer un pedido"
+    },
+    {
+      "t": 21.33,
+      "titulo": "Así le llega a Monet"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 21.33,
+      "clave": "pregunta-portal"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "El cliente mayorista solo ve sus pedidos, sus precios y su cuenta",
+      "paso": "Portal mayorista"
+    },
+    {
+      "t": 5.26,
+      "texto": "«Mis precios» muestra lo acordado con su negocio",
+      "paso": "Portal mayorista"
+    },
+    {
+      "t": 10.02,
+      "texto": "Elige cantidades y ve su precio antes de enviar",
+      "paso": "Nuevo pedido"
+    },
+    {
+      "t": 18.19,
+      "texto": "El pedido queda «Recibido». Mientras tanto, puede cancelarlo",
+      "paso": "Pedido enviado"
+    },
+    {
+      "t": 21.33,
+      "texto": "Ahora entramos como administración",
+      "paso": "Del lado de Monet"
+    },
+    {
+      "t": 28.73,
+      "texto": "El pedido aparece con la marca «Portal»",
+      "paso": "Pedidos"
+    },
+    {
+      "t": 33.82,
+      "texto": "Lo confirmas y el cliente ve el cambio en su portal",
+      "paso": "Pedido #1"
+    }
+  ]
+}

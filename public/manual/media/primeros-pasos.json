@@ -1,0 +1,66 @@
+{
+  "id": "primeros-pasos",
+  "duracion": 44.47,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Entrar con tu correo"
+    },
+    {
+      "t": 7.54,
+      "titulo": "La pantalla de Inicio"
+    },
+    {
+      "t": 20.15,
+      "titulo": "Moverte por la app"
+    },
+    {
+      "t": 31.04,
+      "titulo": "El indicador de guardado"
+    },
+    {
+      "t": 37.22,
+      "titulo": "Mi cuenta y cerrar sesión"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 20.15,
+      "clave": "pregunta-inicio"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Escribe el correo y la contraseña que te dio la administración",
+      "paso": "Paso 1 · Entrar"
+    },
+    {
+      "t": 7.54,
+      "texto": "Inicio resume el negocio: ventas, gastos, margen y lo que está pendiente",
+      "paso": "Paso 2 · Inicio"
+    },
+    {
+      "t": 14.01,
+      "texto": "Baja para ver pedidos pendientes, alertas y datos por confirmar",
+      "paso": "Paso 2 · Inicio"
+    },
+    {
+      "t": 20.16,
+      "texto": "Abajo tienes las secciones principales. «Más» abre el resto",
+      "paso": "Paso 3 · Menú"
+    },
+    {
+      "t": 31.04,
+      "texto": "Arriba a la derecha ves si todo está guardado. Sin internet, lo avisa",
+      "paso": "Paso 4 · Guardado"
+    },
+    {
+      "t": 37.22,
+      "texto": "En «Más → Mi cuenta» cambias tu contraseña o cierras sesión",
+      "paso": "Paso 5 · Mi cuenta"
+    }
+  ]
+}

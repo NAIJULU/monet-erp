@@ -32,10 +32,13 @@ export default defineConfig({
       workbox: {
         // Solo fuentes latinas: las de otros alfabetos se descargan si alguna vez se necesitan.
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-wght-normal-*.woff2', '**/*-latin-ext-wght-normal-*.woff2'],
+        // El manual (public/manual) es una página aparte con videos: ni se precarga
+        // ni la intercepta la navegación de la app.
+        globIgnores: ['manual/**'],
         navigateFallback: '/index.html',
         // Las respuestas de Supabase nunca se guardan en caché del service worker:
         // los datos vienen siempre del servidor (o de la cola de feria en IndexedDB).
-        navigateFallbackDenylist: [/^\/auth\//, /^\/rest\//, /^\/storage\//],
+        navigateFallbackDenylist: [/^\/auth\//, /^\/rest\//, /^\/storage\//, /^\/manual(\/|$)/],
       },
     }),
   ],
