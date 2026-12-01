@@ -1,4 +1,4 @@
-// Graba los videos del manual (docs/manual/media). Uso:
+// Graba los videos del manual (public/manual/media). Uso:
 //   Compila dist-prueba como en docs/manual/LEEME.md
 //   NODE_PATH=$(npm root -g) node scripts/manual/grabar.mjs [id …]
 import { mkdirSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { BASE, ESCRITORIO, detenerServidor, grabar, iniciarServidor } from './grabadora.mjs'
 import { CLAVE } from '../supabase-simulado.mjs'
 
-const SALIDA = resolve(process.env.SALIDA ?? 'docs/manual/media')
+const SALIDA = resolve(process.env.SALIDA ?? 'public/manual/media')
 const IMG = `${SALIDA}/img`
 mkdirSync(IMG, { recursive: true })
 

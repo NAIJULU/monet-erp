@@ -11,7 +11,7 @@ PWA para gestionar Monet, heladería artesanal: productos y recetas, inventario,
 - [Plan del producto](docs/PLAN.md)
 - [Preparar Supabase](docs/SUPABASE.md)
 - [Publicar, instalar y crear cuentas](docs/INSTALACION.md)
-- [Manual práctico para el negocio](docs/manual/index.html) (con videos; cómo regenerarlo en [docs/manual/LEEME.md](docs/manual/LEEME.md))
+- [Manual práctico para el negocio](https://monet-erp.pages.dev/manual/) (con videos; archivos en `public/manual/`, cómo regenerarlo en [docs/manual/LEEME.md](docs/manual/LEEME.md))
 
 ## Estado
 

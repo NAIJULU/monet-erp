@@ -1,4 +1,4 @@
-// Termina el manual (docs/manual/index.html) después de grabar:
+// Termina el manual (public/manual/index.html) después de grabar:
 // 1. Convierte las capturas PNG de media/img a WebP (pesan mucho menos).
 // 2. Ajusta en el HTML la ruta y el tamaño (width/height) de cada imagen.
 // 3. Inserta los datos de los videos (duración, capítulos, marcas de preguntas
@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 
-const DIR = 'docs/manual'
+const DIR = 'public/manual'
 const IMG = `${DIR}/media/img`
 
 for (const png of readdirSync(IMG).filter((n) => n.endsWith('.png'))) {

@@ -1,10 +1,13 @@
 # Manual práctico de Monet
 
-`index.html` es el manual para la dueña y el equipo: funciones explicadas en palabras sencillas, flujos de trabajo, 10 videos con capítulos y preguntas, errores frecuentes, información pendiente, glosario y lista de práctica. Se abre con doble clic o publicado en cualquier hosting estático (los videos necesitan un servidor que permita saltar dentro del archivo, como Cloudflare Pages).
+Publicado en **https://monet-erp.pages.dev/manual/** (se despliega con la app desde `main`).
 
-- `media/*.mp4` y `media/*.jpg`: videos y sus pósteres.
-- `media/*.json`: duración, capítulos, marcas de preguntas y rótulos de cada video.
-- `media/img/*.webp`: capturas usadas en el manual. `real-*` son del sitio publicado; las demás, de la grabación.
+`public/manual/index.html` es el manual para la dueña y el equipo: funciones explicadas en palabras sencillas, flujos de trabajo, 10 videos con capítulos y preguntas, errores frecuentes, información pendiente, glosario y lista de práctica. También se puede abrir con doble clic desde la carpeta.
+
+- `public/manual/media/*.mp4` y `*.jpg`: videos y sus pósteres.
+- `public/manual/media/*.json`: duración, capítulos, marcas de preguntas y rótulos de cada video.
+- `public/manual/media/img/*.webp`: capturas. `real-*` son del sitio publicado; las demás, de la grabación.
+- El service worker de la app ignora `/manual` (ver `vite.config.ts`): no se precarga ni se sirve como parte de la app.
 
 ## Cómo se grabaron
 
