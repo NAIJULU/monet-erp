@@ -93,7 +93,13 @@ export function FormularioFinanciero({
 
   const tipo = form.watch('tipo')
   const e = form.formState.errors
-  const opcionesCategoria = (categorias.data ?? []).filter((c) => c.tipo === tipo && (c.activo || c.id === movimiento?.categoria_id))
+  // Las ventas de feria se contabilizan solas, y el pago de un pedido necesita saber cuál pedido.
+  const opcionesCategoria = (categorias.data ?? []).filter(
+    (c) =>
+      c.tipo === tipo &&
+      (c.id === movimiento?.categoria_id || (c.activo && c.uso !== 'venta_feria' && (c.uso !== 'cobro_pedido' || verPedidos))),
+  )
+  const esCobroPedido = categorias.data?.find((c) => c.id === form.watch('categoria_id'))?.uso === 'cobro_pedido'
   const nombreCategoria = (id: number | null) => categorias.data?.find((c) => c.id === id)?.nombre
   const nombreMetodo = (id: number | null) => metodos.data?.find((m) => m.id === id)?.nombre
   const palabra = (t: TipoFinanciero) => (t === 'ingreso' ? 'ingreso' : 'gasto')
@@ -136,7 +142,16 @@ export function FormularioFinanciero({
         alCambiar={alCambiar}
         titulo={movimiento ? `Editar ${palabra(movimiento.tipo)}` : `Registrar ${palabra(tipo ?? 'gasto')}`}
       >
-        <form onSubmit={form.handleSubmit((d) => setConfirmando(d))} noValidate>
+        <form
+          onSubmit={form.handleSubmit((d) => {
+            if (esCobroPedido && d.pedido_id === null) {
+              form.setError('pedido_id', { message: 'Elige el pedido que te están pagando. Si la venta no tiene pedido, créalo primero en Pedidos.' })
+              return
+            }
+            setConfirmando(d)
+          })}
+          noValidate
+        >
           <FieldGroup>
             {!movimiento && (
               <Controller
@@ -251,13 +266,16 @@ export function FormularioFinanciero({
                 control={form.control}
                 name="pedido_id"
                 render={({ field }) => (
-                  <Field>
-                    <FieldLabel htmlFor="fn-pedido">Pedido relacionado (opcional)</FieldLabel>
+                  <Field data-invalid={Boolean(e.pedido_id)}>
+                    <FieldLabel htmlFor="fn-pedido">{esCobroPedido ? 'Pedido que te están pagando' : 'Pedido relacionado (opcional)'}</FieldLabel>
                     <Select
                       value={field.value === null ? NINGUNO : String(field.value)}
-                      onValueChange={(v) => field.onChange(v === NINGUNO ? null : Number(v))}
+                      onValueChange={(v) => {
+                        form.clearErrors('pedido_id')
+                        field.onChange(v === NINGUNO ? null : Number(v))
+                      }}
                     >
-                      <SelectTrigger id="fn-pedido" className="w-full">
+                      <SelectTrigger id="fn-pedido" className="w-full" aria-invalid={Boolean(e.pedido_id)}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -269,6 +287,7 @@ export function FormularioFinanciero({
                         ))}
                       </SelectContent>
                     </Select>
+                    <FieldError errors={[e.pedido_id]} />
                   </Field>
                 )}
               />

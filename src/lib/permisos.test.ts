@@ -13,6 +13,7 @@ const base: Perfil = {
   perm_pedidos: false,
   perm_finanzas: false,
   perm_ferias: false,
+  perm_contabilidad: false,
 }
 
 describe('permisos en la interfaz', () => {

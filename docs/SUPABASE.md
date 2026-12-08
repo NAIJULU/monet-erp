@@ -32,6 +32,8 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `…140800_fase5_ferias.sql` | Lista de precios por evento, validación de cada venta en el servidor (precio de la lista y evento abierto), descuento de inventario por venta y `crear_evento` |
 | `…140900_fase6_informes.sql` | `informe_ventas`: ventas del periodo (pedidos entregados en su fecha de entrega + ventas de ferias), solo para la administración |
 | `…141000_cerrar_rls_auto_enable.sql` | Quita el acceso por API a `rls_auto_enable()`, la función que Supabase crea en proyectos nuevos para activar RLS sola (el Security Advisor la marca) |
+| `20261209090000_cont_f1_motor.sql` | Contabilidad, fase 1: catálogo de cuentas, terceros, caja y bancos, periodos, comprobantes inmutables que siempre cuadran, matriz de contabilización, cola «por contabilizar», rol `contador` (solo lectura) y permiso `perm_contabilidad` |
+| `20261209090100_cont_f1_semilla.sql` | Catálogo de cuentas provisional, caja menor y banco, reglas de la matriz y la cuenta de cada categoría, método de pago y producto. La contabilidad nace **en práctica** |
 
 **Opción A: con la CLI** (recomendada)
 
@@ -87,6 +89,7 @@ npx supabase secrets set APP_URL=https://monet.tudominio.com
 ```
 
 - `APP_URL` es la dirección pública de la app; la función la usa para el enlace de invitación.
+- Vuelve a desplegar la función cada vez que cambie `supabase/functions/gestionar-usuarios/` (por ejemplo, al agregar el rol `contador` y el permiso de contabilidad).
 - Opcional: `ORIGENES_PERMITIDOS` (orígenes separados por comas) si la app corre en más de un dominio.
 - `supabase/config.toml` la despliega con `verify_jwt = false`: la función valida el token del usuario con Auth y su rol en `perfiles` antes de hacer nada, y la verificación del gateway no funciona con las claves de firma nuevas.
 - La función usa `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`, que Supabase inyecta solo. Si tu proyecto usa únicamente las claves nuevas, revisa en *Edge Functions → Secrets* el nombre de la clave secreta; el código también acepta `SUPABASE_SECRET_KEY`.

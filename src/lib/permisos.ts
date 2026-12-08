@@ -1,8 +1,8 @@
 // Reglas de visibilidad en la interfaz. La seguridad real está en la RLS de
 // Supabase; esto solo evita mostrar opciones que el servidor rechazaría.
 
-export type Rol = 'admin' | 'operador' | 'mayorista'
-export type Permiso = 'produccion' | 'inventario' | 'pedidos' | 'finanzas' | 'ferias'
+export type Rol = 'admin' | 'operador' | 'mayorista' | 'contador'
+export type Permiso = 'produccion' | 'inventario' | 'pedidos' | 'finanzas' | 'ferias' | 'contabilidad'
 
 export interface Perfil {
   id: string
@@ -16,12 +16,14 @@ export interface Perfil {
   perm_pedidos: boolean
   perm_finanzas: boolean
   perm_ferias: boolean
+  perm_contabilidad: boolean
 }
 
 export const NOMBRE_ROL: Record<Rol, string> = {
   admin: 'Propietaria / administración',
   operador: 'Operador',
   mayorista: 'Cliente mayorista',
+  contador: 'Contador(a) o asesor(a) · solo lectura',
 }
 
 export function tienePermiso(perfil: Perfil | null | undefined, permiso: Permiso): boolean {
@@ -33,6 +35,16 @@ export function tienePermiso(perfil: Perfil | null | undefined, permiso: Permiso
 
 export function esAdmin(perfil: Perfil | null | undefined): boolean {
   return Boolean(perfil?.activo && perfil.rol === 'admin')
+}
+
+/** Puede leer la contabilidad: administración, permiso de contabilidad o rol contador. */
+export function veContabilidad(perfil: Perfil | null | undefined): boolean {
+  return Boolean(perfil?.activo && perfil.rol === 'contador') || tienePermiso(perfil, 'contabilidad')
+}
+
+/** Puede cambiar catálogo, matriz y asientos (el rol contador solo lee). */
+export function editaContabilidad(perfil: Perfil | null | undefined): boolean {
+  return tienePermiso(perfil, 'contabilidad')
 }
 
 export function esMayorista(perfil: Perfil | null | undefined): boolean {
@@ -48,6 +60,7 @@ export type Seccion =
   | 'clientes'
   | 'ferias'
   | 'informes'
+  | 'contabilidad'
   | 'ajustes'
   | 'portal'
   | 'portal-nuevo'
@@ -76,6 +89,8 @@ export function puedeVer(perfil: Perfil | null | undefined, seccion: Seccion): b
       return tienePermiso(perfil, 'ferias')
     case 'clientes':
       return tienePermiso(perfil, 'pedidos')
+    case 'contabilidad':
+      return veContabilidad(perfil)
     case 'productos':
     case 'informes':
     case 'ajustes':
@@ -86,5 +101,6 @@ export function puedeVer(perfil: Perfil | null | undefined, seccion: Seccion): b
 /** Ruta de entrada según el rol. */
 export function rutaInicial(perfil: Perfil | null | undefined): string {
   if (esMayorista(perfil)) return '/portal'
+  if (perfil?.activo && perfil.rol === 'contador') return '/contabilidad'
   return '/'
 }

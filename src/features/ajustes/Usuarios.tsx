@@ -24,10 +24,11 @@ const PERMISOS: { clave: Permiso; etiqueta: string; detalle: string }[] = [
   { clave: 'inventario', etiqueta: 'Inventario', detalle: 'Entradas, mermas y ajustes' },
   { clave: 'finanzas', etiqueta: 'Ingresos y gastos', detalle: 'Registrar; solo ve lo que registra' },
   { clave: 'ferias', etiqueta: 'Ferias', detalle: 'Vender y registrar gastos en eventos' },
+  { clave: 'contabilidad', etiqueta: 'Contabilidad', detalle: 'Ver los libros y cambiar el catálogo de cuentas, la matriz y los asientos' },
 ]
 
 type Permisos = Record<Permiso, boolean>
-const sinPermisos = (): Permisos => ({ pedidos: false, produccion: false, inventario: false, finanzas: false, ferias: false })
+const sinPermisos = (): Permisos => ({ pedidos: false, produccion: false, inventario: false, finanzas: false, ferias: false, contabilidad: false })
 
 export function Usuarios() {
   const perfiles = usePerfiles()
@@ -121,7 +122,9 @@ function CamposRol({
             ? 'Ve todo: costos, márgenes, finanzas, notas internas y cuentas.'
             : rol === 'mayorista'
               ? 'Solo ve su ficha, sus precios y sus pedidos.'
-              : 'Ve solo lo que le habilites abajo; nunca costos, márgenes ni notas de clientes.'}
+              : rol === 'contador'
+                ? 'Solo lee y exporta la contabilidad (libros, balance de prueba, auxiliares). No registra ni cambia nada.'
+                : 'Ve solo lo que le habilites abajo; nunca costos, márgenes ni notas de clientes.'}
         </FieldDescription>
       </Field>
       {rol === 'mayorista' && (
@@ -186,6 +189,7 @@ function FormularioUsuario({ perfil, alCerrar }: { perfil: Perfil | null; alCerr
       inventario: perfil.perm_inventario,
       finanzas: perfil.perm_finanzas,
       ferias: perfil.perm_ferias,
+      contabilidad: perfil.perm_contabilidad,
     })
     setActivo(perfil.activo)
     setError(undefined)
@@ -216,6 +220,7 @@ function FormularioUsuario({ perfil, alCerrar }: { perfil: Perfil | null; alCerr
               perm_inventario: rol === 'operador' && permisos.inventario,
               perm_finanzas: rol === 'operador' && permisos.finanzas,
               perm_ferias: rol === 'operador' && permisos.ferias,
+              perm_contabilidad: rol === 'operador' && permisos.contabilidad,
             },
             { onSuccess: () => (toast.success('Cuenta actualizada. Los cambios aplican de inmediato.'), alCerrar()) },
           )

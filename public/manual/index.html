@@ -315,6 +315,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><a href="#finanzas">Ingresos y gastos</a></li>
     <li><a href="#ferias">Ferias y eventos</a></li>
     <li><a href="#informes">Informes</a></li>
+    <li><a href="#contabilidad">Contabilidad</a></li>
     <li><a href="#ajustes">Ajustes y usuarios</a></li>
     <li class="grupo" aria-hidden="true">En la práctica</li>
     <li><a href="#flujos">Flujos de trabajo paso a paso</a>
@@ -1070,6 +1071,47 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <p>El periodo (Este mes, Mes anterior, Últimos 7 días o Elegir fechas) cambia Ventas y Margen. Inventario siempre muestra el día de hoy.</p>
   <div class="capturas"><figure class="ancha"><a href="media/img/informe-ventas.webp"><img src="media/img/informe-ventas.webp" width="1280" height="1072" loading="lazy" alt="Informe de ventas en el computador: tarjetas de ventas, pedidos entregados, ferias y unidades; gráfica de ventas por día y rankings por producto, cliente y evento."></a><figcaption>Informe de ventas con datos de ejemplo.</figcaption></figure></div>
   <div class="aviso ojo"><strong>Cómo se cuentan las ventas</strong><p>Ventas = pedidos <b>entregados</b> (en la fecha de entrega) + ventas de feria <b>ya sincronizadas</b>. Un pedido reabierto deja de contar. Los pagos de Ingresos y gastos no cambian este informe.</p></div>
+</section>
+
+<section class="capitulo" id="contabilidad" aria-labelledby="t-contabilidad">
+  <span class="etiqueta">Función · Administración, contabilidad y contador(a)</span>
+  <h2 id="t-contabilidad">Contabilidad</h2>
+  <p class="entradilla">La contabilidad sale sola de lo que ya registras: cada gasto, pago, entrega y venta de feria arma su comprobante. Tú no escribes débitos ni créditos.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>Llevar los libros de la empresa sin digitar dos veces y dejar que la asesora o la contadora los revisen.</p></div>
+    <div><b>Cuándo usarla</b><p>Cuando aparezca un número en <span class="ui">Por contabilizar</span> y al cierre de cada mes.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Terceros y Configuración.</p></div>
+  </div>
+
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Pestaña</th><th scope="col">Qué muestra</th><th scope="col">Úsala para</th></tr></thead>
+    <tbody>
+      <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
+      <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
+      <tr><td><b>Libros</b></td><td>Balance de prueba y auxiliar por cuenta o por tercero.</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
+      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto; cerrar el mes.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Práctica y contabilidad oficial</h3>
+  <p>Mientras la empresa se constituye, la contabilidad está <b>en práctica</b>: los comprobantes son de ensayo y sirven para revisar que todo quede bien. Cuando la empresa esté constituida, la administración entra a <span class="ui">Configuración → Arranque y meses</span>, pone la fecha de constitución y toca <span class="ui">Iniciar la contabilidad oficial</span>. Los comprobantes de ensayo se borran, se contabiliza de nuevo desde esa fecha y los consecutivos empiezan en 1. Los pedidos, gastos y ventas no se tocan.</p>
+  <div class="aviso ojo"><strong>Iniciar la oficial no tiene vuelta atrás</strong><p>Después no se puede volver a práctica ni cambiar la fecha de inicio. Hazlo cuando la asesora o la contadora hayan revisado el catálogo de cuentas y las reglas.</p></div>
+
+  <h3>Cómo se corrige un error</h3>
+  <ul>
+    <li><b>Si el error está en un gasto, un pago, un pedido o una venta:</b> corrige ese registro donde siempre (Finanzas, Pedidos, Ferias). El comprobante viejo se reversa solo y sale uno nuevo. Los comprobantes nunca se borran ni se editan.</li>
+    <li><b>Si el mes ya está cerrado:</b> la app no deja cambiar nada con fecha de ese mes. La administración puede reabrirlo.</li>
+    <li><b>Si es un asiento hecho a mano:</b> ábrelo en Comprobantes y toca <span class="ui">Reversar</span>.</li>
+  </ul>
+
+  <h3>Quién puede entrar</h3>
+  <ul>
+    <li><b>Administración:</b> ve y cambia todo.</li>
+    <li><b>Operador con el permiso Contabilidad:</b> ve y configura (catálogo, cuentas, asientos a mano, cerrar mes).</li>
+    <li><b>Contador(a) o asesor(a):</b> un rol aparte, de <b>solo lectura</b>. Entra directo a Contabilidad, consulta y descarga, y no puede cambiar nada. Se invita en <a href="#ajustes">Ajustes → Usuarios</a>.</li>
+  </ul>
+  <div class="aviso ojo"><strong>Pagos de pedidos y ventas de feria</strong><p>Al registrar el pago de un pedido (categoría «Ventas a mayoristas») hay que elegir el pedido: así baja lo que debe ese cliente. La categoría «Ventas en ferias y eventos» ya no se elige a mano, porque cada venta de feria se contabiliza sola.</p></div>
 </section>
 
 <section class="capitulo" id="ajustes" aria-labelledby="t-ajustes">

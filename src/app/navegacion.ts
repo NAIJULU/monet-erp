@@ -1,4 +1,5 @@
 import {
+  BookOpenText,
   Boxes,
   ChartColumn,
   CirclePlus,
@@ -34,6 +35,7 @@ const PERSONAL: ItemNavegacion[] = [
   { seccion: 'productos', ruta: '/productos', etiqueta: 'Productos y recetas', corta: 'Productos', icono: IceCreamCone },
   { seccion: 'clientes', ruta: '/clientes', etiqueta: 'Clientes y precios', corta: 'Clientes', icono: Users },
   { seccion: 'informes', ruta: '/informes', etiqueta: 'Informes', corta: 'Informes', icono: ChartColumn },
+  { seccion: 'contabilidad', ruta: '/contabilidad', etiqueta: 'Contabilidad', corta: 'Contable', icono: BookOpenText },
   { seccion: 'ajustes', ruta: '/ajustes', etiqueta: 'Ajustes', corta: 'Ajustes', icono: Settings },
 ]
 

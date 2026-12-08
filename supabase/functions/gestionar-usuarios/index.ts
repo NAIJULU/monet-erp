@@ -2,8 +2,8 @@
 // Es el ÚNICO lugar donde se usa la clave secreta (service_role). Nunca va al navegador.
 //
 // Acciones (POST JSON):
-//   { "accion": "invitar", "correo", "nombre", "rol": "admin|operador|mayorista",
-//     "cliente_id"?: number, "permisos"?: { produccion?, inventario?, pedidos?, finanzas?, ferias? } }
+//   { "accion": "invitar", "correo", "nombre", "rol": "admin|operador|mayorista|contador",
+//     "cliente_id"?: number, "permisos"?: { produccion?, inventario?, pedidos?, finanzas?, ferias?, contabilidad? } }
 //   { "accion": "reenviar_acceso", "correo" }
 //
 // Cambiar rol, permisos o desactivar una cuenta NO necesita esta función: el admin
@@ -21,8 +21,8 @@ const ORIGENES_PERMITIDOS = (Deno.env.get('ORIGENES_PERMITIDOS') ?? URL_APP ?? '
   .map((o) => o.trim())
   .filter(Boolean)
 
-const ROLES = ['admin', 'operador', 'mayorista'] as const
-const PERMISOS = ['produccion', 'inventario', 'pedidos', 'finanzas', 'ferias'] as const
+const ROLES = ['admin', 'operador', 'mayorista', 'contador'] as const
+const PERMISOS = ['produccion', 'inventario', 'pedidos', 'finanzas', 'ferias', 'contabilidad'] as const
 
 function cabecerasCors(origen: string | null): HeadersInit {
   const permitido = origen && ORIGENES_PERMITIDOS.includes(origen) ? origen : ORIGENES_PERMITIDOS[0] ?? ''
@@ -130,6 +130,7 @@ Deno.serve(async (req) => {
       perm_pedidos: permisos.pedidos,
       perm_finanzas: permisos.finanzas,
       perm_ferias: permisos.ferias,
+      perm_contabilidad: permisos.contabilidad,
     })
     .eq('id', invitado.user.id)
   if (errorPerfil) {
