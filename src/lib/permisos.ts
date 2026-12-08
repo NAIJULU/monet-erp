@@ -2,7 +2,7 @@
 // Supabase; esto solo evita mostrar opciones que el servidor rechazaría.
 
 export type Rol = 'admin' | 'operador' | 'mayorista' | 'contador'
-export type Permiso = 'produccion' | 'inventario' | 'pedidos' | 'finanzas' | 'ferias' | 'contabilidad'
+export type Permiso = 'produccion' | 'inventario' | 'pedidos' | 'finanzas' | 'ferias' | 'contabilidad' | 'compras'
 
 export interface Perfil {
   id: string
@@ -17,6 +17,7 @@ export interface Perfil {
   perm_finanzas: boolean
   perm_ferias: boolean
   perm_contabilidad: boolean
+  perm_compras: boolean
 }
 
 export const NOMBRE_ROL: Record<Rol, string> = {
@@ -47,6 +48,11 @@ export function editaContabilidad(perfil: Perfil | null | undefined): boolean {
   return tienePermiso(perfil, 'contabilidad')
 }
 
+/** Puede ver las compras: quien las registra y quien lleva la contabilidad. */
+export function veCompras(perfil: Perfil | null | undefined): boolean {
+  return tienePermiso(perfil, 'compras') || veContabilidad(perfil)
+}
+
 export function esMayorista(perfil: Perfil | null | undefined): boolean {
   return Boolean(perfil?.activo && perfil.rol === 'mayorista' && perfil.cliente_id !== null)
 }
@@ -55,6 +61,7 @@ export type Seccion =
   | 'inicio'
   | 'pedidos'
   | 'inventario'
+  | 'compras'
   | 'finanzas'
   | 'productos'
   | 'clientes'
@@ -83,6 +90,8 @@ export function puedeVer(perfil: Perfil | null | undefined, seccion: Seccion): b
       return tienePermiso(perfil, 'pedidos')
     case 'inventario':
       return tienePermiso(perfil, 'inventario') || tienePermiso(perfil, 'produccion')
+    case 'compras':
+      return veCompras(perfil)
     case 'finanzas':
       return tienePermiso(perfil, 'finanzas')
     case 'ferias':

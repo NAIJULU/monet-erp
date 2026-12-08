@@ -214,14 +214,30 @@ select pruebas.afirmar((select count(*) from public.insumo_costos) = 0, 'no ve c
 select pruebas.afirmar((select count(*) from public.receta_lineas) = 0, 'no ve recetas');
 select pruebas.afirmar((select count(*) from public.movimientos_financieros) = 0, 'no ve finanzas');
 select pruebas.afirmar((select count(*) from storage.objects) = 0, 'no ve comprobantes');
-insert into public.movimientos_inventario (tipo, insumo_id, cantidad)
-select 'entrada', id, 5000 from public.insumos where nombre = 'Arequipe';
-select pruebas.afirmar((select existencia from public.existencias_insumos where nombre = 'Arequipe') = 5000, 'entrada suma existencia');
 do $$
 begin
   begin
     insert into public.movimientos_inventario (tipo, insumo_id, cantidad)
-    select 'entrada', id, 10 from public.insumos where nombre = 'Leche';
+    select 'entrada', id, 5000 from public.insumos where nombre = 'Arequipe';
+    raise exception 'FALLO: bodega registró una entrada suelta';
+  exception when insufficient_privilege then raise notice 'ok  la entrada suelta es solo de la administración (lo comprado entra por Compras)';
+  end;
+end $$;
+-- La administración sí puede; bodega ve la existencia.
+reset role;
+select pruebas.ser('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+insert into public.movimientos_inventario (tipo, insumo_id, cantidad)
+select 'entrada', id, 5000 from public.insumos where nombre = 'Arequipe';
+reset role;
+select pruebas.ser('00000000-0000-0000-0000-0000000000b1');
+set local role authenticated;
+select pruebas.afirmar((select existencia from public.existencias_insumos where nombre = 'Arequipe') = 5000, 'entrada suma existencia');
+do $$
+begin
+  begin
+    insert into public.movimientos_inventario (tipo, insumo_id, cantidad, motivo)
+    select 'ajuste', id, 10, 'Conteo' from public.insumos where nombre = 'Leche';
     raise exception 'FALLO: aceptó movimiento de insumo sin unidad';
   exception when raise_exception then
     if sqlerrm like 'FALLO%' then raise; end if;
@@ -599,7 +615,7 @@ declare
   v_id bigint;
 begin
   insert into public.movimientos_financieros (tipo, categoria_id, concepto, valor, metodo_pago_id)
-  values ('gasto', (select id from public.categorias_finanzas where nombre = 'Insumos'), 'Arequipe 5 kg', 90000,
+  values ('gasto', (select id from public.categorias_finanzas where nombre = 'Servicios'), 'Recibo de la energía', 90000,
           (select id from public.metodos_pago where nombre = 'Efectivo'))
   returning id into v_id;
   perform pruebas.afirmar((select count(*) = 1 from public.movimientos_financieros), 'caja registra un gasto y solo ve lo suyo');

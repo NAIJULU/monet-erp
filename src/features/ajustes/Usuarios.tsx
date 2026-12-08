@@ -21,14 +21,15 @@ import { useClientes } from '@/lib/queries/clientes'
 const PERMISOS: { clave: Permiso; etiqueta: string; detalle: string }[] = [
   { clave: 'pedidos', etiqueta: 'Pedidos', detalle: 'Registrar pedidos y ver clientes y sus precios' },
   { clave: 'produccion', etiqueta: 'Producción', detalle: 'Registrar producción (ve cantidades de receta, no costos)' },
-  { clave: 'inventario', etiqueta: 'Inventario', detalle: 'Entradas, mermas y ajustes' },
+  { clave: 'inventario', etiqueta: 'Inventario', detalle: 'Mermas y ajustes (lo comprado entra por Compras)' },
+  { clave: 'compras', etiqueta: 'Compras', detalle: 'Registrar compras a proveedores y sus pagos; ve todas las compras' },
   { clave: 'finanzas', etiqueta: 'Ingresos y gastos', detalle: 'Registrar; solo ve lo que registra' },
   { clave: 'ferias', etiqueta: 'Ferias', detalle: 'Vender y registrar gastos en eventos' },
   { clave: 'contabilidad', etiqueta: 'Contabilidad', detalle: 'Ver los libros y cambiar el catálogo de cuentas, la matriz y los asientos' },
 ]
 
 type Permisos = Record<Permiso, boolean>
-const sinPermisos = (): Permisos => ({ pedidos: false, produccion: false, inventario: false, finanzas: false, ferias: false, contabilidad: false })
+const sinPermisos = (): Permisos => ({ pedidos: false, produccion: false, inventario: false, finanzas: false, ferias: false, contabilidad: false, compras: false })
 
 export function Usuarios() {
   const perfiles = usePerfiles()
@@ -190,6 +191,7 @@ function FormularioUsuario({ perfil, alCerrar }: { perfil: Perfil | null; alCerr
       finanzas: perfil.perm_finanzas,
       ferias: perfil.perm_ferias,
       contabilidad: perfil.perm_contabilidad,
+      compras: perfil.perm_compras,
     })
     setActivo(perfil.activo)
     setError(undefined)
@@ -221,6 +223,7 @@ function FormularioUsuario({ perfil, alCerrar }: { perfil: Perfil | null; alCerr
               perm_finanzas: rol === 'operador' && permisos.finanzas,
               perm_ferias: rol === 'operador' && permisos.ferias,
               perm_contabilidad: rol === 'operador' && permisos.contabilidad,
+              perm_compras: rol === 'operador' && permisos.compras,
             },
             { onSuccess: () => (toast.success('Cuenta actualizada. Los cambios aplican de inmediato.'), alCerrar()) },
           )

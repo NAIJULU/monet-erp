@@ -291,7 +291,11 @@ export function useProcesarCola() {
 export function useAsignarCuenta() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
-    mutationFn: async (d: { que: 'categoria' | 'producto' | 'metodo_pago'; id: number; destino: number | null }) => {
+    mutationFn: async (d: {
+      que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo'
+      id: number
+      destino: number | null
+    }) => {
       const { data, error } = await supabase.rpc('asignar_cuenta_contable', { p_que: d.que, p_id: d.id, p_destino: d.destino })
       if (error) throw error
       return data as ResultadoCola

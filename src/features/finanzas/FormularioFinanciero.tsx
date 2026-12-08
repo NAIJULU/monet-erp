@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { CampoComprobante } from '@/components/CampoComprobante'
@@ -93,11 +94,13 @@ export function FormularioFinanciero({
 
   const tipo = form.watch('tipo')
   const e = form.formState.errors
-  // Las ventas de feria se contabilizan solas, y el pago de un pedido necesita saber cuál pedido.
+  // Las ventas de feria se contabilizan solas, el pago de un pedido necesita saber cuál pedido,
+  // y los ingredientes y empaques se registran en Compras (así entran al inventario).
   const opcionesCategoria = (categorias.data ?? []).filter(
     (c) =>
       c.tipo === tipo &&
-      (c.id === movimiento?.categoria_id || (c.activo && c.uso !== 'venta_feria' && (c.uso !== 'cobro_pedido' || verPedidos))),
+      (c.id === movimiento?.categoria_id ||
+        (c.activo && c.uso !== 'venta_feria' && c.uso !== 'compra' && (c.uso !== 'cobro_pedido' || verPedidos))),
   )
   const esCobroPedido = categorias.data?.find((c) => c.id === form.watch('categoria_id'))?.uso === 'cobro_pedido'
   const nombreCategoria = (id: number | null) => categorias.data?.find((c) => c.id === id)?.nombre
@@ -202,7 +205,7 @@ export function FormularioFinanciero({
               <FieldLabel htmlFor="fn-concepto">Concepto</FieldLabel>
               <Input
                 id="fn-concepto"
-                placeholder={tipo === 'ingreso' ? 'Pago pedido #12' : 'Arequipe 5 kg'}
+                placeholder={tipo === 'ingreso' ? 'Pago pedido #12' : 'Recibo de la energía'}
                 aria-invalid={Boolean(e.concepto)}
                 {...form.register('concepto')}
               />
@@ -228,6 +231,19 @@ export function FormularioFinanciero({
                       </SelectContent>
                     </Select>
                     <FieldError errors={[e.categoria_id]} />
+                    {tipo === 'gasto' && !movimiento && (
+                      <FieldDescription>
+                        ¿Compraste ingredientes o empaques?{' '}
+                        {tienePermiso(perfil, 'compras') ? (
+                          <Link to="/compras/nueva" className="font-medium text-foreground underline underline-offset-4">
+                            Regístralos en Compras
+                          </Link>
+                        ) : (
+                          'Se registran en Compras'
+                        )}
+                        , para que entren al inventario.
+                      </FieldDescription>
+                    )}
                   </Field>
                 )}
               />

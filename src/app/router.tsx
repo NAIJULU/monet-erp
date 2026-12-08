@@ -23,6 +23,9 @@ const Pedidos = perezoso(() => import('@/features/pedidos/Pedidos'), 'Pedidos')
 const NuevoPedido = perezoso(() => import('@/features/pedidos/NuevoPedido'), 'NuevoPedido')
 const DetallePedido = perezoso(() => import('@/features/pedidos/DetallePedido'), 'DetallePedido')
 const Inventario = perezoso(() => import('@/features/inventario/Inventario'), 'Inventario')
+const Compras = perezoso(() => import('@/features/compras/Compras'), 'Compras')
+const NuevaCompra = perezoso(() => import('@/features/compras/NuevaCompra'), 'NuevaCompra')
+const DetalleCompra = perezoso(() => import('@/features/compras/DetalleCompra'), 'DetalleCompra')
 const Finanzas = perezoso(() => import('@/features/finanzas/Finanzas'), 'Finanzas')
 const Ferias = perezoso(() => import('@/features/ferias/Ferias'), 'Ferias')
 const DetalleEvento = perezoso(() => import('@/features/ferias/DetalleEvento'), 'DetalleEvento')
@@ -51,6 +54,9 @@ export const router = createBrowserRouter([
               { path: 'pedidos/nuevo', element: <Guardia seccion="pedidos"><NuevoPedido /></Guardia> },
               { path: 'pedidos/:pedidoId', element: <Guardia seccion="pedidos"><DetallePedido /></Guardia> },
               { path: 'inventario', element: <Guardia seccion="inventario"><Inventario /></Guardia> },
+              { path: 'compras', element: <Guardia seccion="compras"><Compras /></Guardia> },
+              { path: 'compras/nueva', element: <Guardia seccion="compras"><NuevaCompra /></Guardia> },
+              { path: 'compras/:compraId', element: <Guardia seccion="compras"><DetalleCompra /></Guardia> },
               { path: 'finanzas', element: <Guardia seccion="finanzas"><Finanzas /></Guardia> },
               { path: 'ferias', element: <Guardia seccion="ferias"><Ferias /></Guardia> },
               { path: 'ferias/:eventoId', element: <Guardia seccion="ferias"><DetalleEvento /></Guardia> },

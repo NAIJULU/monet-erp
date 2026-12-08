@@ -65,7 +65,7 @@ export async function prepararPaquete(usuarioId: string, eventoId: number): Prom
     supabase.from('eventos').select(SELECT_EVENTO).eq('id', eventoId).single(),
     supabase.from('evento_productos').select('presentacion_id, precio_unitario, presentaciones(nombre, activo, productos(nombre))').eq('evento_id', eventoId),
     supabase.from('metodos_pago').select('id, nombre, activo, orden').order('orden'),
-    supabase.from('categorias_finanzas').select('id, nombre, tipo, activo').eq('tipo', 'gasto').order('nombre'),
+    supabase.from('categorias_finanzas').select('id, nombre, tipo, activo, uso').eq('tipo', 'gasto').order('nombre'),
     supabase
       .from('evento_ventas')
       .select('id, evento_id, presentacion_id, cantidad, precio_unitario, metodo_pago_id, vendido_en, client_uuid, grupo')
@@ -99,7 +99,8 @@ export async function prepararPaquete(usuarioId: string, eventoId: number): Prom
       ]
     }),
     metodos: (metodos.data ?? []).filter((m) => m.activo).map(({ id, nombre }) => ({ id, nombre })),
-    categorias: (categorias.data ?? []).filter((c) => c.activo).map(({ id, nombre }) => ({ id, nombre })),
+    // Insumos y empaques se registran en Compras (así entran al inventario), no como gasto de la feria.
+    categorias: (categorias.data ?? []).filter((c) => c.activo && c.uso !== 'compra').map(({ id, nombre }) => ({ id, nombre })),
     ventas: (ventas.data ?? []).map(aVenta),
     gastos: (gastos.data ?? []).map(aGasto),
     arqueo: arqueo.data

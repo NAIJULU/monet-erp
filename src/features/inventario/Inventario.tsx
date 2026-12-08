@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ChevronRight, ClipboardCheck, Factory, PackageMinus, TriangleAlert } from 'lucide-react'
+import { ArrowDownToLine, ChevronRight, ClipboardCheck, Factory, PackageMinus, ShoppingBasket, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -27,6 +27,9 @@ export function Inventario() {
   const { data: perfil } = usePerfil()
   const puedeInventario = tienePermiso(perfil, 'inventario')
   const puedeProduccion = tienePermiso(perfil, 'produccion')
+  const puedeComprar = tienePermiso(perfil, 'compras')
+  // La entrada suelta queda para la administración: lo comprado entra por Compras.
+  const puedeEntrada = esAdmin(perfil)
   const existencias = useExistencias()
   const [params, setParams] = useSearchParams()
   const vista = params.get('vista') === 'movimientos' ? 'movimientos' : 'existencias'
@@ -41,7 +44,7 @@ export function Inventario() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Inventario y producción" descripcion="Existencias, producción, entradas, mermas y ajustes." />
+      <EncabezadoPagina titulo="Inventario y producción" descripcion="Existencias, producción, mermas y ajustes. Lo comprado entra por Compras." />
       <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {puedeProduccion && (
           <Button onClick={() => abrir({ tipo: 'produccion' })} className="col-span-2 sm:col-span-1">
@@ -49,17 +52,27 @@ export function Inventario() {
             Registrar producción
           </Button>
         )}
+        {puedeComprar && (
+          <Button asChild variant="outline" className={cn(!puedeEntrada && puedeInventario && 'col-span-2 sm:col-span-1')}>
+            <Link to="/compras/nueva">
+              <ShoppingBasket data-icon="inline-start" />
+              Registrar compra
+            </Link>
+          </Button>
+        )}
+        {puedeEntrada && (
+          <Button variant="outline" onClick={() => abrir({ tipo: 'entrada' })}>
+            <ArrowDownToLine data-icon="inline-start" />
+            Entrada
+          </Button>
+        )}
         {puedeInventario && (
           <>
-            <Button variant="outline" onClick={() => abrir({ tipo: 'entrada' })}>
-              <ArrowDownToLine data-icon="inline-start" />
-              Entrada
-            </Button>
             <Button variant="outline" onClick={() => abrir({ tipo: 'merma' })}>
               <PackageMinus data-icon="inline-start" />
               Merma
             </Button>
-            <Button variant="outline" onClick={() => abrir({ tipo: 'conteo' })} className="col-span-2 sm:col-span-1">
+            <Button variant="outline" onClick={() => abrir({ tipo: 'conteo' })}>
               <ClipboardCheck data-icon="inline-start" />
               Ajustar por conteo
             </Button>
@@ -95,6 +108,8 @@ export function Inventario() {
         alCerrar={() => setItemAbierto(null)}
         puedeInventario={puedeInventario}
         puedeProduccion={puedeProduccion}
+        puedeEntrada={puedeEntrada}
+        puedeComprar={puedeComprar}
         alAccion={(a) => itemAbierto && abrir(a, itemAbierto.clave)}
       />
       <FormularioProduccion
@@ -156,7 +171,7 @@ function Existencias({
                 <li key={a.clave}>
                   <strong>{a.nombre}</strong>:{' '}
                   {a.existencia < 0
-                    ? `existencia negativa (${formatoCantidad(a.existencia, a.unidad)}). Falta registrar producción o entradas.`
+                    ? `existencia negativa (${formatoCantidad(a.existencia, a.unidad)}). Falta registrar producción o compras.`
                     : `${formatoCantidad(a.existencia, a.unidad)}, por debajo del mínimo (${formatoCantidad(a.minimo, a.unidad)}).`}
                 </li>
               ))}
@@ -265,12 +280,16 @@ function HojaItem({
   alCerrar,
   puedeInventario,
   puedeProduccion,
+  puedeEntrada,
+  puedeComprar,
   alAccion,
 }: {
   item: ItemInventario | null
   alCerrar: () => void
   puedeInventario: boolean
   puedeProduccion: boolean
+  puedeEntrada: boolean
+  puedeComprar: boolean
   alAccion: (a: Accion) => void
 }) {
   const movimientos = useMovimientos()
@@ -291,15 +310,25 @@ function HojaItem({
                 Registrar producción
               </Button>
             )}
+            {puedeComprar && item.tipo === 'insumo' && (
+              <Button asChild variant="outline" className="col-span-2">
+                <Link to="/compras/nueva">
+                  <ShoppingBasket data-icon="inline-start" />
+                  Registrar compra
+                </Link>
+              </Button>
+            )}
+            {puedeEntrada && (
+              <Button variant="outline" className="col-span-2" onClick={() => alAccion({ tipo: 'entrada' })}>
+                Entrada sin compra
+              </Button>
+            )}
             {puedeInventario && (
               <>
-                <Button variant="outline" onClick={() => alAccion({ tipo: 'entrada' })}>
-                  Entrada
-                </Button>
                 <Button variant="outline" onClick={() => alAccion({ tipo: 'merma' })}>
                   Merma
                 </Button>
-                <Button variant="outline" className="col-span-2" onClick={() => alAccion({ tipo: 'conteo' })}>
+                <Button variant="outline" onClick={() => alAccion({ tipo: 'conteo' })}>
                   Ajustar por conteo
                 </Button>
               </>

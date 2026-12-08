@@ -1,0 +1,155 @@
+import { ChevronRight, Paperclip, Plus, ShoppingBasket } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { EstadoVacio } from '@/components/EstadoVacio'
+import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
+import { SelectorPeriodo, rangoDe, type PeriodoExtendido, type Rango } from '@/components/SelectorPeriodo'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Pastillas } from '@/features/contabilidad/Pastillas'
+import { usePerfil } from '@/lib/auth'
+import { formatoFecha, formatoPesos } from '@/lib/formato'
+import { tienePermiso } from '@/lib/permisos'
+import { useCompras, useSaldosProveedores } from '@/lib/queries/compras'
+import { coincide, contar } from '@/lib/texto'
+import { InsigniaPago } from './InsigniaPago'
+
+type Vista = 'por_pagar' | 'todas'
+
+/** Las compras a proveedores: lo que se debe y todo lo comprado. */
+export function Compras() {
+  const perfil = usePerfil()
+  const registra = tienePermiso(perfil.data, 'compras')
+  const [vista, setVista] = useState<Vista>('por_pagar')
+  const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
+  const [rango, setRango] = useState<Rango>(rangoDe('mes'))
+  const [busqueda, setBusqueda] = useState('')
+
+  const saldos = useSaldosProveedores()
+  const compras = useCompras(vista === 'por_pagar' ? 'por_pagar' : rango)
+  const deuda = (saldos.data ?? []).reduce((s, p) => s + p.saldo, 0)
+
+  const filas = useMemo(
+    () =>
+      (compras.data ?? []).filter(
+        (c) => !busqueda.trim() || coincide(c.proveedor, busqueda) || coincide(c.resumen, busqueda) || coincide(c.numero_soporte, busqueda),
+      ),
+    [compras.data, busqueda],
+  )
+
+  const botonRegistrar = registra && (
+    <Button asChild>
+      <Link to="/compras/nueva">
+        <Plus data-icon="inline-start" />
+        Registrar compra
+      </Link>
+    </Button>
+  )
+
+  return (
+    <>
+      <EncabezadoPagina
+        titulo="Compras"
+        descripcion="Lo que se le compra a los proveedores: entra al inventario y queda claro qué se debe."
+        acciones={botonRegistrar}
+      />
+
+      <div className="flex flex-col gap-4">
+        {(saldos.data?.length ?? 0) > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Le debes a…</CardTitle>
+              <CardDescription>
+                En total {formatoPesos(deuda)} a {contar(saldos.data!.length, 'proveedor', 'proveedores')}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="divide-y divide-border" aria-label="Por pagar a proveedores">
+                {saldos.data!.map((s) => (
+                  <li key={s.tercero_id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{s.nombre}</span>
+                      <span className="block text-sm text-muted-foreground">{contar(s.compras_abiertas, 'compra')} sin pagar del todo</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatoPesos(s.saldo)}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
+
+        <Pastillas
+          etiqueta="Qué compras ver"
+          opciones={[
+            ['por_pagar', 'Por pagar'],
+            ['todas', 'Todas'],
+          ]}
+          valor={vista}
+          alCambiar={setVista}
+        />
+        {vista === 'todas' && (
+          <SelectorPeriodo
+            opciones={['mes', 'mes_anterior', 'semana', 'personalizado']}
+            periodo={periodo}
+            rango={rango}
+            alCambiar={(p, r) => {
+              setPeriodo(p)
+              setRango(r)
+            }}
+          />
+        )}
+        <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por proveedor, producto o número" />
+
+        {compras.isPending ? (
+          <ListaCargando />
+        ) : compras.isError ? (
+          <ErrorCarga error={compras.error} alReintentar={() => compras.refetch()} />
+        ) : filas.length === 0 ? (
+          <EstadoVacio
+            icono={ShoppingBasket}
+            titulo={busqueda.trim() ? 'Nada coincide con la búsqueda' : vista === 'por_pagar' ? 'No le debes a ningún proveedor' : 'Sin compras en este periodo'}
+            descripcion={
+              busqueda.trim()
+                ? undefined
+                : vista === 'por_pagar'
+                  ? 'Las compras que queden debiendo aparecen aquí. En «Todas» están las demás.'
+                  : 'Cambia el periodo o registra una compra.'
+            }
+            accion={!busqueda.trim() && botonRegistrar}
+          />
+        ) : (
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-card" aria-label="Compras">
+            {filas.map((c) => (
+              <li key={c.id}>
+                <Link
+                  to={`/compras/${c.id}`}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-medium">{c.proveedor}</span>
+                      <InsigniaPago compra={c} />
+                      {c.tiene_soporte && <Paperclip className="size-4 text-muted-foreground" aria-label="Con soporte" />}
+                    </span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {[formatoFecha(c.fecha), c.resumen].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-semibold tabular-nums">{formatoPesos(c.total)}</span>
+                    {c.estado === 'registrada' && c.saldo > 0 && (
+                      <span className="block text-sm text-warning tabular-nums">Por pagar: {formatoPesos(c.saldo)}</span>
+                    )}
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  )
+}

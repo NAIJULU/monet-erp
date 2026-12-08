@@ -16,6 +16,7 @@ const perfilBase = {
   perm_finanzas: false,
   perm_ferias: false,
   perm_contabilidad: false,
+  perm_compras: false,
 }
 
 export const USUARIOS = {
@@ -25,6 +26,7 @@ export const USUARIOS = {
   'caja@monet.test': { id: '00000000-0000-0000-0000-0000000000a1', perfil: { nombre: 'Sofía Caja', rol: 'operador', perm_finanzas: true } },
   'bodega@monet.test': { id: '00000000-0000-0000-0000-0000000000b1', perfil: { nombre: 'Marta Bodega', rol: 'operador', perm_inventario: true, perm_produccion: true } },
   'pargo@monet.test': { id: '00000000-0000-0000-0000-0000000000c1', perfil: { nombre: 'Compras Pargo Rojo', rol: 'mayorista', cliente_id: 1 } },
+  'compras@monet.test': { id: '00000000-0000-0000-0000-0000000000d7', perfil: { nombre: 'Camila Compras', rol: 'operador', perm_compras: true } },
   'contadora@monet.test': { id: '00000000-0000-0000-0000-0000000000a7', perfil: { nombre: 'María Contadora', rol: 'contador' } },
   'nuevo@monet.test': { id: '00000000-0000-0000-0000-0000000000e1', perfil: { nombre: '', rol: 'operador', activo: false } },
 }
@@ -35,6 +37,7 @@ const CUENTAS = [
   ['5', 'Gastos', 'debito'], ['6', 'Costo de ventas', 'debito'], ['7', 'Costos de producción', 'debito'],
   ['110505', 'Caja general', 'debito'], ['111005', 'Banco', 'debito'], ['130505', 'Clientes', 'debito', true],
   ['140505', 'Materias primas', 'debito'], ['145505', 'Empaques y materiales', 'debito'],
+  ['220505', 'Proveedores nacionales', 'credito', true],
   ['310505', 'Capital suscrito y pagado', 'credito', true],
   ['412001', 'Venta de helados envueltos', 'credito'], ['412002', 'Venta de quesadillos', 'credito'], ['429505', 'Ingresos diversos', 'credito'],
   ['513595', 'Otros servicios', 'debito'], ['519595', 'Gastos diversos', 'debito'], ['523550', 'Transporte, fletes y domicilios', 'debito'],
@@ -45,7 +48,7 @@ const CUENTA_DE_CATEGORIA = {
   'Otros ingresos': '429505', Insumos: '140505', Empaques: '145505', 'Procesos delegados (cucuruchos, envoltura)': '740505',
   'Ferias y eventos (stand, inscripción)': '523595', 'Transporte y domicilios': '523550', Servicios: '513595', 'Otros gastos': '519595',
 }
-const USO_DE_CATEGORIA = { 'Ventas a mayoristas': 'cobro_pedido', 'Ventas en ferias y eventos': 'venta_feria' }
+const USO_DE_CATEGORIA = { 'Ventas a mayoristas': 'cobro_pedido', 'Ventas en ferias y eventos': 'venta_feria', Insumos: 'compra', Empaques: 'compra' }
 
 /** Datos iniciales: los mismos de supabase/migrations/…_datos_iniciales.sql */
 function datosIniciales() {
@@ -71,7 +74,7 @@ function datosIniciales() {
   const idInsumo = (nombre, tipo) => {
     let i = insumos.find((x) => x.nombre === nombre)
     if (!i) {
-      i = { id: insumos.length + 1, nombre, tipo, unidad_base: null, stock_minimo: null, activo: true, nota: null }
+      i = { id: insumos.length + 1, nombre, tipo, unidad_base: null, stock_minimo: null, activo: true, nota: null, cuenta_inventario_id: null }
       insumos.push(i)
     }
     return i.id
@@ -153,9 +156,10 @@ function datosIniciales() {
       { id: 1, nombre: 'Caja menor (efectivo)', tipo: 'caja', cuenta_id: idCuenta('110505'), orden: 10, activo: true },
       { id: 2, nombre: 'Banco', tipo: 'banco', cuenta_id: idCuenta('111005'), orden: 20, activo: true },
     ],
-    ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, fondo_caja: 0 }],
+    ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, fondo_caja: 0,
+      cuenta_inventario_insumos_id: idCuenta('140505'), cuenta_inventario_empaques_id: idCuenta('145505') }],
     periodos_contables: [],
-    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
+    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
     eventos_contables: [
       ['gasto', 'Gasto', 'Un gasto registrado en Finanzas.', 'CE'], ['ingreso', 'Otro ingreso', 'Un ingreso que no es venta.', 'RC'],
       ['cobro_pedido', 'Pago de un pedido', 'El cliente paga lo que debía.', 'RC'], ['aporte_capital', 'Aporte de capital', 'Un socio pone plata en la empresa.', 'RC'],
@@ -163,6 +167,8 @@ function datosIniciales() {
       ['traslado_tesoreria', 'Consignación o traslado', 'Plata que pasa de una caja o banco a otro.', 'TR'],
       ['sobrante_caja', 'Sobrante de caja', 'Al contar la caja hay más plata de la registrada.', 'AJ'],
       ['faltante_caja', 'Faltante de caja', 'Al contar la caja hay menos plata de la registrada.', 'AJ'],
+      ['compra', 'Compra a proveedor', 'Lo comprado entra al inventario o al gasto y se le debe al proveedor.', 'CO'],
+      ['pago_compra', 'Pago de una compra', 'Se le paga al proveedor lo que se le debía.', 'CE'],
     ].map(([codigo, nombre, descripcion, tipo_comprobante], i) => ({ codigo, nombre, descripcion, tipo_comprobante, orden: (i + 1) * 10 })),
     reglas_contables: [
       regla(1, 'gasto', 10, 'debito', 'categoria'), regla(2, 'gasto', 20, 'credito', 'tesoreria'),
@@ -173,9 +179,16 @@ function datosIniciales() {
       regla(11, 'traslado_tesoreria', 10, 'debito', 'tesoreria', null, false, 'entra'), regla(12, 'traslado_tesoreria', 20, 'credito', 'tesoreria', null, false, 'sale'),
       regla(13, 'sobrante_caja', 10, 'debito', 'tesoreria'), regla(14, 'sobrante_caja', 20, 'credito', 'fija', '429505'),
       regla(15, 'faltante_caja', 10, 'debito', 'fija', '539595'), regla(16, 'faltante_caja', 20, 'credito', 'tesoreria'),
+      regla(17, 'compra', 10, 'debito', 'insumo_inventario', null, false, 'insumo'), regla(18, 'compra', 20, 'debito', 'categoria', null, false, 'gasto'),
+      regla(19, 'compra', 30, 'credito', 'fija', '220505', true),
+      regla(20, 'pago_compra', 10, 'debito', 'fija', '220505', true), regla(21, 'pago_compra', 20, 'credito', 'tesoreria'),
     ],
     traslados_tesoreria: [],
     arqueos_caja: [],
+    // --- Compras (fase 3a) ---
+    compras: [],
+    compra_lineas: [],
+    compra_pagos: [],
     comprobantes: [],
     comprobante_lineas: [],
     cola_contable: [],
@@ -208,7 +221,8 @@ function filtrar(filas, params) {
     else if (op === 'in') {
       const lista = valor.slice(1, -1).split(',')
       r = r.filter((f) => lista.includes(String(f[col])))
-    } else if (op === 'gte') r = r.filter((f) => String(f[col]) >= valor)
+    } else if (op === 'neq') r = r.filter((f) => String(f[col]) !== valor)
+    else if (op === 'gte') r = r.filter((f) => String(f[col]) >= valor)
     else if (op === 'lte') r = r.filter((f) => String(f[col]) <= valor)
   }
   return r
@@ -368,9 +382,43 @@ export async function simularSupabase(contexto) {
       : [{ cuenta_id: cuentaPorCodigo('539595').id, debito: valor }, { cuenta_id: caja.cuenta_id, credito: valor }]
     return asentar('AJ', a.fecha, descripcion, lineas, { evento: sobra ? 'sobrante_caja' : 'faltante_caja', origen_tabla: 'arqueos_caja', origen_id: a.id })
   }
+  // Igual que la matriz de la compra: cada línea a su inventario o a su gasto, contra lo que se le debe al proveedor.
+  const cuentaInventario = (insumo) => insumo.cuenta_inventario_id
+    ?? db.ajustes_contables[0][insumo.tipo === 'empaque' ? 'cuenta_inventario_empaques_id' : 'cuenta_inventario_insumos_id']
+  function contabilizarCompra(c) {
+    const proveedor = db.terceros.find((t) => t.id === c.tercero_id)
+    const debitos = new Map()
+    for (const l of db.compra_lineas.filter((x) => x.compra_id === c.id)) {
+      let cuenta
+      if (l.destino === 'insumo') {
+        const insumo = db.insumos.find((i) => i.id === l.insumo_id)
+        cuenta = cuentaInventario(insumo)
+        if (cuenta == null) throw new Error(`«${insumo.nombre}» no tiene cuenta de inventario asignada.`)
+      } else {
+        const cat = db.categorias_finanzas.find((k) => k.id === l.categoria_id)
+        cuenta = cat.cuenta_id
+        if (cuenta == null) throw new Error(`La categoría «${cat.nombre}» no tiene cuenta contable asignada.`)
+      }
+      debitos.set(cuenta, (debitos.get(cuenta) ?? 0) + l.valor)
+    }
+    return asentar('CO', c.fecha, `Compra #${c.id} · ${proveedor.nombre}${c.numero_soporte ? ` · ${c.numero_soporte}` : ''}`,
+      [...[...debitos].map(([cuenta_id, debito]) => ({ cuenta_id, debito })), { cuenta_id: cuentaPorCodigo('220505').id, credito: c.total, tercero_id: c.tercero_id }],
+      { evento: 'compra', origen_tabla: 'compras', origen_id: c.id })
+  }
+  function contabilizarPagoCompra(pg) {
+    const c = db.compras.find((x) => x.id === pg.compra_id)
+    const proveedor = db.terceros.find((t) => t.id === c.tercero_id)
+    const metodo = db.metodos_pago.find((x) => x.id === pg.metodo_pago_id)
+    const tesoreria = tesoreriaDePago(pg.metodo_pago_id)
+    if (tesoreria === null) throw new Error(`El método de pago «${metodo.nombre}» no tiene caja o banco asignado.`)
+    return asentar('CE', pg.fecha, `Pago de la compra #${c.id} · ${proveedor.nombre}`,
+      [{ cuenta_id: cuentaPorCodigo('220505').id, debito: pg.valor, tercero_id: c.tercero_id }, { cuenta_id: cuentaDeTesoreria(tesoreria).cuenta_id, credito: pg.valor }],
+      { evento: 'pago_compra', origen_tabla: 'compra_pagos', origen_id: pg.id })
+  }
   const CONTABILIZAR = {
     movimientos_financieros: contabilizarMovimiento, evento_ventas: contabilizarVentaFeria,
     traslados_tesoreria: contabilizarTraslado, arqueos_caja: contabilizarArqueo,
+    compras: contabilizarCompra, compra_pagos: contabilizarPagoCompra,
   }
   // Igual que privado.procesar_cola_item: nunca rechaza la operación; deja el motivo.
   function procesarItem(item) {
@@ -392,6 +440,8 @@ export async function simularSupabase(contexto) {
   const encolar = (m) => encolarHecho(m.tipo === 'gasto' ? 'gasto' : m.pedido_id ? 'cobro_pedido' : 'ingreso', 'movimientos_financieros', m.id, m.concepto, m.fecha)
   const encolarVenta = (v) => (v.total > 0 ? encolarHecho('venta_feria', 'evento_ventas', v.id, `Venta en feria #${v.evento_id}`, fechaBogota(v.vendido_en)) : null)
   const encolarTraslado = (t) => encolarHecho('traslado_tesoreria', 'traslados_tesoreria', t.id, `Consignación o traslado #${t.id}`, t.fecha)
+  const encolarCompra = (c) => encolarHecho('compra', 'compras', c.id, `Compra #${c.id}`, c.fecha)
+  const encolarPagoCompra = (pg) => encolarHecho('pago_compra', 'compra_pagos', pg.id, `Pago de la compra #${pg.compra_id}`, pg.fecha)
   const encolarArqueo = (a) =>
     a.diferencia !== 0 ? encolarHecho(a.diferencia > 0 ? 'sobrante_caja' : 'faltante_caja', 'arqueos_caja', a.id, `Conteo de caja #${a.id}`, a.fecha) : null
   // Igual que privado.reversar: el comprobante vigente del registro se devuelve con uno contrario.
@@ -402,6 +452,62 @@ export async function simularSupabase(contexto) {
     const lineas = db.comprobante_lineas.filter((l) => l.comprobante_id === c.id)
       .map((l) => ({ cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, debito: l.credito, credito: l.debito }))
     asentar(c.tipo, c.fecha, `Reversa de ${c.tipo}-${c.numero}`, lineas, { reversa_de: c.id, origen_tabla: tabla, origen_id: id, evento: c.evento })
+  }
+
+  // --- Compras (fase 3a) ---------------------------------------------------
+  const veCompras = () => veContabilidad() || puede('compras')
+  const pagadoDe = (compraId) => db.compra_pagos.filter((x) => x.compra_id === compraId && x.estado === 'registrado').reduce((t, x) => t + x.valor, 0)
+  const nombreLinea = (l) => l.destino === 'insumo' ? db.insumos.find((i) => i.id === l.insumo_id)?.nombre
+    : (l.descripcion ?? db.categorias_finanzas.find((k) => k.id === l.categoria_id)?.nombre)
+  const resumenCompra = (compraId) => db.compra_lineas.filter((l) => l.compra_id === compraId).slice(0, 4).map(nombreLinea).join(', ')
+  const vigenteDe = (tabla, id) => db.comprobantes.find((x) => x.origen_tabla === tabla && x.origen_id === id && x.reversa_de === null && !db.comprobantes.some((r) => r.reversa_de === x.id))
+  const resultadoCompra = (c, repetido) => {
+    const pagado = pagadoDe(c.id)
+    const pendiente = db.cola_contable.some((i) => i.estado !== 'contabilizado' &&
+      ((i.origen_tabla === 'compras' && i.origen_id === c.id) || (i.origen_tabla === 'compra_pagos' && db.compra_pagos.some((x) => x.id === i.origen_id && x.compra_id === c.id))))
+    return { compra_id: c.id, total: c.total, pagado, saldo: c.total - pagado, repetido, contabilizada: !pendiente }
+  }
+  // Igual que privado.pagar_compra: valida contra el saldo y contabiliza el egreso.
+  function pagarCompra(c, valor, metodoId, fecha, nota, clientUuid) {
+    const f = fecha ?? hoy()
+    if (c.estado === 'anulada') throw new Error('La compra está anulada; no se le pueden registrar pagos.')
+    if (!(valor > 0)) throw new Error('Escribe cuánto pagaste.')
+    if (!db.metodos_pago.some((m) => m.id === metodoId && m.activo)) throw new Error('Elige con qué pagaste.')
+    if (f > hoy()) throw new Error('La fecha no puede ser futura.')
+    if (f < c.fecha) throw new Error('El pago no puede ser anterior a la compra.')
+    const saldo = c.total - pagadoDe(c.id)
+    if (valor > saldo) throw new Error(`Es más de lo que se debe de esta compra ($ ${saldo.toLocaleString('es-CO')}).`)
+    const pg = { id: sigId('compra_pagos'), compra_id: c.id, fecha: f, valor, metodo_pago_id: metodoId, nota: nota?.trim() || null, estado: 'registrado',
+      anulado_en: null, motivo_anulacion: null, client_uuid: clientUuid ?? null, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+    db.compra_pagos.push(pg)
+    encolarPagoCompra(pg)
+    return pg
+  }
+  function detalleCompra(c) {
+    const libros = veContabilidad()
+    const comprobante = (tabla, id) => {
+      const k = libros ? vigenteDe(tabla, id) : null
+      return { comprobante_id: k?.id ?? null, comprobante: k ? `${k.tipo}-${k.numero}` : null }
+    }
+    const pagado = pagadoDe(c.id)
+    return {
+      id: c.id, fecha: c.fecha, tercero_id: c.tercero_id, proveedor: db.terceros.find((t) => t.id === c.tercero_id)?.nombre, tipo_soporte: c.tipo_soporte,
+      numero_soporte: c.numero_soporte, soporte_path: c.soporte_path, nota: c.nota, total: c.total, estado: c.estado, anulada_en: c.anulada_en,
+      motivo_anulacion: c.motivo_anulacion, creado_en: c.creado_en,
+      registrada_por: Object.values(cuentas).find((u) => u.id === c.creado_por)?.perfil.nombre ?? null,
+      pagado, saldo: c.estado === 'anulada' ? 0 : c.total - pagado, ...comprobante('compras', c.id),
+      por_contabilizar: !resultadoCompra(c, false).contabilizada,
+      lineas: db.compra_lineas.filter((l) => l.compra_id === c.id).map((l) => ({
+        id: l.id, destino: l.destino, insumo_id: l.insumo_id, categoria_id: l.categoria_id,
+        nombre: l.destino === 'insumo' ? db.insumos.find((i) => i.id === l.insumo_id)?.nombre : db.categorias_finanzas.find((k) => k.id === l.categoria_id)?.nombre,
+        descripcion: l.descripcion, cantidad: l.cantidad, unidad: l.unidad, cantidad_base: l.cantidad_base,
+        unidad_base: l.insumo_id ? db.insumos.find((i) => i.id === l.insumo_id)?.unidad_base : null, valor: l.valor, costo_unitario: l.costo_unitario,
+      })),
+      pagos: db.compra_pagos.filter((x) => x.compra_id === c.id).map((x) => ({
+        id: x.id, fecha: x.fecha, valor: x.valor, metodo_pago_id: x.metodo_pago_id, metodo: db.metodos_pago.find((m) => m.id === x.metodo_pago_id)?.nombre,
+        nota: x.nota, estado: x.estado, motivo_anulacion: x.motivo_anulacion, ...comprobante('compra_pagos', x.id),
+      })),
+    }
   }
 
   // --- Caja y bancos (fase 2): los saldos salen del mayor ------------------
@@ -444,9 +550,11 @@ export async function simularSupabase(contexto) {
       saldo += g.entra - g.sale
       const feria = g.feriaId !== null
       filas.push({ fecha: g.fecha, descripcion: feria ? `Ventas en feria · ${db.eventos.find((e) => e.id === g.feriaId)?.nombre ?? `#${g.feriaId}`}` : g.descripcion,
-        entra: g.entra, sale: g.sale, saldo, origen_tabla: feria ? 'eventos' : g.origen_tabla, origen_id: feria ? g.feriaId : g.origen_id,
+        entra: g.entra, sale: g.sale, saldo, origen_tabla: feria ? 'eventos' : g.origen_tabla === 'compra_pagos' ? 'compras' : g.origen_tabla,
+        origen_id: feria ? g.feriaId : g.origen_tabla === 'compra_pagos' ? (db.compra_pagos.find((x) => x.id === g.origen_id)?.compra_id ?? null) : g.origen_id,
         comprobante_id: g.comprobante_id, comprobante: g.comprobante,
         puede_abrir: feria ? puede('ferias')
+          : g.origen_tabla === 'compra_pagos' ? veCompras()
           : g.origen_tabla === 'movimientos_financieros'
             ? perfilActual().rol === 'admin' || (puede('finanzas') && db.movimientos_financieros.some((m) => m.id === g.origen_id && m.creado_por === yo))
             : ['traslados_tesoreria', 'arqueos_caja'].includes(g.origen_tabla) })
@@ -516,7 +624,7 @@ export async function simularSupabase(contexto) {
   }
   function movimiento(f) {
     const m = { id: sigId('movimientos_inventario'), fecha: hoy(), insumo_id: null, presentacion_id: null, motivo: null, produccion_id: null,
-      pedido_id: null, client_uuid: null, creado_en: ahora(), ...f }
+      pedido_id: null, compra_id: null, client_uuid: null, creado_en: ahora(), ...f }
     db.movimientos_inventario.push(m)
     return m
   }
@@ -611,7 +719,8 @@ export async function simularSupabase(contexto) {
       }
       return filas
     }
-    if (tabla === 'terceros') return veContabilidad() || puedePedidos() ? [...filas].sort((a, b) => a.nombre.localeCompare(b.nombre)) : []
+    if (tabla === 'terceros') return veContabilidad() || puedePedidos() || puede('compras') ? [...filas].sort((a, b) => a.nombre.localeCompare(b.nombre)) : []
+    if (['compras', 'compra_lineas', 'compra_pagos'].includes(tabla)) return veCompras() ? filas : []
     if (tabla === 'traslados_tesoreria') return veContabilidad() || puede('finanzas') ? filas : []
     if (tabla === 'arqueos_caja') return veContabilidad() || puede('finanzas') ? filas : puede('ferias') ? filas.filter((a) => a.evento_id !== null) : []
     if (tabla === 'cuentas_tesoreria' || tabla === 'ajustes_contables') return ['admin', 'operador', 'contador'].includes(perfilActual().rol) ? filas : []
@@ -689,7 +798,7 @@ export async function simularSupabase(contexto) {
       if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'text/html', headers: cors, body: '<p>Comprobante</p>' })
       const ruta = decodeURIComponent(url.pathname.replace('/storage/v1/object/sign/comprobantes/', ''))
       const propio = ruta.startsWith(`${cuentas[correoActual].id}/`)
-      if (!db.archivos.includes(ruta) || !(propio || perfilActual().rol === 'admin' || veContabilidad())) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
+      if (!db.archivos.includes(ruta) || !(propio || perfilActual().rol === 'admin' || veContabilidad() || (veCompras() && db.compras.some((c) => c.soporte_path === ruta)))) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
       return responder({ signedURL: `/object/sign/comprobantes/${ruta}?token=firmado` })
     }
     if (url.pathname.startsWith('/storage/v1/object/comprobantes/')) {
@@ -712,7 +821,7 @@ export async function simularSupabase(contexto) {
       const id = `00000000-0000-0000-0000-${String(Object.keys(cuentas).length + 100).padStart(12, '0')}`
       const p = args.permisos ?? {}
       cuentas[args.correo] = { id, perfil: { nombre: args.nombre, rol: args.rol, cliente_id: args.cliente_id ?? null,
-        perm_pedidos: !!p.pedidos, perm_produccion: !!p.produccion, perm_inventario: !!p.inventario, perm_finanzas: !!p.finanzas, perm_ferias: !!p.ferias, perm_contabilidad: !!p.contabilidad } }
+        perm_pedidos: !!p.pedidos, perm_produccion: !!p.produccion, perm_inventario: !!p.inventario, perm_finanzas: !!p.finanzas, perm_ferias: !!p.ferias, perm_contabilidad: !!p.contabilidad, perm_compras: !!p.compras } }
       return responder({ ok: true, usuario_id: id })
     }
 
@@ -840,6 +949,11 @@ export async function simularSupabase(contexto) {
           categorias: db.categorias_finanzas.map(({ id, nombre, tipo, uso, activo, cuenta_id }) => ({ id, nombre, tipo, uso, activo, cuenta_id })),
           metodos_pago: db.metodos_pago.map(({ id, nombre, activo, cuenta_tesoreria_id }) => ({ id, nombre, activo, cuenta_tesoreria_id })),
           productos: db.productos.map(({ id, nombre, activo, cuenta_ingreso_id }) => ({ id, nombre, activo, cuenta_id: cuenta_ingreso_id })),
+          inventario: {
+            insumos_cuenta_id: db.ajustes_contables[0].cuenta_inventario_insumos_id, empaques_cuenta_id: db.ajustes_contables[0].cuenta_inventario_empaques_id,
+            insumos: db.insumos.filter((i) => i.tipo !== 'proceso').sort((a, b) => a.nombre.localeCompare(b.nombre))
+              .map(({ id, nombre, tipo, activo, cuenta_inventario_id }) => ({ id, nombre, tipo, activo, cuenta_id: cuenta_inventario_id })),
+          },
         })
       }
       if (fn === 'informe_balance_prueba') return veContabilidad() ? responder(balancePrueba(args.p_desde, args.p_hasta)) : sinPermiso('No tienes acceso a la contabilidad.')
@@ -942,6 +1056,204 @@ export async function simularSupabase(contexto) {
         ev.estado = 'cerrado'
         return responder({ arqueo_id: a?.id ?? null, esperado: a?.esperado ?? null, contado: a?.contado ?? null, base: a?.base ?? null, diferencia: a?.diferencia ?? null })
       }
+      // --- Compras ---
+      const COMPRAS_LECTURA = ['lista_compras', 'detalle_compra', 'saldos_proveedores', 'items_de_proveedor', 'ultimos_precios_insumos', 'pagos_compras']
+      if (COMPRAS_LECTURA.includes(fn)) {
+        if (!veCompras()) return sinPermiso('No tienes acceso a las compras.')
+        const proveedorDe = (c) => db.terceros.find((t) => t.id === c.tercero_id)?.nombre
+        if (fn === 'lista_compras') {
+          return responder(db.compras
+            .map((c) => ({ c, pagado: pagadoDe(c.id) }))
+            .filter(({ c, pagado }) => (args.p_por_pagar ? c.estado === 'registrada' && c.total - pagado > 0 : c.fecha >= args.p_desde && c.fecha <= args.p_hasta))
+            .sort((a, b) => b.c.fecha.localeCompare(a.c.fecha) || b.c.id - a.c.id)
+            .map(({ c, pagado }) => ({ id: c.id, fecha: c.fecha, tercero_id: c.tercero_id, proveedor: proveedorDe(c), tipo_soporte: c.tipo_soporte,
+              numero_soporte: c.numero_soporte, tiene_soporte: c.soporte_path !== null, total: c.total, pagado, saldo: c.total - pagado, estado: c.estado,
+              resumen: resumenCompra(c.id) })))
+        }
+        if (fn === 'detalle_compra') {
+          const c = db.compras.find((x) => x.id === args.p_id)
+          return responder(c ? detalleCompra(c) : null)
+        }
+        if (fn === 'saldos_proveedores') {
+          const filas = []
+          for (const c of db.compras.filter((x) => x.estado === 'registrada')) {
+            let f = filas.find((x) => x.tercero_id === c.tercero_id)
+            if (!f) filas.push(f = { tercero_id: c.tercero_id, nombre: proveedorDe(c), compras: 0, pagado: 0, saldo: 0, compras_abiertas: 0 })
+            const pagado = pagadoDe(c.id)
+            Object.assign(f, { compras: f.compras + c.total, pagado: f.pagado + pagado, saldo: f.saldo + c.total - pagado,
+              compras_abiertas: f.compras_abiertas + (c.total - pagado > 0 ? 1 : 0) })
+          }
+          return responder(filas.filter((f) => f.saldo > 0).sort((a, b) => b.saldo - a.saldo))
+        }
+        // La última línea de cada cosa, del más reciente al más antiguo.
+        const ultimas = (lineas, clave) => {
+          const vistas = new Set()
+          return [...lineas].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.l.id - a.l.id).filter(({ l }) => !vistas.has(clave(l)) && vistas.add(clave(l)))
+        }
+        const lineasVivas = db.compra_lineas.map((l) => ({ l, c: db.compras.find((c) => c.id === l.compra_id) }))
+          .filter(({ c }) => c.estado === 'registrada').map(({ l, c }) => ({ l, c, fecha: c.fecha }))
+        if (fn === 'items_de_proveedor') {
+          return responder(ultimas(lineasVivas.filter(({ c }) => c.tercero_id === args.p_tercero_id), (l) => `${l.destino}-${l.insumo_id}-${l.categoria_id}`)
+            .map(({ l, fecha }) => {
+              const insumo = db.insumos.find((i) => i.id === l.insumo_id)
+              const cat = db.categorias_finanzas.find((k) => k.id === l.categoria_id)
+              return { destino: l.destino, insumo_id: l.insumo_id, categoria_id: l.categoria_id, nombre: insumo?.nombre ?? cat?.nombre, descripcion: l.descripcion,
+                unidad: l.unidad, cantidad: l.cantidad, valor: l.valor, costo_unitario: l.costo_unitario, unidad_base: insumo?.unidad_base ?? null, fecha }
+            }))
+        }
+        if (fn === 'ultimos_precios_insumos') {
+          return responder(ultimas(lineasVivas.filter(({ l }) => l.destino === 'insumo'), (l) => l.insumo_id)
+            .map(({ l, c, fecha }) => ({ insumo_id: l.insumo_id, costo_unitario: l.costo_unitario, unidad_base: db.insumos.find((i) => i.id === l.insumo_id)?.unidad_base,
+              fecha, proveedor: proveedorDe(c) })))
+        }
+        if (fn === 'pagos_compras') {
+          return responder(db.compra_pagos.filter((x) => x.estado === 'registrado' && x.fecha >= args.p_desde && x.fecha <= args.p_hasta)
+            .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)
+            .map((x) => {
+              const c = db.compras.find((k) => k.id === x.compra_id)
+              return { id: x.id, compra_id: x.compra_id, fecha: x.fecha, valor: x.valor, metodo_pago_id: x.metodo_pago_id,
+                metodo: db.metodos_pago.find((m) => m.id === x.metodo_pago_id)?.nombre, proveedor: proveedorDe(c), resumen: resumenCompra(c.id) }
+            }))
+        }
+      }
+      if (fn === 'crear_proveedor') {
+        if (!(puede('compras') || puede('contabilidad'))) return sinPermiso('No tienes permiso para crear proveedores.')
+        const nombre = (args.p_nombre ?? '').trim()
+        if (nombre.length < 2) return regla('Escribe el nombre del proveedor.')
+        const numero = args.p_numero_documento?.trim() || null
+        const tipo = numero ? (args.p_tipo_documento || 'NIT') : null
+        let t = (numero && db.terceros.find((x) => x.tipo_documento === tipo && x.numero_documento === numero))
+          || db.terceros.find((x) => x.nombre.trim().toLowerCase() === nombre.toLowerCase())
+        if (t) {
+          Object.assign(t, { es_proveedor: true, activo: true, telefono: t.telefono ?? (args.p_telefono?.trim() || null) })
+        } else {
+          t = { id: sigId('terceros'), cliente_id: null, nombre, tipo_documento: tipo, numero_documento: numero, digito_verificacion: null, direccion: null, municipio: null,
+            telefono: args.p_telefono?.trim() || null, correo: null, es_cliente: false, es_proveedor: true, es_socio: false, es_empleado: false, notas: null, activo: true }
+          db.terceros.push(t)
+        }
+        return responder(t.id)
+      }
+      if (fn === 'crear_insumo_compra') {
+        if (!puede('compras')) return sinPermiso('No tienes permiso para registrar compras.')
+        const nombre = (args.p_nombre ?? '').trim()
+        if (nombre.length < 2) return regla('Escribe el nombre.')
+        if (!['ingrediente', 'empaque', 'otro'].includes(args.p_tipo)) return regla('Elige si es un ingrediente, un empaque u otra cosa.')
+        if (!(args.p_unidad_base in FACTOR)) return regla('Elige en qué se mide.')
+        let i = db.insumos.find((x) => x.nombre.trim().toLowerCase() === nombre.toLowerCase())
+        if (!i) {
+          i = { id: sigId('insumos'), nombre, tipo: args.p_tipo, unidad_base: args.p_unidad_base, stock_minimo: null, activo: true, nota: null, cuenta_inventario_id: null }
+          db.insumos.push(i)
+        }
+        return responder(i.id)
+      }
+      if (fn === 'registrar_compra') {
+        if (!puede('compras')) return sinPermiso('No tienes permiso para registrar compras.')
+        const previa = db.compras.find((c) => c.client_uuid === args.p_client_uuid)
+        if (previa) return responder(resultadoCompra(previa, true))
+        const d = args.p_datos
+        const fecha = d.fecha ?? hoy()
+        if (!db.terceros.some((t) => t.id === d.tercero_id && t.activo)) return regla('Elige a quién le compraste.')
+        if (!d.lineas?.length) return regla('Agrega al menos una cosa comprada.')
+        if (fecha > hoy()) return regla('La fecha no puede ser futura.')
+        const [anio, mes] = fecha.split('-').map(Number)
+        if (db.periodos_contables.some((x) => x.anio === anio && x.mes === mes && x.estado === 'cerrado')) {
+          return regla(`El mes de ${MESES[mes - 1]} de ${anio} está cerrado en contabilidad. Usa una fecha de un mes abierto.`)
+        }
+        const lineas = []
+        for (const [k, l] of d.lineas.entries()) {
+          if (!(l.valor > 0)) return regla(`Ítem ${k + 1}: escribe cuánto pagaste.`)
+          if (l.destino === 'insumo') {
+            const insumo = db.insumos.find((i) => i.id === l.insumo_id && i.activo && i.tipo !== 'proceso')
+            if (!insumo) return regla(`Ítem ${k + 1}: elige qué compraste.`)
+            if (!(l.cantidad > 0) || !(l.unidad in FACTOR)) return regla(`Ítem ${k + 1}: escribe cuánto compraste y en qué unidad.`)
+            if (!insumo.unidad_base) insumo.unidad_base = l.unidad
+            const base = convertir(l.cantidad, l.unidad, insumo.unidad_base)
+            if (base === null) return regla(`«${insumo.nombre}» se lleva en ${insumo.unidad_base}; no se puede comprar en ${l.unidad}.`)
+            lineas.push({ destino: 'insumo', insumo_id: insumo.id, categoria_id: null, descripcion: null, cantidad: l.cantidad, unidad: l.unidad, cantidad_base: base,
+              valor: l.valor, costo_unitario: Math.round((l.valor / base) * 10000) / 10000 })
+          } else {
+            const cat = db.categorias_finanzas.find((c) => c.id === l.categoria_id && c.tipo === 'gasto' && c.activo && c.uso === 'libre')
+            if (!cat) return regla(`Ítem ${k + 1}: elige en qué se gastó.`)
+            lineas.push({ destino: 'gasto', insumo_id: null, categoria_id: cat.id, descripcion: l.descripcion?.trim() || null, cantidad: null, unidad: null,
+              cantidad_base: null, valor: l.valor, costo_unitario: null })
+          }
+        }
+        const c = { id: sigId('compras'), tercero_id: d.tercero_id, fecha, tipo_soporte: d.tipo_soporte ?? 'otro', numero_soporte: d.numero_soporte?.trim() || null,
+          soporte_path: null, nota: d.nota?.trim() || null, total: lineas.reduce((t, l) => t + l.valor, 0), estado: 'registrada', anulada_en: null,
+          motivo_anulacion: null, client_uuid: args.p_client_uuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+        if (d.pago && d.pago.valor > c.total) return regla('Pagaste más que el total de la compra. Revisa el valor.')
+        db.compras.push(c)
+        db.terceros.find((t) => t.id === c.tercero_id).es_proveedor = true
+        lineas.forEach((l, k) => {
+          const fila = { id: sigId('compra_lineas'), compra_id: c.id, orden: k + 1, ...l, movimiento_inventario_id: null }
+          if (l.destino === 'insumo') {
+            fila.movimiento_inventario_id = movimiento({ fecha, tipo: 'entrada', insumo_id: l.insumo_id, cantidad: l.cantidad_base, compra_id: c.id, motivo: `Compra #${c.id}` }).id
+          }
+          db.compra_lineas.push(fila)
+        })
+        encolarCompra(c)
+        if (d.pago) {
+          try {
+            pagarCompra(c, d.pago.valor, d.pago.metodo_pago_id, d.pago.fecha ?? fecha, d.pago.nota, null)
+          } catch (e) {
+            return regla(e.message)
+          }
+        }
+        return responder(resultadoCompra(c, false))
+      }
+      if (fn === 'registrar_pago_compra') {
+        if (!puede('compras')) return sinPermiso('No tienes permiso para registrar pagos de compras.')
+        const previo = args.p_client_uuid && db.compra_pagos.find((x) => x.client_uuid === args.p_client_uuid)
+        const c = db.compras.find((x) => x.id === (previo ? previo.compra_id : args.p_compra_id))
+        if (!c) return regla('Esa compra no existe.')
+        if (previo) return responder(resultadoCompra(c, true))
+        try {
+          pagarCompra(c, args.p_valor, args.p_metodo_pago_id, args.p_fecha, args.p_nota, args.p_client_uuid)
+        } catch (e) {
+          return regla(e.message)
+        }
+        return responder(resultadoCompra(c, false))
+      }
+      if (fn === 'adjuntar_soporte_compra') {
+        const yo = cuentas[correoActual].id
+        const c = db.compras.find((x) => x.id === args.p_id)
+        if (!puede('compras') || !c) return sinPermiso('No puedes cambiar el soporte de esa compra.')
+        if (!args.p_path?.startsWith(`${yo}/`)) return regla('El soporte debe ser un archivo que subiste tú.')
+        c.soporte_path = args.p_path
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'anular_compra' || fn === 'anular_pago_compra') {
+        if (!(perfilActual().rol === 'admin' || puede('contabilidad'))) return sinPermiso('Solo la administración o quien lleva la contabilidad puede anular.')
+        const motivo = (args.p_motivo ?? '').trim()
+        if (motivo.length < 3) return regla('Escribe por qué se anula.')
+        const anularPago = (x) => {
+          reversarOrigen('compra_pagos', x.id)
+          Object.assign(x, { estado: 'anulado', anulado_en: ahora(), motivo_anulacion: motivo })
+        }
+        try {
+          if (fn === 'anular_pago_compra') {
+            const x = db.compra_pagos.find((k) => k.id === args.p_pago_id)
+            if (!x) return regla('Ese pago no existe.')
+            if (x.estado === 'registrado') anularPago(x)
+            return responder(resultadoCompra(db.compras.find((c) => c.id === x.compra_id), false))
+          }
+          const c = db.compras.find((x) => x.id === args.p_id)
+          if (!c) return regla('Esa compra no existe.')
+          if (c.estado === 'anulada') return responder({ compra_id: c.id, pagos_anulados: 0, quedaron_en_negativo: [], repetido: true })
+          const pagos = db.compra_pagos.filter((x) => x.compra_id === c.id && x.estado === 'registrado')
+          pagos.forEach(anularPago)
+          reversarOrigen('compras', c.id)
+          const negativos = []
+          for (const l of db.compra_lineas.filter((x) => x.compra_id === c.id && x.destino === 'insumo')) {
+            movimiento({ tipo: 'ajuste', insumo_id: l.insumo_id, cantidad: -l.cantidad_base, compra_id: c.id, motivo: `Compra #${c.id} anulada: ${motivo}` })
+            if (existencia('insumo_id', l.insumo_id) < 0) negativos.push(db.insumos.find((i) => i.id === l.insumo_id).nombre)
+          }
+          Object.assign(c, { estado: 'anulada', anulada_en: ahora(), motivo_anulacion: motivo })
+          return responder({ compra_id: c.id, pagos_anulados: pagos.length, quedaron_en_negativo: [...new Set(negativos)], repetido: false })
+        } catch (e) {
+          return regla(e.message)
+        }
+      }
       const CONTABLES = ['procesar_cola_contable', 'asignar_cuenta_contable', 'registrar_aporte_capital', 'registrar_nota_contable', 'reversar_comprobante',
         'cerrar_periodo', 'reabrir_periodo', 'importar_catalogo', 'reiniciar_contabilidad']
       if (CONTABLES.includes(fn)) {
@@ -949,7 +1261,12 @@ export async function simularSupabase(contexto) {
         try {
           if (fn === 'procesar_cola_contable') return responder(procesarCola())
           if (fn === 'asignar_cuenta_contable') {
-            const [tabla, campo] = { categoria: ['categorias_finanzas', 'cuenta_id'], producto: ['productos', 'cuenta_ingreso_id'], metodo_pago: ['metodos_pago', 'cuenta_tesoreria_id'] }[args.p_que]
+            if (args.p_que === 'inventario_insumos' || args.p_que === 'inventario_empaques') {
+              db.ajustes_contables[0][args.p_que === 'inventario_insumos' ? 'cuenta_inventario_insumos_id' : 'cuenta_inventario_empaques_id'] = args.p_destino
+              return responder(procesarCola())
+            }
+            const [tabla, campo] = { categoria: ['categorias_finanzas', 'cuenta_id'], producto: ['productos', 'cuenta_ingreso_id'],
+              metodo_pago: ['metodos_pago', 'cuenta_tesoreria_id'], insumo: ['insumos', 'cuenta_inventario_id'] }[args.p_que]
             db[tabla].find((x) => x.id === args.p_id)[campo] = args.p_destino
             return responder(procesarCola())
           }
@@ -1010,6 +1327,8 @@ export async function simularSupabase(contexto) {
               ...db.evento_ventas.map((v) => [fechaBogota(v.vendido_en), 1, v.id, () => encolarVenta(v)]),
               ...db.traslados_tesoreria.map((t) => [t.fecha, 2, t.id, () => encolarTraslado(t)]),
               ...db.arqueos_caja.map((a) => [a.fecha, 3, a.id, () => encolarArqueo(a)]),
+              ...db.compras.filter((c) => c.estado === 'registrada').map((c) => [c.fecha, -2, c.id, () => encolarCompra(c)]),
+              ...db.compra_pagos.filter((x) => x.estado === 'registrado').map((x) => [x.fecha, -1, x.id, () => encolarPagoCompra(x)]),
             ].sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || a[2] - b[2]).forEach((h) => h[3]())
             return responder({ contabilizados: db.cola_contable.filter((i) => i.estado === 'contabilizado').length,
               con_error: db.cola_contable.filter((i) => i.estado === 'error').length })
@@ -1122,6 +1441,7 @@ export async function simularSupabase(contexto) {
         const cat = db.categorias_finanzas.find((c) => c.id === f.categoria_id)
         if (cat && cat.tipo !== f.tipo) return 'Esa categoría no corresponde al tipo.'
         if (cat?.uso === 'venta_feria') return 'Las ventas de ferias se registran desde la feria y ya se suman solas; no las anotes aquí.'
+        if (cat?.uso === 'compra' && f.tipo === 'gasto' && !f.evento_id) return 'Los insumos y empaques se registran en Compras, para que entren al inventario.'
         if (cat?.uso === 'cobro_pedido' && !f.pedido_id) return 'Elige el pedido que te están pagando. Si la venta no tiene pedido, créalo primero en Pedidos.'
         return null
       }
@@ -1155,7 +1475,8 @@ export async function simularSupabase(contexto) {
       }
     }
     if (tabla === 'movimientos_inventario' && metodo === 'POST') {
-      const tipoOk = (puede('inventario') && ['entrada', 'ajuste', 'merma'].includes(cuerpo.tipo))
+      // La entrada suelta es solo de la administración: lo comprado entra por Compras.
+      const tipoOk = cuerpo.tipo === 'entrada' ? perfilActual().rol === 'admin' : (puede('inventario') && ['ajuste', 'merma'].includes(cuerpo.tipo))
       if (!tipoOk) return responder({ code: '42501', message: 'new row violates row-level security policy' }, 403)
       if (cuerpo.client_uuid && db.movimientos_inventario.some((m) => m.client_uuid === cuerpo.client_uuid)) {
         return responder({ code: '23505', message: 'duplicate key value violates unique constraint' }, 409)

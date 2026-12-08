@@ -39,7 +39,11 @@ export function Mapeo({ edita }: { edita: boolean }) {
   if (cuentas.isError) return <ErrorCarga error={cuentas.error} alReintentar={() => cuentas.refetch()} />
   if (tesoreria.isError) return <ErrorCarga error={tesoreria.error} alReintentar={() => tesoreria.refetch()} />
 
-  const guardar = (que: 'categoria' | 'producto' | 'metodo_pago', id: number, destino: number | null) =>
+  const guardar = (
+    que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo',
+    id: number,
+    destino: number | null,
+  ) =>
     asignar.mutate(
       { que, id, destino },
       {
@@ -61,8 +65,13 @@ export function Mapeo({ edita }: { edita: boolean }) {
       {mapa.data.categorias
         .filter((c) => c.tipo === tipo)
         .map((c) => (
-          <Renglon key={c.id} nombre={c.nombre} inactivo={!c.activo} falta={c.uso === 'libre' && c.cuenta_id === null && c.activo}>
-            {c.uso !== 'libre' ? (
+          <Renglon
+            key={c.id}
+            nombre={c.nombre}
+            inactivo={!c.activo}
+            falta={(c.uso === 'libre' || c.uso === 'compra') && c.cuenta_id === null && c.activo}
+          >
+            {c.uso === 'cobro_pedido' || c.uso === 'venta_feria' ? (
               <p className="text-sm text-muted-foreground">
                 {c.uso === 'cobro_pedido' ? 'Baja lo que debe el cliente del pedido.' : 'Se contabiliza sola con cada venta de feria.'}
               </p>
@@ -92,9 +101,74 @@ export function Mapeo({ edita }: { edita: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Categorías de gastos</CardTitle>
-          <CardDescription>La cuenta que recibe cada gasto registrado en Finanzas.</CardDescription>
+          <CardDescription>
+            La cuenta que recibe cada gasto registrado en Finanzas. Insumos y Empaques ya no se registran como gasto suelto (van por
+            Compras); su cuenta sigue sirviendo para los gastos de feria y los registros anteriores.
+          </CardDescription>
         </CardHeader>
         <CardContent>{grupoCategorias('gasto')}</CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Inventario: insumos y empaques</CardTitle>
+          <CardDescription>
+            A qué cuenta de inventario entra lo que se registra en Compras. Si un ingrediente o empaque debe ir a otra cuenta, se le
+            pone la suya; los demás usan la general.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-border">
+            {(
+              [
+                ['inventario_insumos', 'Ingredientes (general)', mapa.data.inventario.insumos_cuenta_id],
+                ['inventario_empaques', 'Empaques (general)', mapa.data.inventario.empaques_cuenta_id],
+              ] as const
+            ).map(([que, nombre, cuentaId]) => (
+              <Renglon key={que} nombre={nombre} falta={cuentaId === null}>
+                {edita ? (
+                  <SelectorCuenta
+                    id={`map-${que}`}
+                    cuentas={cuentas.data}
+                    valor={cuentaId}
+                    alCambiar={(id) => id !== null && guardar(que, 0, id)}
+                    clases={[1]}
+                    etiqueta={`Cuenta de ${nombre}`}
+                  />
+                ) : (
+                  <p className="text-sm">{cuentaDe(cuentaId)}</p>
+                )}
+              </Renglon>
+            ))}
+          </ul>
+          <details className="mt-2 border-t border-border pt-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              Poner una cuenta distinta a un ingrediente o empaque (
+              {contar(mapa.data.inventario.insumos.filter((i) => i.cuenta_id !== null).length, 'con cuenta propia', 'con cuenta propia')})
+            </summary>
+            <ul className="divide-y divide-border">
+            {mapa.data.inventario.insumos
+              .filter((i) => i.activo || i.cuenta_id !== null)
+              .map((i) => (
+                <Renglon key={i.id} nombre={i.nombre} inactivo={!i.activo}>
+                  {edita ? (
+                    <SelectorCuenta
+                      id={`map-insumo-${i.id}`}
+                      cuentas={cuentas.data}
+                      valor={i.cuenta_id}
+                      alCambiar={(id) => guardar('insumo', i.id, id)}
+                      clases={[1]}
+                      permitirVacio
+                      vacio="La general"
+                      etiqueta={`Cuenta de inventario de ${i.nombre}`}
+                    />
+                  ) : (
+                    <p className="text-sm">{i.cuenta_id === null ? 'La general' : cuentaDe(i.cuenta_id)}</p>
+                  )}
+                </Renglon>
+              ))}
+            </ul>
+          </details>
+        </CardContent>
       </Card>
       <Card>
         <CardHeader>
