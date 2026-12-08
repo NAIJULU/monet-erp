@@ -1,6 +1,6 @@
 {
   "id": "ferias",
-  "duracion": 65.13,
+  "duracion": 82.71,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -9,29 +9,33 @@
       "titulo": "Crear el evento"
     },
     {
-      "t": 11.02,
+      "t": 11.1,
       "titulo": "Precios e inicio del evento"
     },
     {
-      "t": 21.3,
+      "t": 21.45,
       "titulo": "Vender con un toque"
     },
     {
-      "t": 30.61,
+      "t": 30.91,
       "titulo": "Sin señal: sigue vendiendo"
     },
     {
-      "t": 52.93,
+      "t": 53.34,
       "titulo": "Al volver la señal"
     },
     {
-      "t": 55.85,
+      "t": 56.31,
       "titulo": "Cuadre de caja"
+    },
+    {
+      "t": 65.03,
+      "titulo": "Ventas de un día anterior"
     }
   ],
   "marcas": [
     {
-      "t": 52.93,
+      "t": 53.34,
       "clave": "pregunta-sin-senal"
     }
   ],
@@ -42,44 +46,59 @@
       "paso": "Ferias y eventos"
     },
     {
-      "t": 8.81,
+      "t": 8.89,
       "texto": "Se crea con el precio de feria vigente de cada producto",
       "paso": "Evento creado"
     },
     {
-      "t": 14.17,
+      "t": 14.29,
       "texto": "Las ventas solo se aceptan con estos precios",
       "paso": "Precios del evento"
     },
     {
-      "t": 21.3,
+      "t": 21.45,
       "texto": "Toca cada producto, elige cómo pagó y cobra",
       "paso": "Venta rápida"
     },
     {
-      "t": 30.61,
+      "t": 30.92,
       "texto": "Sin señal la venta queda guardada en el celular",
       "paso": "Sin conexión"
     },
     {
-      "t": 38.94,
+      "t": 39.23,
       "texto": "Los gastos del evento también funcionan sin señal",
       "paso": "Sin conexión"
     },
     {
-      "t": 52.93,
+      "t": 53.36,
       "texto": "Al volver la señal, todo se envía solo",
       "paso": "Sincronización"
     },
     {
-      "t": 55.85,
+      "t": 56.31,
       "texto": "El cuadre suma por método de pago y por producto",
       "paso": "Cuadre"
     },
     {
-      "t": 62.02,
+      "t": 62.52,
       "texto": "La utilidad solo se calcula con costos confirmados",
       "paso": "Resumen"
+    },
+    {
+      "t": 65.03,
+      "texto": "¿Anotaste ventas en papel? Cárgalas después con su fecha",
+      "paso": "Días anteriores"
+    },
+    {
+      "t": 71.21,
+      "texto": "Mientras diga «Día anterior», ventas y gastos quedan con ese día",
+      "paso": "Días anteriores"
+    },
+    {
+      "t": 77.78,
+      "texto": "Vuelve a la fecha de hoy para seguir vendiendo en la feria",
+      "paso": "Días anteriores"
     }
   ]
 }

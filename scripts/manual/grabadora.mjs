@@ -242,6 +242,18 @@ export async function grabar(navegador, { id, dispositivo = MOVIL, salida, permi
       await loc.pressSequentially(String(texto), { delay: retardo })
       await p.waitForTimeout(espera)
     },
+    /** Cambia un campo de fecha (AAAA-MM-DD) dejándolo a la vista, lejos de la barra fija de abajo. */
+    async fecha(loc, valor, { espera = 900 } = {}) {
+      await loc.waitFor({ state: 'visible', timeout: 10000 })
+      await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await p.waitForTimeout(300)
+      await h.mover(loc)
+      const caja = await loc.boundingBox()
+      if (caja) await p.evaluate(([a, b]) => window.__guiaCursor?.(a, b, true), [caja.x + caja.width / 2, caja.y + caja.height / 2])
+      await p.waitForTimeout(250)
+      await loc.fill(valor)
+      await p.waitForTimeout(espera)
+    },
     async elegir(loc, opcion) {
       await h.clic(loc, { espera: 450 })
       const nombre = opcion instanceof RegExp ? { name: opcion } : { name: opcion, exact: true }
