@@ -37,10 +37,18 @@ for f in "$RAIZ"/supabase/migrations/*.sql; do
   "${PSQL[@]}" -1 -f "$f"
 done
 
-# rls.test.sql va primero: crea los usuarios y las ayudas que usan las demás.
-PRUEBAS=("$RAIZ/supabase/tests/rls.test.sql")
+# Orden fijo: rls crea los usuarios y las ayudas; contabilidad y tesorería dejan
+# los atajos que usan las que siguen. Las demás corren después, por nombre.
+PRIMERAS=(rls.test.sql contabilidad.test.sql tesoreria.test.sql)
+PRUEBAS=()
+for n in "${PRIMERAS[@]}"; do
+  PRUEBAS+=("$RAIZ/supabase/tests/$n")
+done
 for f in "$RAIZ"/supabase/tests/*.test.sql; do
-  [ "$(basename "$f")" = "rls.test.sql" ] || PRUEBAS+=("$f")
+  case " ${PRIMERAS[*]} " in
+    *" $(basename "$f") "*) ;;
+    *) PRUEBAS+=("$f") ;;
+  esac
 done
 for f in "${PRUEBAS[@]}"; do
   echo "→ Pruebas: $(basename "$f")"
