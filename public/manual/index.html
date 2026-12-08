@@ -968,6 +968,35 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Detalle:</b> toca un registro para ver su comprobante (se abre con un enlace temporal), adjuntarlo o reemplazarlo, editarlo o (solo administración) eliminarlo.</li>
     <li><span class="ui">Exportar a Excel (CSV)</span>: descarga lo que ves. Un <dfn>CSV</dfn> es un archivo de texto que Excel abre como tabla; los gastos salen en negativo para que puedas sumar la columna.</li>
   </ul>
+
+  <h3 id="caja-y-bancos">Caja y bancos: cuánta plata hay y dónde</h3>
+  <p>Arriba de la pantalla hay dos pestañas: <span class="ui">Movimientos</span> (lo de siempre) y <span class="ui">Caja y bancos</span>. La segunda muestra una tarjeta por cada caja o banco con <b>lo que debería haber</b> según todo lo registrado, y debajo la lista de lo que entró y salió, con el saldo después de cada movimiento. Toca un movimiento para abrir el registro que lo originó.</p>
+  <ul>
+    <li><b>Quién ve qué:</b> la administración y la contadora ven la caja y el banco. Un operador con permiso de Finanzas ve <b>solo la caja</b>.</li>
+    <li><b>Qué entra a la caja:</b> todo lo que se registre con el método de pago «Efectivo», incluidas las ventas de feria. Lo demás (Nequi, Daviplata, transferencia, tarjeta) entra al banco.</li>
+    <li><span class="ui">Descargar movimientos</span>: baja la lista de la cuenta elegida para Excel.</li>
+  </ul>
+  <h3 id="consignar">Consignar: llevar efectivo al banco</h3>
+  <ol class="pasos">
+    <li>En <span class="ui">Caja y bancos</span> toca <span class="ui">Consignar</span>.</li>
+    <li>Escribe el <b>valor</b> y revisa la <b>fecha</b> (hoy, o el día en que fuiste al banco).</li>
+    <li>Toma la <b>foto del recibo</b> de consignación (opcional; la puedes adjuntar después abriendo el movimiento).</li>
+    <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> la caja baja, el banco sube y el movimiento queda en las dos listas como «Consignación».</div>
+  <ul>
+    <li>Si escribes más de lo que la app dice que hay en la caja, te avisa pero te deja guardar: revisa qué ingreso falta por registrar.</li>
+    <li>La administración también puede registrar lo contrario (<span class="ui">Sacar del banco para la caja</span>) y <span class="ui">Anular</span> una consignación mal hecha.</li>
+    <li>No se puede consignar con fecha de un mes ya cerrado en contabilidad.</li>
+  </ul>
+  <div class="aviso nota"><strong>Aviso de efectivo sin consignar</strong><p>Si en la caja hay plata que lleva más de 3 días guardada, el Inicio muestra la tarjeta <b>«Efectivo sin consignar»</b> con el valor y un botón para consignar. La administración puede cambiar los días y decir cuánto se deja siempre en la caja para vueltas (el <b>fondo</b>, que no cuenta para el aviso) en <span class="ui">Contabilidad → Configuración → Caja y bancos</span>.</p></div>
+  <h3 id="contar-caja">Contar la caja</h3>
+  <ol class="pasos">
+    <li>En <span class="ui">Caja y bancos</span> toca <span class="ui">Contar la caja</span>. La app muestra cuánto debería haber.</li>
+    <li>Cuenta billetes y monedas y escribe el total (incluido el fondo para vueltas).</li>
+    <li>La app dice si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>. Toca <span class="ui">Revisar</span> y <span class="ui">Guardar conteo</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> si hay diferencia queda registrada sola como sobrante o faltante, y la caja queda en lo que contaste. Si crees que falta anotar un ingreso o un gasto, anótalo <b>antes</b> de guardar el conteo.</div>
   <div class="aviso nota"><strong>Comprobantes privados</strong><p>Foto (JPG, PNG, WEBP, HEIC) o PDF de hasta 10 MB. Solo los ven la administración y quien los subió. Si el archivo no se pudo subir, el registro igual queda guardado y la app te avisa para adjuntarlo de nuevo desde el detalle.</p></div>
   <div class="aviso ojo"><strong>Bueno saber</strong><ul>
     <li>Un operador solo ve y edita lo que él registró, y no puede eliminar.</li>
@@ -1021,6 +1050,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Cuadre:</b> totales por método de pago y por producto. Ojo: suma <b>todo el evento</b> (todos los días y todos los vendedores).</li>
     <li><b>Resumen:</b> unidades vendidas, ventas y gastos. La administración ve la <b>utilidad estimada</b> = ventas − costo estimado de lo vendido − gastos. Si los productos no tienen costo confirmado, dice «Sin calcular».</li>
     <li>Al terminar la feria, la administración toca <span class="ui">Cerrar evento</span>: ya no se aceptan ventas. Se puede reabrir.</li>
+    <li><b>Si hubo ventas o gastos en efectivo, hay que contar la plata para cerrar.</b> La app muestra cuánto debió dejar la feria (ventas en efectivo menos gastos pagados en efectivo) y pide dos datos: la <b>base con la que empezaste</b> (la plata para vueltas que llevaste) y el <b>efectivo que contaste</b> al terminar, con la base incluida. Dice al instante si cuadra, sobra o falta, y la diferencia queda registrada. El resultado se ve después en <span class="ui">Cuadre</span>.</li>
+    <li>No deja cerrar si en ese dispositivo hay ventas sin enviar. Si reabres la feria, el conteo se borra y hay que contar de nuevo al cerrarla.</li>
   </ul>
   <h3>Si algo sale mal</h3>
   <div class="tabla"><table>
@@ -1035,7 +1066,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>No borres los datos del navegador ni desinstales la app</b> si hay ventas pendientes: solo están en ese celular.</li>
     <li><b>No cambies los precios del evento durante la feria:</b> las ventas pendientes con el precio anterior serán rechazadas. «Reintentar» envía el mismo precio, así que volverá a fallar.</li>
     <li>Si cierras sesión con pendientes, la app avisa. Se envían cuando vuelvas a entrar con la misma cuenta.</li>
-    <li>Los gastos de feria no llevan foto de comprobante y su fecha siempre es hoy.</li>
+    <li>Los gastos de feria no llevan foto de comprobante. Su fecha es la del día que estás cargando: hoy, salvo que elijas un día anterior.</li>
     <li>La app deja vender en un evento «Planeado» (sin iniciar); solo bloquea los cerrados.</li>
   </ul></div>
 </section>
@@ -1088,7 +1119,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <tbody>
       <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
-      <tr><td><b>Libros</b></td><td>Balance de prueba y auxiliar por cuenta o por tercero.</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, y caja y bancos (saldos y movimientos, solo para consultar).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
       <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto; cerrar el mes.</td></tr>
     </tbody>
@@ -1215,7 +1246,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li><b>La noche antes, con internet:</b> crea el evento, revisa <span class="ui">Precios</span>, toca <span class="ui">Iniciar evento</span>. En el celular de quien vende, abre el evento y verifica «Listo sin conexión».</li>
       <li><b>En la feria:</b> toca los productos, elige el método de pago y <span class="ui">Cobrar</span>. Anota el hielo o el transporte en <span class="ui">Gastos</span>. Sin señal, todo queda pendiente en el celular.</li>
       <li><b>Al volver la señal:</b> espera a que el indicador diga «Guardado». Si algo dice «Falló», lee el motivo y decide.</li>
-      <li><b>Al cerrar:</b> abre <span class="ui">Cuadre</span> y compara el total por método con el efectivo y las transferencias que recibiste. Luego <span class="ui">Cerrar evento</span>.</li>
+      <li><b>Al cerrar:</b> abre <span class="ui">Cuadre</span> y compara el total por método con las transferencias que recibiste. Luego <span class="ui">Cerrar evento</span>: escribe la base con la que empezaste y el efectivo que contaste, y la app te dice si cuadra.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> las unidades descontadas del inventario, las ventas como ingresos en Ingresos y gastos, los gastos del evento registrados y la feria en Informes (canal «Ferias» y ranking «Por evento»).</div>
   </article>

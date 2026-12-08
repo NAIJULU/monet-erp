@@ -20,6 +20,15 @@ export interface EventoLocal {
   nota: string | null
 }
 
+/** El conteo de efectivo con el que se cerró la feria. */
+export interface ArqueoEvento {
+  base: number
+  esperado: number
+  contado: number
+  diferencia: number
+  nota: string | null
+}
+
 export interface PaqueteEvento {
   clave: string // `${usuarioId}:${eventoId}`
   usuarioId: string
@@ -30,6 +39,8 @@ export interface PaqueteEvento {
   categorias: { id: number; nombre: string }[]
   ventas: VentaEvento[]
   gastos: GastoEvento[]
+  /** Solo si la feria se cerró contando efectivo. */
+  arqueo?: ArqueoEvento | null
   preparadoEn: string
 }
 

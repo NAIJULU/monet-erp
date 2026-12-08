@@ -334,7 +334,7 @@ Común a todas las fases:
 
 **Alcance.** Cuentas de tesorería; saldos; consignación caja → banco con foto del soporte; alerta de efectivo sin consignar en Inicio; arqueo al cerrar una feria. Las ventas de feria sin conexión entran a la caja de ferias al sincronizar, con su fecha real.
 
-**Migración.** `…_cont_f2_tesoreria.sql`. **Archivos.** `src/lib/tesoreria.ts` y prueba · `src/lib/queries/tesoreria.ts` · `src/features/finanzas/{CajaYBancos,FormularioConsignacion}.tsx` · `src/features/ferias/DetalleEvento.tsx` (arqueo) · `src/features/inicio/Inicio.tsx` · `supabase/tests/tesoreria.test.sql`.
+**Migración.** `20261210090000_cont_f2_tesoreria.sql`. **Archivos.** `src/lib/tesoreria.ts` y prueba · `src/lib/queries/tesoreria.ts` · `src/features/tesoreria/*` · `src/features/ferias/{DetalleEvento,CerrarEvento}.tsx` (arqueo) · `src/features/inicio/Inicio.tsx` · `supabase/tests/tesoreria.test.sql`.
 
 | CA | Dado / Cuando / Entonces | Prueba |
 |---|---|---|
@@ -343,6 +343,26 @@ Común a todas las fases:
 | 2.3 (R16) | Dado efectivo en caja con más de `dias_max_efectivo` días sin consignar, cuando se abre Inicio, entonces aparece la alerta con el valor. | unit:tes-01 · ui:tes-01 |
 | 2.4 (R15) | Dada una venta de feria hecha sin conexión, cuando sincroniza después, entonces entra a caja con la fecha de la venta; y si ese periodo ya cerró, entonces queda en "Por contabilizar" sin rechazar la venta. | db:tes-03 |
 | 2.5 (R16) | Dado un arqueo con diferencia, cuando se confirma, entonces se registra el sobrante o el faltante. | db:tes-04 |
+
+**Estado: ejecutada el 2026-12-08.** `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/tesoreria.test.sql` (db:tes-01 a 04), `src/lib/tesoreria.test.ts` (unit:tes-01) y `scripts/probar-ui.mjs` (ui:tes-01 a 04).
+
+**Decisiones del dueño para esta fase:** una caja menor y un banco; la operadora con permiso de Finanzas ve **solo la caja** y registra consignaciones; aviso de efectivo sin consignar a los **3 días** (editable); hay un **fondo fijo** de caja (editable, arranca en $0) que no cuenta para el aviso; al cerrar una feria, contar el efectivo es **obligatorio si hubo efectivo**.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| No hay "caja de ferias": las ventas de feria en efectivo entran a la caja menor (la caja por defecto). | El negocio tiene una sola caja. |
+| Las pantallas viven en `src/features/tesoreria/` (`CajaYBancos`, `MovimientosCuenta`, `FormularioConsignacion`, `FormularioArqueo`, `DetalleTraslado`) y el cierre de feria en `src/features/ferias/CerrarEvento.tsx`. | Las usan Finanzas (pestaña "Caja y bancos"), Contabilidad › Libros (solo lectura) y Ferias. |
+| Tablas `traslados_tesoreria` y `arqueos_caja`, que solo se escriben por RPC (`registrar_traslado`, `anular_traslado`, `registrar_arqueo`, `cerrar_evento`). Tipos de comprobante `TR` y `AJ`; eventos `traslado_tesoreria`, `sobrante_caja` (crédito 429505) y `faltante_caja` (débito 539595). | Idempotencia con `client_uuid` y reglas en la base. |
+| Una consignación o un conteo que no logra contabilizarse (mes cerrado) **se rechaza completo**; no queda en "Por contabilizar". | Un traslado sin comprobante dejaría los saldos mal. El conteo además se rechaza si hay registros por contabilizar, porque la diferencia sería falsa. |
+| Índice único en `cuentas_tesoreria(cuenta_id)`: cada caja o banco con su propia cuenta contable. | El saldo sale del mayor; dos cajas en la misma cuenta se mezclarían. |
+| `ajustes_contables.dias_max_efectivo` (3) y `fondo_caja` (0). El aviso es `max(0, saldo antes del corte − salidas desde el corte − fondo)`: lo más viejo sale primero. | Decisión del dueño; evita avisar por el fondo para vueltas. |
+| `cerrar_evento` guarda el conteo y cierra en una transacción; un `update` directo a `cerrado` se rechaza si hubo efectivo y no hay conteo; reabrir la feria borra el conteo y reversa su ajuste. El conteo descuenta la **base** con la que se empezó. | CA 2.5 y decisión del dueño. "Otro" no cuenta como efectivo. |
+| `armar_evento` pasa a ser un despachador (la de la fase 1 queda como `armar_evento_f1`) y `reiniciar_contabilidad` lee de `privado.hechos_contables`. | Cada fase agrega su rama sin reescribir la anterior. |
+| Quien ve la contabilidad puede abrir los soportes del bucket `comprobantes`. | La contadora no podía ver la foto de la consignación. |
+
+**Al desplegar:** aplicar la migración **antes** de publicar la app. No hay función que redesplegar. Pendiente del negocio: escribir el valor real del fondo de caja en Contabilidad › Configuración › Caja y bancos.
 
 ### Fase 3 — Proveedores, compras y soportes (R2, R5, R6-escalón 1, R9, R10, R11, R22)
 

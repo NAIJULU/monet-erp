@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GastoEvento, VentaEvento, VentaParaFinanzas } from '@/lib/ferias'
 import { baseLocal, clavePaquete, type EventoLocal, type PaqueteEvento, type ProductoEvento } from '@/lib/offline/db'
 import { supabase } from '@/lib/supabase'
+import type { EfectivoEvento } from '@/lib/tesoreria'
 import { num, uno } from './normalizar'
 
 export const CLAVES_FERIAS = {
   todo: ['ferias'] as const,
   eventos: ['ferias', 'eventos'] as const,
   paquete: (id: number) => ['ferias', 'paquete', id] as const,
+  efectivo: (id: number) => ['ferias', 'efectivo', id] as const,
   finanzas: (desde: string, hasta: string) => ['ferias', 'finanzas', desde, hasta] as const,
 }
 
@@ -59,7 +61,7 @@ const aGasto = (g: any): GastoEvento => ({
  * está en la cola local no se toca.
  */
 export async function prepararPaquete(usuarioId: string, eventoId: number): Promise<PaqueteEvento> {
-  const [evento, productos, metodos, categorias, ventas, gastos] = await Promise.all([
+  const [evento, productos, metodos, categorias, ventas, gastos, arqueo] = await Promise.all([
     supabase.from('eventos').select(SELECT_EVENTO).eq('id', eventoId).single(),
     supabase.from('evento_productos').select('presentacion_id, precio_unitario, presentaciones(nombre, activo, productos(nombre))').eq('evento_id', eventoId),
     supabase.from('metodos_pago').select('id, nombre, activo, orden').order('orden'),
@@ -74,8 +76,9 @@ export async function prepararPaquete(usuarioId: string, eventoId: number): Prom
       .select('id, evento_id, concepto, valor, categoria_id, metodo_pago_id, fecha, client_uuid')
       .eq('evento_id', eventoId)
       .eq('tipo', 'gasto'),
+    supabase.from('arqueos_caja').select('base, esperado, contado, diferencia, nota').eq('evento_id', eventoId).maybeSingle(),
   ])
-  for (const r of [evento, productos, metodos, categorias, ventas, gastos]) if (r.error) throw r.error
+  for (const r of [evento, productos, metodos, categorias, ventas, gastos, arqueo]) if (r.error) throw r.error
 
   const paquete: PaqueteEvento = {
     clave: clavePaquete(usuarioId, eventoId),
@@ -99,6 +102,15 @@ export async function prepararPaquete(usuarioId: string, eventoId: number): Prom
     categorias: (categorias.data ?? []).filter((c) => c.activo).map(({ id, nombre }) => ({ id, nombre })),
     ventas: (ventas.data ?? []).map(aVenta),
     gastos: (gastos.data ?? []).map(aGasto),
+    arqueo: arqueo.data
+      ? {
+          base: num(arqueo.data.base) ?? 0,
+          esperado: num(arqueo.data.esperado) ?? 0,
+          contado: num(arqueo.data.contado) ?? 0,
+          diferencia: num(arqueo.data.diferencia) ?? 0,
+          nota: arqueo.data.nota,
+        }
+      : null,
     preparadoEn: new Date().toISOString(),
   }
   await baseLocal.paquetes.put(paquete)
@@ -140,7 +152,61 @@ export function useActualizarEvento() {
       const { error } = await supabase.from('eventos').update(d).eq('id', id)
       if (error) throw error
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: CLAVES_FERIAS.todo }),
+    // Reabrir una feria deshace su conteo de efectivo: cambian los saldos y los libros.
+    onSuccess: () => Promise.all(['ferias', 'tesoreria', 'contabilidad', 'inicio'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
+
+/** Cuánto efectivo debería haber dejado la feria (ventas menos gastos pagados en efectivo). */
+export function useEfectivoEvento(eventoId: number, habilitado: boolean) {
+  return useQuery({
+    queryKey: CLAVES_FERIAS.efectivo(eventoId),
+    enabled: habilitado && Number.isFinite(eventoId),
+    // Siempre fresco: mientras se cuenta la plata pueden llegar ventas de otro celular.
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('efectivo_evento', { p_evento_id: eventoId })
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const e = data as any
+      return {
+        cuenta_tesoreria_id: e.cuenta_tesoreria_id ?? null,
+        ventas: num(e.ventas) ?? 0,
+        gastos: num(e.gastos) ?? 0,
+        esperado: num(e.esperado) ?? 0,
+        hubo: Boolean(e.hubo),
+      } satisfies EfectivoEvento
+    },
+  })
+}
+
+/** Cierra la feria; si hubo efectivo, guarda el conteo en el mismo paso. */
+export function useCerrarEvento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (d: {
+      eventoId: number
+      contado: number | null
+      base: number
+      nota: string | null
+      esperado: number | null
+      clientUuid: string
+    }) => {
+      const { data, error } = await supabase.rpc('cerrar_evento', {
+        p_evento_id: d.eventoId,
+        p_contado: d.contado,
+        p_base: d.base,
+        p_nota: d.nota,
+        p_esperado: d.esperado,
+        p_client_uuid: d.clientUuid,
+      })
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const r = (data ?? {}) as any
+      return { diferencia: r.arqueo_id == null ? null : (num(r.diferencia) ?? 0) }
+    },
+    onSuccess: () => Promise.all(['ferias', 'tesoreria', 'contabilidad', 'inicio'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   })
 }
 
@@ -170,7 +236,8 @@ export function useAnularVenta() {
       const { error } = await supabase.from('evento_ventas').delete().in('id', ids)
       if (error) throw error
     },
-    onSuccess: () => Promise.all(['ferias', 'inventario', 'finanzas'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+    onSuccess: () =>
+      Promise.all(['ferias', 'inventario', 'finanzas', 'tesoreria', 'contabilidad'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   })
 }
 

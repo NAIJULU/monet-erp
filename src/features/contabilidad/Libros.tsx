@@ -13,6 +13,7 @@ import { rangoPeriodo } from '@/lib/finanzas'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { useAuxiliar, useBalancePrueba, useCuentas, useTerceros } from '@/lib/queries/contabilidad'
 import { cn } from '@/lib/utils'
+import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
 import { Pastillas } from './Pastillas'
 import { SelectorCuenta } from './SelectorCuenta'
 
@@ -22,7 +23,7 @@ const pesos = (n: number | null) => (n ? formatoPesos(n) : '')
 export function Libros() {
   const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
   const [rango, setRango] = useState(rangoPeriodo('mes'))
-  const [libro, setLibro] = useState<'balance' | 'auxiliar'>('balance')
+  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja'>('balance')
   const [cuentaId, setCuentaId] = useState<number | null>(null)
   const [terceroId, setTerceroId] = useState<number | null>(null)
 
@@ -34,25 +35,30 @@ export function Libros() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SelectorPeriodo
-        opciones={['mes', 'mes_anterior', 'personalizado']}
-        periodo={periodo}
-        rango={rango}
-        alCambiar={(p, r) => {
-          setPeriodo(p)
-          setRango(r)
-        }}
-      />
       <Pastillas
         etiqueta="Libro"
         opciones={[
           ['balance', 'Balance de prueba'],
           ['auxiliar', 'Auxiliar por cuenta o tercero'],
+          ['caja', 'Caja y bancos'],
         ]}
         valor={libro}
         alCambiar={setLibro}
       />
-      {libro === 'balance' ? (
+      {libro !== 'caja' && (
+        <SelectorPeriodo
+          opciones={['mes', 'mes_anterior', 'personalizado']}
+          periodo={periodo}
+          rango={rango}
+          alCambiar={(p, r) => {
+            setPeriodo(p)
+            setRango(r)
+          }}
+        />
+      )}
+      {libro === 'caja' ? (
+        <CajaYBancos soloLectura />
+      ) : libro === 'balance' ? (
         <BalancePrueba desde={rango.desde} hasta={rango.hasta} alAbrirCuenta={abrirCuenta} />
       ) : (
         <Auxiliar

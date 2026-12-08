@@ -53,6 +53,19 @@ export function useMovimientosFinancieros(desde: string, hasta: string, habilita
   })
 }
 
+/** Un registro por su número, para abrirlo desde otra pantalla (caja y bancos). */
+export function useMovimientoFinanciero(id: number | null) {
+  return useQuery({
+    queryKey: ['finanzas', 'uno', id] as const,
+    enabled: id !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('movimientos_financieros').select(SELECT).eq('id', id!).maybeSingle()
+      if (error) throw error
+      return data ? aMovimiento(data) : null
+    },
+  })
+}
+
 export function usePagosPedido(pedidoId: number, habilitado: boolean) {
   return useQuery({
     queryKey: CLAVES_FINANZAS.pedido(pedidoId),
@@ -105,10 +118,15 @@ export function useMetodosPago() {
 
 function useInvalidarFinanzas() {
   const qc = useQueryClient()
-  return () => Promise.all([qc.invalidateQueries({ queryKey: CLAVES_FINANZAS.todo }), qc.invalidateQueries({ queryKey: ['inicio'] })])
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: CLAVES_FINANZAS.todo }),
+      qc.invalidateQueries({ queryKey: ['inicio'] }),
+      qc.invalidateQueries({ queryKey: ['tesoreria'] }),
+    ])
 }
 
-async function subirComprobante(archivo: File): Promise<string> {
+export async function subirComprobante(archivo: File): Promise<string> {
   const { data: usuario } = await supabase.auth.getUser()
   if (!usuario.user) throw new Error('Inicia sesión de nuevo.')
   const ruta = rutaComprobante(usuario.user.id, archivo)

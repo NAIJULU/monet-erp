@@ -11,7 +11,7 @@ export function useSincronizacionFeria(usuarioId: string | undefined) {
     const correr = async () => {
       const n = await sincronizar(usuarioId)
       if (n > 0 && activo) {
-        await Promise.all(['ferias', 'inventario', 'finanzas', 'inicio'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+        await Promise.all(['ferias', 'inventario', 'finanzas', 'inicio', 'tesoreria'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
       }
     }
     recuperarEnvios(usuarioId).then(correr)

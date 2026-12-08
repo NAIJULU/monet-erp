@@ -24,6 +24,8 @@ import { esAdmin, tienePermiso } from '@/lib/permisos'
 import { useCatalogo } from '@/lib/queries/catalogo'
 import { useActualizarEvento, useActualizarPaquete } from '@/lib/queries/ferias'
 import { cn } from '@/lib/utils'
+import { ResultadoConteo } from '@/features/tesoreria/FormularioArqueo'
+import { CerrarEvento } from './CerrarEvento'
 import { FormularioEvento } from './FormularioEvento'
 import { GastosEvento } from './GastosEvento'
 import { PreciosEvento } from './PreciosEvento'
@@ -47,7 +49,8 @@ export function DetalleEvento() {
   const cambiarEstado = useActualizarEvento()
   const [editando, setEditando] = useState(false)
   const [editandoPrecios, setEditandoPrecios] = useState(false)
-  const [estadoNuevo, setEstadoNuevo] = useState<'en_curso' | 'cerrado' | 'planeado' | null>(null)
+  const [estadoNuevo, setEstadoNuevo] = useState<'en_curso' | 'planeado' | null>(null)
+  const [cerrando, setCerrando] = useState(false)
   // Fecha elegida a mano para cargar ventas y gastos de un día anterior; null = hoy.
   const [fechaElegida, setFechaElegida] = useState<string | null>(null)
 
@@ -249,6 +252,21 @@ export function DetalleEvento() {
                   </ul>
                   <p className="mt-1 text-xs text-muted-foreground">Úsalo para cuadrar la caja al cerrar el día.</p>
                 </div>
+                {paquete.arqueo && (
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold">Conteo de efectivo al cerrar</h3>
+                    <dl className="mb-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 rounded-xl border border-border p-3 text-sm">
+                      <dt className="text-muted-foreground">Base con la que se empezó</dt>
+                      <dd className="text-right tabular-nums">{formatoPesos(paquete.arqueo.base)}</dd>
+                      <dt className="text-muted-foreground">La feria debió dejar</dt>
+                      <dd className="text-right tabular-nums">{formatoPesos(paquete.arqueo.esperado)}</dd>
+                      <dt className="text-muted-foreground">Efectivo contado</dt>
+                      <dd className="text-right font-semibold tabular-nums">{formatoPesos(paquete.arqueo.contado)}</dd>
+                    </dl>
+                    <ResultadoConteo diferencia={paquete.arqueo.diferencia} className="text-sm" />
+                    {paquete.arqueo.nota && <p className="mt-1 text-xs text-muted-foreground">{paquete.arqueo.nota}</p>}
+                  </div>
+                )}
                 <div>
                   <h3 className="mb-2 text-sm font-semibold">Por producto</h3>
                   <ul className="divide-y divide-border rounded-xl border border-border text-sm">
@@ -298,7 +316,7 @@ export function DetalleEvento() {
           <CardContent className="flex flex-wrap gap-2">
             {evento.estado === 'planeado' && <Button onClick={() => setEstadoNuevo('en_curso')}>Iniciar evento</Button>}
             {evento.estado === 'en_curso' && (
-              <Button variant="outline" onClick={() => setEstadoNuevo('cerrado')}>
+              <Button variant="outline" onClick={() => setCerrando(true)}>
                 Cerrar evento
               </Button>
             )}
@@ -313,17 +331,17 @@ export function DetalleEvento() {
 
       <FormularioEvento abierta={editando} alCambiar={setEditando} evento={evento} />
       <PreciosEvento abierta={editandoPrecios} alCambiar={setEditandoPrecios} eventoId={eventoId} actuales={productos} />
+      <CerrarEvento abierta={cerrando} alCambiar={setCerrando} eventoId={eventoId} sinEnviar={pendientesEvento} />
       <ConfirmarAccion
         abierta={estadoNuevo !== null}
         alCambiar={(v) => !v && setEstadoNuevo(null)}
-        titulo={estadoNuevo === 'cerrado' ? '¿Cerrar el evento?' : estadoNuevo === 'en_curso' && cerrado ? '¿Reabrir el evento?' : '¿Iniciar el evento?'}
+        titulo={cerrado ? '¿Reabrir el evento?' : '¿Iniciar el evento?'}
         descripcion={
-          estadoNuevo === 'cerrado'
-            ? `Ya no se aceptarán ventas. Las que estén sin enviar en algún celular serán rechazadas y quedarán para revisión.${pendientesEvento > 0 ? ` En este dispositivo hay ${pendientesEvento} sin enviar.` : ''}`
+          cerrado && paquete.arqueo
+            ? 'El evento quedará en curso y se podrán registrar ventas. El conteo de efectivo se borra: al cerrarlo otra vez hay que volver a contar.'
             : 'El evento quedará en curso y se podrán registrar ventas.'
         }
-        textoConfirmar={estadoNuevo === 'cerrado' ? 'Cerrar evento' : 'Confirmar'}
-        peligrosa={estadoNuevo === 'cerrado'}
+        textoConfirmar="Confirmar"
         pendiente={cambiarEstado.isPending}
         error={cambiarEstado.isError ? mensajeError(cambiarEstado.error) : null}
         alConfirmar={() =>
