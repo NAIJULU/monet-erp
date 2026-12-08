@@ -46,7 +46,7 @@ export function usePerfiles(habilitado = true) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('perfiles')
-        .select('id, nombre, correo, rol, activo, cliente_id, perm_produccion, perm_inventario, perm_pedidos, perm_finanzas, perm_ferias')
+        .select('id, nombre, correo, rol, activo, cliente_id, perm_produccion, perm_inventario, perm_pedidos, perm_finanzas, perm_ferias, perm_contabilidad')
         .order('nombre')
       if (error) throw error
       return (data ?? []) as Perfil[]

@@ -310,6 +310,26 @@ Común a todas las fases:
 | 1.10 (R23, N9, N21, N23) | Dado un pedido, cuando pasa a entregado, entonces se reconoce el ingreso contra clientes; y cuando después se cobra, entonces solo baja la cuenta por cobrar. | db:cont-10 |
 | 1.11 | Dada la operadora sin `perm_contabilidad`, cuando abre la app, entonces no ve la sección Contabilidad ni débitos o créditos en ninguna pantalla. | ui:cont-03 |
 
+**Estado: ejecutada el 2026-12-08.** `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Cada CA tiene su prueba con el identificador de la tabla (`supabase/tests/contabilidad.test.sql`, `src/lib/contabilidad.test.ts`, `scripts/probar-ui.mjs`).
+
+**Lo que cambió frente a lo planeado** (decisiones tomadas al ejecutar, con el dueño: la SAS arranca el 1 de febrero de 2027, hay un banco y una caja menor, y debe ser lo más fácil posible de manejar):
+
+| Cambio | Por qué |
+|---|---|
+| **Modo práctica / oficial** (nuevo): `ajustes_contables.estado` y `reiniciar_contabilidad(fecha, oficial)`. En práctica se contabiliza todo para ensayar; al iniciar la oficial se borran los comprobantes de ensayo, se vuelve a contabilizar desde la fecha de constitución y ya no se puede reiniciar. | Tener la contabilidad lista y probada antes de la constitución, sin ensuciar los libros oficiales (D17). |
+| `reabrir_periodo` (nuevo), solo administración. | Corregir un mes cerrado por error sin tocar la base. |
+| `cuentas_tesoreria` y `metodos_pago.cuenta_tesoreria_id` se **adelantaron** de la fase 2, con "Caja menor (efectivo)" y "Banco". El catálogo provisional lleva una sola caja (110505) y un banco (111005), sin 110510 ni 112005. | La fase 1 ya necesita saber a qué caja o banco entra cada pago; el negocio tiene un banco y una caja menor. |
+| Caja por defecto (`ajustes_contables.cuenta_tesoreria_defecto_id`) para ventas de feria y registros sin método de pago. | Que nada se quede sin contabilizar por un dato que la operadora no tiene por qué dar. |
+| Tabla `eventos_contables` (nueva): nombre y tipo de comprobante de cada hecho. | La matriz se muestra y se edita con nombres legibles. |
+| Cada cliente crea su tercero solo (`clientes.tercero_id`). | Sin doble digitación; el documento se completa después en Terceros. |
+| `categorias_finanzas.uso` (`libre`, `cobro_pedido`, `venta_feria`). El pago de un pedido **exige elegir el pedido**; un pago de cliente sin pedido se rechaza con un mensaje que lo explica. | CA 1.9 y 1.10: la cuenta por cobrar se baja al cliente correcto. |
+| Asignar una cuenta en "A qué cuenta va cada cosa" **reintenta la cola** en el mismo paso. | Un solo gesto resuelve lo pendiente. |
+| El "mayor" se entrega como auxiliar por cuenta (con saldo anterior y saldo corrido). | Mismo contenido, una sola pantalla. |
+| Terceros vive dentro de Contabilidad (`src/features/contabilidad/`), no en `src/features/terceros/`; `Periodos` está en `Configuracion.tsx` y se añadieron `Mapeo`, `CajaYBancos`, `SelectorCuenta` y `Pastillas`. | Menos secciones en el menú. |
+| **Se difieren a su fase:** `rubros_ef` (fase 7), `perm_compras` y los datos tributarios de terceros (fase 3), `categorias_finanzas.tratamiento` (fase 4), `comprobantes.soporte_path` (fase 5), vigencia y condición en `reglas_contables` (fase 6). | No se usan todavía; son migraciones aditivas. |
+
+**Al desplegar:** aplicar las dos migraciones (`npx supabase db push`) **antes** de publicar la app, y volver a desplegar la función `gestionar-usuarios`. Pendiente del negocio: el método de pago "Otro" queda sin caja ni banco a propósito (lo que se registre con él aparece en "Por contabilizar" hasta asignarlo).
+
 ### Fase 2 — Caja y bancos (R15, R16)
 
 **Alcance.** Cuentas de tesorería; saldos; consignación caja → banco con foto del soporte; alerta de efectivo sin consignar en Inicio; arqueo al cerrar una feria. Las ventas de feria sin conexión entran a la caja de ferias al sincronizar, con su fecha real.

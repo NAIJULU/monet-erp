@@ -75,6 +75,8 @@ export interface Categoria {
   nombre: string
   tipo: TipoFinanciero
   activo: boolean
+  /** 'cobro_pedido' exige el pedido; 'venta_feria' se contabiliza sola y no se registra a mano. */
+  uso: 'libre' | 'cobro_pedido' | 'venta_feria'
 }
 
 export function useCategorias() {
@@ -82,7 +84,7 @@ export function useCategorias() {
     queryKey: CLAVES_FINANZAS.categorias,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('categorias_finanzas').select('id, nombre, tipo, activo').order('nombre')
+      const { data, error } = await supabase.from('categorias_finanzas').select('id, nombre, tipo, activo, uso').order('nombre')
       if (error) throw error
       return (data ?? []) as Categoria[]
     },

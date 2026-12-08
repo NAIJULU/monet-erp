@@ -27,6 +27,7 @@ const Finanzas = perezoso(() => import('@/features/finanzas/Finanzas'), 'Finanza
 const Ferias = perezoso(() => import('@/features/ferias/Ferias'), 'Ferias')
 const DetalleEvento = perezoso(() => import('@/features/ferias/DetalleEvento'), 'DetalleEvento')
 const Informes = perezoso(() => import('@/features/informes/Informes'), 'Informes')
+const Contabilidad = perezoso(() => import('@/features/contabilidad/Contabilidad'), 'Contabilidad')
 const Ajustes = perezoso(() => import('@/features/ajustes/Ajustes'), 'Ajustes')
 const PortalPedidos = perezoso(() => import('@/features/portal/PortalPedidos'), 'PortalPedidos')
 const PortalNuevo = perezoso(() => import('@/features/portal/PortalNuevo'), 'PortalNuevo')
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
               { path: 'clientes', element: <Guardia seccion="clientes"><Clientes /></Guardia> },
               { path: 'clientes/:clienteId', element: <Guardia seccion="clientes"><DetalleCliente /></Guardia> },
               { path: 'informes', element: <Guardia seccion="informes"><Informes /></Guardia> },
+              { path: 'contabilidad', element: <Guardia seccion="contabilidad"><Contabilidad /></Guardia> },
               { path: 'ajustes', element: <Guardia seccion="ajustes"><Ajustes /></Guardia> },
               { path: 'portal', element: <Guardia seccion="portal"><PortalPedidos /></Guardia> },
               { path: 'portal/nuevo', element: <Guardia seccion="portal-nuevo"><PortalNuevo /></Guardia> },
