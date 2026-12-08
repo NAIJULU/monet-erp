@@ -385,6 +385,29 @@ Común a todas las fases:
 | 3.9 (N14) | Dado un IVA no descontable, cuando se confirma la compra, entonces se suma al costo del ítem. | db:com-07 |
 | 3.10 (R6) | Dado un proveedor ya usado, cuando se inicia otra compra, entonces se ofrecen sus ítems y el último precio. | ui:com-03 |
 
+**Estado: entrega 3a ejecutada el 2026-12-08** (proveedores y compras completas: CA 3.1, 3.8 y 3.10). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/compras.test.sql` (db:com-01, 06 y 10 a 15), `src/lib/compras.test.ts` (unit:com-10 a 12) y `scripts/probar-ui.mjs` (ui:com-01, 03, 10, 11 y 12). **La entrega 3b (impuestos y avisos) está pendiente:** CA 3.2 a 3.7 y 3.9.
+
+**Decisiones del dueño para esta fase:** dos entregas (3a compras, 3b impuestos); el régimen tributario queda "por definir"; **sí se compra a crédito** (la compra puede quedar por pagar y se paga después, por partes); **insumos y empaques solo por Compras** (dejan de ofrecerse al registrar un gasto; los gastos viejos no se tocan); la "entrada" suelta de inventario queda solo para la administración.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| En la 3a **no hay tarifas ni cálculos de impuestos**: el valor de cada ítem es lo pagado con IVA incluido y va al costo. Queda `tipo_soporte` y el total pagado para desglosar después sin migrar datos. | El régimen no está definido; coherente con C-9. |
+| Una sola migración, `20261211090000_cont_f3_compras.sql`. La de impuestos llega con la 3b. | Se entrega en dos partes. |
+| Tablas `compras`, `compra_lineas` y `compra_pagos` (solo se escriben por RPC) y `movimientos_inventario.compra_id`. El pago vive en su propia tabla y se muestra en Ingresos y gastos como fila de solo lectura sumada a Gastos. | Pagos parciales y compras a crédito; mismo patrón de las ventas de feria. |
+| Permiso nuevo `perm_compras`. Quien lo tiene ve **todas** las compras; la contadora las lee. | El pago lo puede registrar otra persona. |
+| Tipo de comprobante `CO`; eventos `compra` (débito inventario o gasto, crédito 220505 Proveedores con tercero) y `pago_compra` (`CE`: débito 220505, crédito caja o banco). Origen de cuenta nuevo `insumo_inventario`: la cuenta del insumo o, si no tiene, 140505 (ingredientes) o 145505 (empaques). | La compra de contado es compra más pago inmediato; así el saldo por proveedor sale siempre igual. |
+| No hay edición: se anula con motivo (administración o contabilidad) y se registra de nuevo ("Usar como base de una compra nueva"). Anular reversa los comprobantes, anula los pagos y saca el inventario con un ajuste, aunque quede en negativo. En un mes cerrado se rechaza. | CA 3.8 y regla D4. |
+| El costo del insumo **no cambia solo**: en el insumo se muestra "Última compra" y la administración la acepta con un botón. | El costeo por capas es la fase 4. |
+| `categorias_finanzas.uso = 'compra'` (Insumos y Empaques). La base rechaza un gasto nuevo con ese uso **solo si no es de feria**; en ferias se ocultan del formulario, pero no se rechazan. | Hay celulares con la app en caché y ventas sin conexión; el gasto de feria cuenta para el cuadre de efectivo. |
+| RPC de lectura que el plan no nombraba: `lista_compras`, `detalle_compra`, `saldos_proveedores`, `items_de_proveedor`, `ultimos_precios_insumos` y `pagos_compras`. Además `crear_proveedor` y `crear_insumo_compra` para crear sin salir de la compra. | Los saldos y los últimos precios salen de las tablas operativas, no del mayor, y respetan el permiso. `proveedor_items` queda para la fase 5. |
+| Si el insumo no tenía unidad de inventario, la primera compra la fija; después nunca la cambia. | Sin unidad no se puede llevar la existencia. |
+| En el menú, Compras va **después de Finanzas** (en el celular queda dentro de "Más"). | No cambiar la barra de abajo que la operadora ya conoce. |
+| Faltan en la 3a los ítems de tipo **activo** (congelador) y la pantalla Impuestos. | Son de la 3b (CA 3.7). |
+
+**Al desplegar:** aplicar la migración **antes** de publicar la app (la app ya lee `perm_compras`) y **volver a desplegar la función `gestionar-usuarios`**. Riesgos conocidos: una compra en efectivo hecha en plena feria no entra al cuadre de esa feria; mientras haya algo "Por contabilizar", "Contar la caja" sigue bloqueado; un pago posterior al inicio de la contabilidad oficial de una compra anterior a ese inicio debita 220505 sin que la compra lo haya acreditado (revisarlo con la contadora al arrancar).
+
 ### Fase 4 — Inventario valorizado y costos (R2, R7, R8, T1)
 
 **Alcance.** Capas PEPS creadas por compra, producción y apertura; consumo por producción, venta, merma y conteo; costo de producción y costo de ventas; kardex valorizado e inventario a una fecha; tratamiento de indirectos por parámetro; actualización automática del costo de referencia.

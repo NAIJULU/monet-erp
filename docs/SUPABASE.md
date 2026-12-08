@@ -36,6 +36,7 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `20261209090000_cont_f1_motor.sql` | Contabilidad, fase 1: catálogo de cuentas, terceros, caja y bancos, periodos, comprobantes inmutables que siempre cuadran, matriz de contabilización, cola «por contabilizar», rol `contador` (solo lectura) y permiso `perm_contabilidad` |
 | `20261209090100_cont_f1_semilla.sql` | Catálogo de cuentas provisional, caja menor y banco, reglas de la matriz y la cuenta de cada categoría, método de pago y producto. La contabilidad nace **en práctica** |
 | `20261210090000_cont_f2_tesoreria.sql` | Contabilidad, fase 2: saldos y movimientos de caja y bancos sacados del mayor, consignación caja → banco con soporte (`registrar_traslado`), conteo de caja con sobrante o faltante (`registrar_arqueo`), cierre de feria con conteo de efectivo (`cerrar_evento`), días máximos de efectivo y fondo de caja. Cada caja o banco exige su propia cuenta contable |
+| `20261211090000_cont_f3_compras.sql` | Contabilidad, fase 3a: compras a proveedores (`compras`, `compra_lineas`, `compra_pagos`) que entran al inventario, quedan por pagar o pagadas y se contabilizan solas (`registrar_compra`, `registrar_pago_compra`, `anular_compra`, `anular_pago_compra`), permiso `perm_compras`, cuentas de inventario para insumos y empaques, Insumos y Empaques pasan a registrarse solo por Compras y la entrada suelta de inventario queda solo para la administración. **Exige volver a desplegar `gestionar-usuarios`** |
 
 **Opción A: con la CLI** (recomendada)
 

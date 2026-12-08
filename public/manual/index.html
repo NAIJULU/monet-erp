@@ -312,6 +312,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><a href="#pedidos">Pedidos</a></li>
     <li><a href="#portal">Portal del cliente mayorista</a></li>
     <li><a href="#inventario">Inventario y producción</a></li>
+    <li><a href="#compras">Compras</a></li>
     <li><a href="#finanzas">Ingresos y gastos</a></li>
     <li><a href="#ferias">Ferias y eventos</a></li>
     <li><a href="#informes">Informes</a></li>
@@ -378,7 +379,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <p>Nadie se registra solo: <b>la administración crea todas las cuentas</b> y decide qué puede hacer cada persona.</p>
   <div class="ficha">
     <div><b>Administración</b><p>La dueña o quien maneja el negocio. Ve y cambia todo: costos, márgenes, dinero, notas internas, informes y cuentas.</p></div>
-    <div><b>Operador</b><p>Alguien del equipo. Solo ve lo que le habilites: pedidos, producción, inventario, ingresos y gastos, o ferias. Nunca ve costos, márgenes ni notas internas.</p></div>
+    <div><b>Operador</b><p>Alguien del equipo. Solo ve lo que le habilites: pedidos, producción, inventario, compras, ingresos y gastos, o ferias. Nunca ve costos, márgenes ni notas internas.</p></div>
     <div><b>Cliente mayorista</b><p>Un negocio que te compra (por ejemplo, un restaurante). Solo ve su portal: sus pedidos, sus precios y su cuenta.</p></div>
   </div>
   <div class="tabla" role="region" aria-label="Tabla de permisos por tipo de cuenta" tabindex="0">
@@ -390,7 +391,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
         <tr><th scope="row">Productos y recetas</th><td class="si">Sí</td><td class="no">No</td><td class="no">No</td></tr>
         <tr><th scope="row">Clientes y precios</th><td class="si">Sí, y los edita</td><td>Solo consulta, con permiso <b>Pedidos</b> (sin notas internas)</td><td>Solo «Mis precios»</td></tr>
         <tr><th scope="row">Pedidos</th><td class="si">Sí</td><td>Con permiso <b>Pedidos</b></td><td>Solo los suyos, en el portal</td></tr>
-        <tr><th scope="row">Inventario y producción</th><td class="si">Sí</td><td>Permiso <b>Inventario</b> (entradas, mermas, conteos) o <b>Producción</b> (registrar producción)</td><td class="no">No</td></tr>
+        <tr><th scope="row">Inventario y producción</th><td class="si">Sí</td><td>Permiso <b>Inventario</b> (mermas y conteos) o <b>Producción</b> (registrar producción)</td><td class="no">No</td></tr>
+        <tr><th scope="row">Compras</th><td class="si">Sí, y puede anular</td><td>Permiso <b>Compras</b>: registra compras y pagos a proveedores; no anula</td><td class="no">No</td></tr>
         <tr><th scope="row">Ingresos y gastos</th><td class="si">Todo, y puede eliminar</td><td>Permiso <b>Ingresos y gastos</b>: registra y ve solo lo suyo; no elimina</td><td class="no">No</td></tr>
         <tr><th scope="row">Ferias y eventos</th><td class="si">Sí, y crea eventos</td><td>Permiso <b>Ferias</b>: vende y registra gastos del evento</td><td class="no">No</td></tr>
         <tr><th scope="row">Informes y Ajustes</th><td class="si">Sí</td><td class="no">No</td><td class="no">No</td></tr>
@@ -511,7 +513,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <figure><a href="media/img/menu-mas.webp"><img src="media/img/menu-mas.webp" width="390" height="844" loading="lazy" alt="Menú Más opciones abierto en el celular, con Ferias, Productos y recetas, Clientes y precios, Informes, Ajustes, Mi cuenta y Cerrar sesión."></a><figcaption>En el celular, «Más» abre el resto de secciones.</figcaption></figure>
     <div style="flex:1 1 300px">
       <ul>
-        <li><b>En el celular:</b> barra de abajo con <span class="ui">Inicio</span>, <span class="ui">Pedidos</span>, <span class="ui">Inventario</span>, <span class="ui">Finanzas</span> y <span class="ui">Más</span>. En <span class="ui">Más</span> están Ferias, Productos y recetas, Clientes y precios, Informes, Ajustes, Mi cuenta y Cerrar sesión.</li>
+        <li><b>En el celular:</b> barra de abajo con <span class="ui">Inicio</span>, <span class="ui">Pedidos</span>, <span class="ui">Inventario</span>, <span class="ui">Finanzas</span> y <span class="ui">Más</span>. En <span class="ui">Más</span> están Compras, Ferias, Productos y recetas, Clientes y precios, Informes, Ajustes, Mi cuenta y Cerrar sesión.</li>
         <li><b>En el computador o tableta:</b> todas las secciones están en la barra de la izquierda.</li>
         <li>Los formularios se abren como una hoja desde abajo (celular) o una ventana (computador). Casi todo pide <b>revisar antes de guardar</b>.</li>
         <li>Las listas tienen un buscador arriba que no distingue tildes ni mayúsculas.</li>
@@ -561,7 +563,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <div class="flecha" aria-hidden="true">➜</div>
     <div class="columna"><h3>2. Trabajas</h3><ul>
       <li><a href="#pedidos">Pedidos</a> y <a href="#portal">portal</a><br><small>Lo que te piden y entregas</small></li>
-      <li><a href="#inventario">Inventario y producción</a><br><small>Lo que produces, compras y pierdes</small></li>
+      <li><a href="#inventario">Inventario y producción</a><br><small>Lo que produces, tienes y pierdes</small></li>
+      <li><a href="#compras">Compras</a><br><small>Lo que le compras a los proveedores y lo que les debes</small></li>
       <li><a href="#ferias">Ferias</a><br><small>Venta rápida, con o sin señal</small></li>
       <li><a href="#finanzas">Ingresos y gastos</a><br><small>El dinero que entra y sale</small></li>
     </ul></div>
@@ -579,6 +582,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Pedido «Entregado» → sale del inventario y cuenta como venta</b> en Inicio e Informes.</li>
     <li><b>Pedidos activos − existencia → «Por producir»</b> en Inicio e Inventario.</li>
     <li><b>Botón «Pago» del pedido → ingreso en Ingresos y gastos</b>, ligado a ese pedido.</li>
+    <li><b>Compra → entra al inventario, queda lo que debes al proveedor y sale el pago de la caja o del banco.</b> Todo en una sola captura.</li>
     <li><b>Producción hecha por otra persona → «Registrar pago»</b> abre un gasto de procesos delegados.</li>
     <li><b>Venta de feria → descuenta inventario, aparece como ingreso y cuenta como venta.</b> Los gastos del evento van a Ingresos y gastos.</li>
     <li><b>Mínimos de existencia → alertas</b> en Inventario e Inicio.</li>
@@ -857,10 +861,10 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
 <section class="capitulo" id="inventario" aria-labelledby="t-inventario">
   <span class="etiqueta">Función · Administración y operador con permiso Inventario o Producción</span>
   <h2 id="t-inventario">Inventario y producción</h2>
-  <p class="entradilla">Lleva la cuenta de lo que tienes: producto terminado e insumos. Cada producción, compra, pérdida o conteo queda registrado.</p>
+  <p class="entradilla">Lleva la cuenta de lo que tienes: producto terminado e insumos. Cada producción, compra, pérdida o conteo queda registrado. Lo que compras entra desde <a href="#compras">Compras</a>.</p>
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Saber cuánto hay, cuánto falta producir y qué se gastó, sin contar a mano cada vez.</p></div>
-    <div><b>Cuándo usarla</b><p>Al producir, al recibir una compra, cuando algo se daña y al hacer un conteo físico.</p></div>
+    <div><b>Cuándo usarla</b><p>Al producir, cuando algo se daña y al hacer un conteo físico.</p></div>
     <div><b>Dónde está</b><p><span class="ui">Inventario</span>. Pestañas <span class="ui">Existencias</span> y <span class="ui">Movimientos</span>.</p></div>
   </div>
 
@@ -871,12 +875,13 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <div class="panel-video"></div>
     </div>
   </figure>
+  <div class="aviso ojo"><strong>Cambió después de grabar el video</strong><p>Lo que compras ya no se anota con «Entrada»: se registra en <a href="#compras">Compras</a> y entra solo al inventario. El botón <span class="ui">Entrada</span> queda solo para la administración, para lo que no se compró o para corregir.</p></div>
   <p class="atajos">En este video la receta del Envuelto ya tiene rendimiento (40 por tanda) y la cantidad de arequipe (2 kg por tanda), como quedó en el video 2. Son datos de ejemplo.</p>
 
   <h3>Las cuatro acciones</h3>
   <div class="tarjetas">
     <div class="tarjeta"><h4>Registrar producción</h4><p>Suma producto terminado y descuenta los ingredientes que la receta permita. Permiso <b>Producción</b>.</p></div>
-    <div class="tarjeta"><h4>Entrada</h4><p>Suma lo que compraste o recibiste. Permiso <b>Inventario</b>.</p></div>
+    <div class="tarjeta"><h4>Entrada sin compra</h4><p>Suma algo que no se compró (un regalo, una corrección). <b>Solo administración.</b> Lo comprado entra por <a href="#compras">Compras</a>.</p></div>
     <div class="tarjeta"><h4>Merma</h4><p>Resta lo que se perdió, con su motivo. Permiso <b>Inventario</b>.</p></div>
     <div class="tarjeta"><h4>Ajustar por conteo</h4><p>Escribes lo que contaste y la app guarda solo la diferencia. Permiso <b>Inventario</b>.</p></div>
   </div>
@@ -923,7 +928,65 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="aviso ojo"><strong>Bueno saber</strong><ul>
     <li>Los movimientos <b>no se editan ni se borran</b>. Un error se corrige con un ajuste por conteo o una merma.</li>
     <li>No hay botón para anular una producción: se corrige con conteos del producto y de cada insumo.</li>
+    <li>Las entradas que vienen de una compra muestran el enlace <b>«Compra #N»</b>. Si la compra estuvo mal, se anula en Compras y el inventario se corrige solo.</li>
     <li>Entregar un pedido y vender en feria también descuentan producto, aunque quien lo haga no tenga permiso de inventario.</li>
+  </ul></div>
+</section>
+
+<section class="capitulo" id="compras" aria-labelledby="t-compras">
+  <span class="etiqueta">Función · Administración y operador con permiso Compras</span>
+  <h2 id="t-compras">Compras</h2>
+  <p class="entradilla">Registra en una sola captura lo que le compras a un proveedor: entra al inventario, queda guardado el soporte y se sabe cuánto se pagó y cuánto se debe.</p>
+  <div class="ficha">
+    <div><b>Para qué sirve</b><p>No anotar dos veces (el gasto y la entrada) y saber siempre a quién le debes y a cómo te salió cada cosa.</p></div>
+    <div><b>Cuándo usarla</b><p>Cada vez que compras ingredientes, empaques u otra cosa a un proveedor, la pagues ya o después.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Compras</span> (en el celular, dentro de <span class="ui">Más</span>). Botón <span class="ui">Registrar compra</span>.</p></div>
+  </div>
+
+  <h3>Cómo empezar: registra una compra</h3>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Registrar compra</span>. En <b>¿A quién le compraste?</b> busca el proveedor; si no existe, escribe el nombre y toca <span class="ui">Crear «nombre»</span>.</li>
+    <li>Revisa la <b>Fecha</b> y, si tienes el papel, elige el tipo de soporte (factura electrónica, documento soporte, cuenta de cobro, tiquete u otro) y su número.</li>
+    <li>En <b>¿Qué compraste?</b> agrega cada cosa: elige el insumo, la <b>Cantidad</b>, la <b>Unidad</b> y el <b>Valor pagado (con IVA)</b>. La app te dice «Sale a $X por kg» y cuánto costó la última vez. Si el insumo no existe, créalo ahí mismo.</li>
+    <li>Si fue algo que no va al inventario (un domicilio, por ejemplo), agrégalo como <b>gasto</b> con su categoría y valor.</li>
+    <li>Adjunta la foto o el PDF del soporte.</li>
+    <li>En <b>¿Ya la pagaste?</b> elige <span class="ui">Sí, toda</span>, <span class="ui">Una parte</span> o <span class="ui">Todavía no</span>, y con qué pagaste.</li>
+    <li>Toca <span class="ui">Revisar</span>, lee el resumen y toca <span class="ui">Guardar compra</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> suben las existencias de lo comprado, baja la caja o el banco por lo que pagaste y, si quedó algo pendiente, aparece en «Por pagar».</div>
+  <div class="capturas">
+    <figure><a href="media/img/confirmar-compra.webp"><img src="media/img/confirmar-compra.webp" width="390" height="794" loading="lazy" alt="Confirmación ¿Registrar esta compra? con proveedor Lácteos del Valle, fecha, lo comprado (arequipe y vasos), total de 110.000 pesos, pago en efectivo y el soporte adjunto, con el botón Guardar y subir soporte."></a><figcaption>Siempre revisas antes de guardar. Datos de ejemplo.</figcaption></figure>
+    <figure><a href="media/img/compras-por-pagar.webp"><img src="media/img/compras-por-pagar.webp" width="390" height="794" loading="lazy" alt="Pantalla Compras con el botón Registrar compra, la tarjeta Le debes a con 100.000 pesos a Lácteos del Valle, los filtros Por pagar y Todas, el buscador y una compra por pagar."></a><figcaption>«Le debes a…» suma lo pendiente por proveedor. Datos de ejemplo.</figcaption></figure>
+    <div style="flex:1 1 260px">
+      <h4>Te ahorra escribir</h4>
+      <ul>
+        <li>Al elegir un proveedor al que ya le compraste, la app ofrece <b>lo que le compraste antes</b> con su último precio: lo agregas con un toque.</li>
+        <li>Si esta vez salió más caro que la anterior, lo dice.</li>
+        <li>En una compra ya guardada, <span class="ui">Usar como base de una compra nueva</span> copia el proveedor y los ítems.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Compras a crédito y pagos</h3>
+  <ul>
+    <li>Una compra que no pagaste completa queda con la etiqueta <b>Por pagar</b> y suma en la tarjeta <b>«Le debes a…»</b> y en el Inicio (<b>Por pagar a proveedores</b>).</li>
+    <li>Cuando pagues, abre la compra y toca <span class="ui">Registrar pago</span>: cuánto pagaste y con qué. Puedes pagar por partes; la app no deja pagar más de lo que se debe.</li>
+    <li>Cada pago aparece en <a href="#finanzas">Ingresos y gastos</a> como «Pago de compra · proveedor» (solo lectura) y baja la caja o el banco.</li>
+  </ul>
+
+  <h3>Si te equivocaste</h3>
+  <ul>
+    <li>Las compras <b>no se editan</b>. La administración (o quien lleva la contabilidad) abre la compra, toca <span class="ui">Anular compra</span> y escribe el motivo. Luego se registra de nuevo, bien.</li>
+    <li>Al anular, lo comprado sale del inventario y los pagos se devuelven a la caja o al banco. Si ya se usó parte de lo comprado, la existencia puede quedar en negativo: la app lo avisa.</li>
+    <li>Un pago mal registrado se anula solo, desde la misma compra.</li>
+    <li>No se puede anular nada de un mes ya cerrado.</li>
+  </ul>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>El valor de cada cosa es <b>lo que pagaste, con IVA incluido</b>. La app todavía no separa impuestos ni retenciones.</li>
+    <li>La compra <b>no cambia sola el costo</b> del insumo. En <a href="#productos">Productos y recetas → Insumos</a>, la administración ve «Última compra: $X por kg» y decide con <span class="ui">Usar este costo</span>.</li>
+    <li>Si un insumo no tenía unidad de inventario, queda con la unidad en que lo compraste la primera vez.</li>
+    <li>Quien tiene el permiso Compras ve <b>todas</b> las compras, no solo las suyas.</li>
+    <li>Compras necesita internet. En una feria sin señal, el gasto se sigue anotando en <a href="#ferias">Ferias</a>.</li>
   </ul></div>
 </section>
 
@@ -948,7 +1011,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <h3>Cómo empezar: registra un gasto con su factura</h3>
   <ol class="pasos">
     <li>Toca <span class="ui">Gasto</span> (o <span class="ui">Ingreso</span>).</li>
-    <li>Escribe el <b>Valor</b> y el <b>Concepto</b> (por ejemplo «Arequipe 5 kg»).</li>
+    <li>Escribe el <b>Valor</b> y el <b>Concepto</b> (por ejemplo «Recibo de la energía»).</li>
     <li>Elige la <b>Categoría</b> y el <b>Método de pago</b>. La fecha viene en hoy; no acepta fechas futuras.</li>
     <li>Si quieres, liga un <b>Pedido relacionado</b> y toca <span class="ui">Adjuntar comprobante</span> para tomar la foto o elegir el PDF.</li>
     <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span> (o <span class="ui">Guardar y subir comprobante</span>).</li>
@@ -959,12 +1022,15 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <figure><a href="media/img/finanzas.webp"><img src="media/img/finanzas.webp" width="390" height="844" loading="lazy" alt="Pantalla Ingresos y gastos con los totales del mes: ingresos, gastos y diferencia, filtros y la lista del día."></a><figcaption>Totales del periodo, filtros y lista por día.</figcaption></figure>
   </div>
 
+  <div class="aviso ojo"><strong>Ingredientes y empaques van por Compras</strong><p>Al registrar un gasto ya no aparecen las categorías Insumos ni Empaques: lo que compras se registra en <a href="#compras">Compras</a>, para que entre al inventario. Los gastos viejos con esas categorías siguen ahí, sin cambios.</p></div>
+
   <h3>Lo que encuentras en la pantalla</h3>
   <ul>
     <li><b>Periodo:</b> Este mes, Mes anterior, Últimos 7 días o Elegir fechas.</li>
     <li><b>Totales:</b> Ingresos, Gastos y Diferencia (en rojo si es negativa). Respetan el buscador y el filtro.</li>
     <li><b>Filtro:</b> Todos, Ingresos o Gastos, y buscador por concepto, categoría o método.</li>
     <li><b>Ventas de ferias:</b> aparecen solas como ingresos de solo lectura («Ventas en …»), agrupadas por evento, día y método.</li>
+    <li><b>Pagos de compras:</b> aparecen solos como gastos de solo lectura («Pago de compra · proveedor») y suman en Gastos. Tócalos para abrir la compra.</li>
     <li><b>Detalle:</b> toca un registro para ver su comprobante (se abre con un enlace temporal), adjuntarlo o reemplazarlo, editarlo o (solo administración) eliminarlo.</li>
     <li><span class="ui">Exportar a Excel (CSV)</span>: descarga lo que ves. Un <dfn>CSV</dfn> es un archivo de texto que Excel abre como tabla; los gastos salen en negativo para que puedas sumar la columna.</li>
   </ul>
@@ -1107,7 +1173,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
 <section class="capitulo" id="contabilidad" aria-labelledby="t-contabilidad">
   <span class="etiqueta">Función · Administración, contabilidad y contador(a)</span>
   <h2 id="t-contabilidad">Contabilidad</h2>
-  <p class="entradilla">La contabilidad sale sola de lo que ya registras: cada gasto, pago, entrega y venta de feria arma su comprobante. Tú no escribes débitos ni créditos.</p>
+  <p class="entradilla">La contabilidad sale sola de lo que ya registras: cada gasto, pago, compra, entrega y venta de feria arma su comprobante. Tú no escribes débitos ni créditos.</p>
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Llevar los libros de la empresa sin digitar dos veces y dejar que la asesora o la contadora los revisen.</p></div>
     <div><b>Cuándo usarla</b><p>Cuando aparezca un número en <span class="ui">Por contabilizar</span> y al cierre de cada mes.</p></div>
@@ -1121,7 +1187,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
       <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, y caja y bancos (saldos y movimientos, solo para consultar).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
-      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto; cerrar el mes.</td></tr>
+      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto, y a qué cuenta de inventario entra lo comprado; cerrar el mes.</td></tr>
     </tbody>
   </table></div>
 
@@ -1132,6 +1198,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <h3>Cómo se corrige un error</h3>
   <ul>
     <li><b>Si el error está en un gasto, un pago, un pedido o una venta:</b> corrige ese registro donde siempre (Finanzas, Pedidos, Ferias). El comprobante viejo se reversa solo y sale uno nuevo. Los comprobantes nunca se borran ni se editan.</li>
+    <li><b>Si el error está en una compra o en su pago:</b> se anula en <a href="#compras">Compras</a>, con el motivo, y se registra de nuevo.</li>
     <li><b>Si el mes ya está cerrado:</b> la app no deja cambiar nada con fecha de ese mes. La administración puede reabrirlo.</li>
     <li><b>Si es un asiento hecho a mano:</b> ábrelo en Comprobantes y toca <span class="ui">Reversar</span>.</li>
   </ul>
@@ -1176,7 +1243,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <tbody>
       <tr><td><b>Pedidos</b></td><td>Registrar pedidos y ver clientes y sus precios.</td></tr>
       <tr><td><b>Producción</b></td><td>Registrar producción (ve cantidades de receta, no costos).</td></tr>
-      <tr><td><b>Inventario</b></td><td>Entradas, mermas y ajustes.</td></tr>
+      <tr><td><b>Inventario</b></td><td>Mermas y ajustes por conteo.</td></tr>
+      <tr><td><b>Compras</b></td><td>Registrar compras y pagos a proveedores, y crear proveedores e insumos. Ve todas las compras.</td></tr>
       <tr><td><b>Ingresos y gastos</b></td><td>Registrar; solo ve lo que registra.</td></tr>
       <tr><td><b>Ferias</b></td><td>Vender y registrar gastos en eventos.</td></tr>
     </tbody>
@@ -1254,12 +1322,14 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <article class="flujo" id="flujo-compra" aria-labelledby="t-flujo-compra">
     <h3 id="t-flujo-compra">4. Compraste insumos</h3>
     <p><b>Ejemplo:</b> compras 5 kg de arequipe por $90.000 en efectivo.</p>
-    <div class="ruta" aria-label="Funciones que usas"><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Inventario</span></div>
+    <div class="ruta" aria-label="Funciones que usas"><span>Compras</span></div>
     <ol class="pasos">
-      <li><b>Primero el dinero:</b> en <a href="#finanzas">Ingresos y gastos</a> toca <span class="ui">Gasto</span>: $90.000, «Arequipe 5 kg», categoría Insumos, Efectivo, y adjunta la foto de la factura.</li>
-      <li><b>Luego la mercancía:</b> en <a href="#inventario">Inventario</a> toca <span class="ui">Entrada</span>: Arequipe, 5, kilogramos. En «Detalle» anota el proveedor.</li>
+      <li>En <a href="#compras">Compras</a> toca <span class="ui">Registrar compra</span> y elige (o crea) el proveedor.</li>
+      <li>En «¿Qué compraste?» agrega: Arequipe, 5, kilogramos, $90.000. La app muestra «Sale a $18.000 por kg».</li>
+      <li>Adjunta la foto de la factura y en «¿Ya la pagaste?» elige <span class="ui">Sí, toda</span> y Efectivo.</li>
+      <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar y subir soporte</span>.</li>
     </ol>
-    <div class="resultado"><b>Obtienes:</b> la caja y la existencia cuadradas, con el soporte de la compra guardado. Son dos registros separados: la app no los une sola.</div>
+    <div class="resultado"><b>Obtienes:</b> la caja y la existencia cuadradas en un solo registro, con el soporte guardado. Si no la pagaste, queda en «Por pagar» hasta que registres el pago desde la compra.</div>
   </article>
 
   <article class="flujo" id="flujo-produccion" aria-labelledby="t-flujo-produccion">
@@ -1308,7 +1378,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <p>Todos los formularios empiezan con la fecha de hoy. Para registrar algo que pasó antes, cambia el campo de fecha antes de guardar. Nunca se aceptan fechas futuras.</p>
     <ol class="pasos">
       <li><b>Ingresos y gastos:</b> en <a href="#finanzas">Finanzas</a>, al registrar un ingreso o un gasto, cambia el campo <span class="ui">Fecha</span>.</li>
-      <li><b>Inventario y producción:</b> en <a href="#inventario">Inventario</a>, al registrar producción, una entrada o una merma, cambia el campo <span class="ui">Fecha</span>.</li>
+      <li><b>Inventario y producción:</b> en <a href="#inventario">Inventario</a>, al registrar producción o una merma, cambia el campo <span class="ui">Fecha</span>. En <a href="#compras">Compras</a>, cambia la <span class="ui">Fecha</span> de la compra.</li>
       <li><b>Pedidos:</b> en <a href="#pedidos">Nuevo pedido</a> cambia <span class="ui">Fecha del pedido</span> al día en que te lo hicieron. Después, al marcarlo como entregado, cambia <span class="ui">Fecha del cambio</span> al día en que lo entregaste: esa es la fecha con la que la venta aparece en los informes y se descuenta del inventario.</li>
       <li><b>Ferias:</b> crea el evento con las fechas en que ocurrió. En <span class="ui">Vender</span> cambia <span class="ui">Fecha de la venta</span> (o toca <span class="ui">Usar la fecha del evento</span>); mientras diga «Día anterior», las ventas y los gastos del evento quedan con ese día. Al terminar, cierra el evento.</li>
     </ol>
@@ -1376,7 +1446,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td>Marcar «Entregado» el pedido equivocado</td><td>Descuenta el inventario y cuenta como venta.</td><td><span class="ui">Cambiar estado</span> a un estado abierto: el producto vuelve con un ajuste.</td></tr>
       <tr><td>Entregar con precios «por confirmar»</td><td>Ya no puedes cambiar los precios del pedido cerrado.</td><td>Pon el precio antes de entregar, o reabre el pedido para corregirlo.</td></tr>
       <tr><td>Creer que el pago cierra el pedido</td><td>Pago y estado son independientes.</td><td>Marca «Entregado» y registra el «Pago»: son dos pasos.</td></tr>
-      <tr><td>Registrar una compra solo en un lado</td><td>La caja y el inventario no cuadran.</td><td>Haz el gasto y la entrada (<a href="#flujo-compra">flujo 4</a>).</td></tr>
+      <tr><td>Anotar una compra como gasto suelto</td><td>No entra al inventario ni queda el proveedor.</td><td>Regístrala en Compras (<a href="#flujo-compra">flujo 4</a>).</td></tr>
       <tr><td>Querer editar un movimiento de inventario</td><td>No se puede editar ni borrar.</td><td>Corrige con un ajuste por conteo o una merma.</td></tr>
       <tr><td>Escribir algo privado al cambiar el estado</td><td>El cliente lo ve en su portal.</td><td>Usa las notas internas del pedido.</td></tr>
       <tr><td>Escribir un precio a mano «por si acaso»</td><td>Esa línea queda manual: el servidor no la recalcula si cambian las reglas.</td><td>Si quieres el precio acordado, toca <span class="ui">Usar precio acordado</span>.</td></tr>
@@ -1439,7 +1509,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <dt>Costo completo, aproximado o incompleto</dt><dd>Qué tan confiable es el costo de un producto según sus datos.</dd>
     <dt>CSV</dt><dd>Archivo de texto que Excel abre como tabla. Así exporta la app.</dd>
     <dt>Cuadre</dt><dd>Totales de una feria por método de pago y por producto, para comparar con la caja.</dd>
-    <dt>Entrada</dt><dd>Lo que suma al inventario por una compra o recepción.</dd>
+    <dt>Compra</dt><dd>Lo que le compras a un proveedor: entra al inventario y queda pagado o por pagar.</dd>
+    <dt>Entrada</dt><dd>Lo que suma al inventario. Sale sola de cada compra; la «entrada sin compra» es solo de la administración.</dd>
     <dt>Estado final</dt><dd>Estado que cierra el pedido (Entregado o Cancelado): ya no cambian productos ni precios.</dd>
     <dt>Existencia</dt><dd>Cuánto tienes hoy de un producto o insumo.</dd>
     <dt>Insumo</dt><dd>Ingrediente, empaque, proceso u otro elemento que usas para producir.</dd>
@@ -1487,7 +1558,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><label><input type="checkbox" data-tarea="pedido"><span><span class="texto-tarea">Crea un pedido, confírmalo y envía el resumen por WhatsApp.</span><small><a href="#flujo-pedido">Flujo 1</a></small></span></label></li>
     <li><label><input type="checkbox" data-tarea="produccion"><span><span class="texto-tarea">Registra una producción y lee qué se descontó y qué no.</span><small><a href="#inventario">Inventario y producción</a></small></span></label></li>
     <li><label><input type="checkbox" data-tarea="entregar"><span><span class="texto-tarea">Entrega el pedido y registra su pago.</span><small><a href="#pedidos">Pedidos</a></small></span></label></li>
-    <li><label><input type="checkbox" data-tarea="compra"><span><span class="texto-tarea">Registra una compra: el gasto con su foto y la entrada al inventario.</span><small><a href="#flujo-compra">Flujo 4</a></small></span></label></li>
+    <li><label><input type="checkbox" data-tarea="compra"><span><span class="texto-tarea">Registra una compra con su foto y mira cómo sube la existencia.</span><small><a href="#flujo-compra">Flujo 4</a></small></span></label></li>
     <li><label><input type="checkbox" data-tarea="merma"><span><span class="texto-tarea">Registra una merma con su motivo y haz un ajuste por conteo.</span><small><a href="#inventario">Inventario y producción</a></small></span></label></li>
     <li><label><input type="checkbox" data-tarea="feria"><span><span class="texto-tarea">Prepara un evento y verifica que diga «Listo sin conexión» en el celular de quien vende.</span><small><a href="#flujo-feria">Flujo 3</a></small></span></label></li>
   </ul>

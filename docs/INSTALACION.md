@@ -118,5 +118,5 @@ npm run dev
 |---|---|
 | `npm test` | Formatos de pesos y fechas en Bogotá, permisos, costeo de recetas, reglas de precio, pedidos, enlaces de WhatsApp, inventario, finanzas y ferias, incluida la cola sin conexión |
 | `npm run test:db` | Migraciones y RLS por rol en un Postgres 16 local desechable (necesita Postgres 16 instalado) |
-| `npm run test:ui` | Flujos en celular y escritorio con un Supabase simulado en memoria (login por rol, confirmar costos, recetas, insumos, clientes, reglas, notas, pedidos, portal mayorista, producción, entradas, mermas, conteos, ingresos, gastos, comprobantes, exportación, ferias sin conexión (incluida una recarga en modo avión con el service worker), inicio, informes y ajustes de cuentas y catálogos); guarda capturas en `docs/capturas/` (necesita Playwright) |
+| `npm run test:ui` | Flujos en celular y escritorio con un Supabase simulado en memoria (login por rol, confirmar costos, recetas, insumos, clientes, reglas, notas, pedidos, portal mayorista, producción, entradas, mermas, conteos, compras a proveedores con pagos y anulación, ingresos, gastos, comprobantes, exportación, ferias sin conexión (incluida una recarga en modo avión con el service worker), inicio, informes y ajustes de cuentas y catálogos); guarda capturas en `docs/capturas/` (necesita Playwright) |
 | `npm run typecheck` | Tipos de TypeScript |
