@@ -36,7 +36,11 @@ export const CLAVES_CONTABILIDAD = {
 /** Todo lo contable depende de todo: tras cualquier cambio se vuelve a leer. */
 function useInvalidarContabilidad() {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: CLAVES_CONTABILIDAD.todo })
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: CLAVES_CONTABILIDAD.todo }),
+      qc.invalidateQueries({ queryKey: ['tesoreria'] }),
+    ])
 }
 
 export function useAjustesContables() {
@@ -45,10 +49,10 @@ export function useAjustesContables() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('ajustes_contables')
-        .select('estado, fecha_inicio_contable, cuenta_tesoreria_defecto_id')
+        .select('estado, fecha_inicio_contable, cuenta_tesoreria_defecto_id, dias_max_efectivo, fondo_caja')
         .maybeSingle()
       if (error) throw error
-      return data as AjustesContables | null
+      return data ? ({ ...data, fondo_caja: Number(data.fondo_caja) } as AjustesContables) : null
     },
   })
 }
@@ -387,7 +391,9 @@ export function useGuardarCuentaTesoreria() {
 export function useGuardarAjustesContables() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
-    mutationFn: async (d: { cuenta_tesoreria_defecto_id: number | null }) => {
+    mutationFn: async (
+      d: Partial<Pick<AjustesContables, 'cuenta_tesoreria_defecto_id' | 'dias_max_efectivo' | 'fondo_caja'>>,
+    ) => {
       const { error } = await supabase.from('ajustes_contables').update(d).eq('id', 1)
       if (error) throw error
     },

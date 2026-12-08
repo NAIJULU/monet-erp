@@ -39,6 +39,7 @@ const CUENTAS = [
   ['412001', 'Venta de helados envueltos', 'credito'], ['412002', 'Venta de quesadillos', 'credito'], ['429505', 'Ingresos diversos', 'credito'],
   ['513595', 'Otros servicios', 'debito'], ['519595', 'Gastos diversos', 'debito'], ['523550', 'Transporte, fletes y domicilios', 'debito'],
   ['523595', 'Ferias y eventos (stand, inscripción)', 'debito'], ['740505', 'Servicios de terceros (procesos delegados)', 'debito'],
+  ['539595', 'Faltantes de caja e inventario', 'debito'],
 ]
 const CUENTA_DE_CATEGORIA = {
   'Otros ingresos': '429505', Insumos: '140505', Empaques: '145505', 'Procesos delegados (cucuruchos, envoltura)': '740505',
@@ -53,8 +54,8 @@ function datosIniciales() {
     acepta_movimiento: codigo.length > 1, cuenta_padre_id: codigo.length > 1 ? Number(codigo[0]) : null,
   }))
   const idCuenta = (codigo) => cuentas_contables.find((c) => c.codigo === codigo)?.id ?? null
-  const regla = (id, evento, orden, lado, origen_cuenta, codigo = null, con_tercero = false) => ({
-    id, evento, orden, lado, origen_cuenta, cuenta_id: idCuenta(codigo), importe: 'total', con_tercero, activo: true,
+  const regla = (id, evento, orden, lado, origen_cuenta, codigo = null, con_tercero = false, importe = 'total') => ({
+    id, evento, orden, lado, origen_cuenta, cuenta_id: idCuenta(codigo), importe, con_tercero, activo: true,
   })
   const insumosEnvuelto = [
     ['Cream Milk ALK', 'ingrediente', 325], ['Cream Milk ALP', 'ingrediente', 166.67], ['Arequipe', 'ingrediente', 350],
@@ -152,19 +153,29 @@ function datosIniciales() {
       { id: 1, nombre: 'Caja menor (efectivo)', tipo: 'caja', cuenta_id: idCuenta('110505'), orden: 10, activo: true },
       { id: 2, nombre: 'Banco', tipo: 'banco', cuenta_id: idCuenta('111005'), orden: 20, activo: true },
     ],
-    ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1 }],
+    ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, fondo_caja: 0 }],
     periodos_contables: [],
-    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
+    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
     eventos_contables: [
       ['gasto', 'Gasto', 'Un gasto registrado en Finanzas.', 'CE'], ['ingreso', 'Otro ingreso', 'Un ingreso que no es venta.', 'RC'],
       ['cobro_pedido', 'Pago de un pedido', 'El cliente paga lo que debía.', 'RC'], ['aporte_capital', 'Aporte de capital', 'Un socio pone plata en la empresa.', 'RC'],
+      ['venta_feria', 'Venta en feria', 'Venta de contado en una feria o evento.', 'VE'],
+      ['traslado_tesoreria', 'Consignación o traslado', 'Plata que pasa de una caja o banco a otro.', 'TR'],
+      ['sobrante_caja', 'Sobrante de caja', 'Al contar la caja hay más plata de la registrada.', 'AJ'],
+      ['faltante_caja', 'Faltante de caja', 'Al contar la caja hay menos plata de la registrada.', 'AJ'],
     ].map(([codigo, nombre, descripcion, tipo_comprobante], i) => ({ codigo, nombre, descripcion, tipo_comprobante, orden: (i + 1) * 10 })),
     reglas_contables: [
       regla(1, 'gasto', 10, 'debito', 'categoria'), regla(2, 'gasto', 20, 'credito', 'tesoreria'),
       regla(3, 'ingreso', 10, 'debito', 'tesoreria'), regla(4, 'ingreso', 20, 'credito', 'categoria'),
       regla(5, 'cobro_pedido', 10, 'debito', 'tesoreria'), regla(6, 'cobro_pedido', 20, 'credito', 'fija', '130505', true),
       regla(7, 'aporte_capital', 10, 'debito', 'tesoreria'), regla(8, 'aporte_capital', 20, 'credito', 'fija', '310505', true),
+      regla(9, 'venta_feria', 10, 'debito', 'tesoreria'), regla(10, 'venta_feria', 20, 'credito', 'producto_ingreso'),
+      regla(11, 'traslado_tesoreria', 10, 'debito', 'tesoreria', null, false, 'entra'), regla(12, 'traslado_tesoreria', 20, 'credito', 'tesoreria', null, false, 'sale'),
+      regla(13, 'sobrante_caja', 10, 'debito', 'tesoreria'), regla(14, 'sobrante_caja', 20, 'credito', 'fija', '429505'),
+      regla(15, 'faltante_caja', 10, 'debito', 'fija', '539595'), regla(16, 'faltante_caja', 20, 'credito', 'tesoreria'),
     ],
+    traslados_tesoreria: [],
+    arqueos_caja: [],
     comprobantes: [],
     comprobante_lineas: [],
     cola_contable: [],
@@ -320,22 +331,156 @@ export async function simularSupabase(contexto) {
     return asentar(m.tipo === 'gasto' ? 'CE' : 'RC', m.fecha, m.concepto, lineas,
       { evento: m.tipo === 'gasto' ? 'gasto' : cobro ? 'cobro_pedido' : 'ingreso', origen_tabla: 'movimientos_financieros', origen_id: m.id })
   }
+  const fechaBogota = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(iso))
+  // Igual que privado.tesoreria_de_pago: sin método, la caja por defecto.
+  const tesoreriaDePago = (metodoId) =>
+    metodoId == null ? db.ajustes_contables[0].cuenta_tesoreria_defecto_id : (db.metodos_pago.find((x) => x.id === metodoId)?.cuenta_tesoreria_id ?? null)
+  const cuentaDeTesoreria = (id) => db.cuentas_tesoreria.find((t) => t.id === id)
+  // Igual que la matriz para la venta de feria, la consignación y la diferencia al contar la caja.
+  function contabilizarVentaFeria(v) {
+    const metodo = db.metodos_pago.find((x) => x.id === v.metodo_pago_id)
+    const tesoreria = tesoreriaDePago(v.metodo_pago_id)
+    if (tesoreria === null) {
+      throw new Error(metodo ? `El método de pago «${metodo.nombre}» no tiene caja o banco asignado.`
+        : 'El registro no tiene método de pago y no hay una caja definida para ese caso.')
+    }
+    const producto = db.productos.find((x) => x.id === db.presentaciones.find((pr) => pr.id === v.presentacion_id)?.producto_id)
+    if (!producto?.cuenta_ingreso_id) throw new Error(`El producto «${producto?.nombre}» no tiene cuenta de ingresos asignada.`)
+    return asentar('VE', fechaBogota(v.vendido_en), `Venta en feria #${v.evento_id}`,
+      [{ cuenta_id: cuentaDeTesoreria(tesoreria).cuenta_id, debito: v.total }, { cuenta_id: producto.cuenta_ingreso_id, credito: v.total }],
+      { evento: 'venta_feria', origen_tabla: 'evento_ventas', origen_id: v.id })
+  }
+  function contabilizarTraslado(t) {
+    const origen = cuentaDeTesoreria(t.origen_id)
+    const destino = cuentaDeTesoreria(t.destino_id)
+    const descripcion = `${origen.tipo === 'caja' && destino.tipo !== 'caja' ? 'Consignación de ' : 'Traslado de '}${origen.nombre} a ${destino.nombre}${t.nota ? ` · ${t.nota}` : ''}`
+    return asentar('TR', t.fecha, descripcion, [{ cuenta_id: destino.cuenta_id, debito: t.valor }, { cuenta_id: origen.cuenta_id, credito: t.valor }],
+      { evento: 'traslado_tesoreria', origen_tabla: 'traslados_tesoreria', origen_id: t.id })
+  }
+  function contabilizarArqueo(a) {
+    const caja = cuentaDeTesoreria(a.cuenta_tesoreria_id)
+    const feria = db.eventos.find((e) => e.id === a.evento_id)?.nombre
+    const sobra = a.diferencia > 0
+    const valor = Math.abs(a.diferencia)
+    const descripcion = `${sobra ? 'Sobrante' : 'Faltante'}${feria ? ` al contar el efectivo de la feria «${feria}»` : ` al contar ${caja.nombre}`}`
+    const lineas = sobra
+      ? [{ cuenta_id: caja.cuenta_id, debito: valor }, { cuenta_id: cuentaPorCodigo('429505').id, credito: valor }]
+      : [{ cuenta_id: cuentaPorCodigo('539595').id, debito: valor }, { cuenta_id: caja.cuenta_id, credito: valor }]
+    return asentar('AJ', a.fecha, descripcion, lineas, { evento: sobra ? 'sobrante_caja' : 'faltante_caja', origen_tabla: 'arqueos_caja', origen_id: a.id })
+  }
+  const CONTABILIZAR = {
+    movimientos_financieros: contabilizarMovimiento, evento_ventas: contabilizarVentaFeria,
+    traslados_tesoreria: contabilizarTraslado, arqueos_caja: contabilizarArqueo,
+  }
   // Igual que privado.procesar_cola_item: nunca rechaza la operación; deja el motivo.
   function procesarItem(item) {
     try {
-      item.comprobante_id = contabilizarMovimiento(db.movimientos_financieros.find((x) => x.id === item.origen_id))
+      item.comprobante_id = CONTABILIZAR[item.origen_tabla](db[item.origen_tabla].find((x) => x.id === item.origen_id))
       Object.assign(item, { estado: 'contabilizado', motivo: null })
     } catch (e) {
       Object.assign(item, { estado: 'error', motivo: e.message })
     }
+    return item
   }
-  function encolar(m) {
-    if (m.fecha < db.ajustes_contables[0].fecha_inicio_contable) return
-    const item = { id: sigId('cola_contable'), evento: m.tipo === 'gasto' ? 'gasto' : m.pedido_id ? 'cobro_pedido' : 'ingreso',
-      origen_tabla: 'movimientos_financieros', origen_id: m.id, accion: 'contabilizar', resumen: m.concepto, estado: 'pendiente', motivo: null,
+  function encolarHecho(evento, tabla, id, resumen, fecha) {
+    if (fecha < db.ajustes_contables[0].fecha_inicio_contable) return null
+    const item = { id: sigId('cola_contable'), evento, origen_tabla: tabla, origen_id: id, accion: 'contabilizar', resumen, estado: 'pendiente', motivo: null,
       comprobante_id: null, creado_en: ahora() }
     db.cola_contable.push(item)
-    procesarItem(item)
+    return procesarItem(item)
+  }
+  const encolar = (m) => encolarHecho(m.tipo === 'gasto' ? 'gasto' : m.pedido_id ? 'cobro_pedido' : 'ingreso', 'movimientos_financieros', m.id, m.concepto, m.fecha)
+  const encolarVenta = (v) => (v.total > 0 ? encolarHecho('venta_feria', 'evento_ventas', v.id, `Venta en feria #${v.evento_id}`, fechaBogota(v.vendido_en)) : null)
+  const encolarTraslado = (t) => encolarHecho('traslado_tesoreria', 'traslados_tesoreria', t.id, `Consignación o traslado #${t.id}`, t.fecha)
+  const encolarArqueo = (a) =>
+    a.diferencia !== 0 ? encolarHecho(a.diferencia > 0 ? 'sobrante_caja' : 'faltante_caja', 'arqueos_caja', a.id, `Conteo de caja #${a.id}`, a.fecha) : null
+  // Igual que privado.reversar: el comprobante vigente del registro se devuelve con uno contrario.
+  function reversarOrigen(tabla, id) {
+    const c = db.comprobantes.find((x) => x.origen_tabla === tabla && x.origen_id === id && x.reversa_de === null && !db.comprobantes.some((r) => r.reversa_de === x.id))
+    db.cola_contable = db.cola_contable.filter((i) => !(i.origen_tabla === tabla && i.origen_id === id && i.estado !== 'contabilizado'))
+    if (!c) return
+    const lineas = db.comprobante_lineas.filter((l) => l.comprobante_id === c.id)
+      .map((l) => ({ cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, debito: l.credito, credito: l.debito }))
+    asentar(c.tipo, c.fecha, `Reversa de ${c.tipo}-${c.numero}`, lineas, { reversa_de: c.id, origen_tabla: tabla, origen_id: id, evento: c.evento })
+  }
+
+  // --- Caja y bancos (fase 2): los saldos salen del mayor ------------------
+  const veTesoreria = (tipo) => veContabilidad() || (tipo === 'caja' && puede('finanzas'))
+  const lineasDeCuenta = (cuentaId) => lineasConFecha().filter((l) => l.cuenta_id === cuentaId)
+  const saldoTesoreria = (id) => lineasDeCuenta(cuentaDeTesoreria(id).cuenta_id).reduce((t, l) => t + l.debito - l.credito, 0)
+  function saldosTesoreria() {
+    const corte = new Date(`${hoy()}T12:00:00-05:00`)
+    corte.setUTCDate(corte.getUTCDate() - db.ajustes_contables[0].dias_max_efectivo)
+    const fechaCorte = fechaBogota(corte.toISOString())
+    return db.cuentas_tesoreria.filter((t) => veTesoreria(t.tipo)).sort((a, b) => a.orden - b.orden).map((t) => {
+      const lineas = lineasDeCuenta(t.cuenta_id)
+      return { id: t.id, nombre: t.nombre, tipo: t.tipo, activo: t.activo,
+        saldo: lineas.reduce((s, l) => s + l.debito - l.credito, 0),
+        saldo_corte: lineas.filter((l) => l.comprobante.fecha < fechaCorte).reduce((s, l) => s + l.debito - l.credito, 0),
+        salidas_despues_corte: lineas.filter((l) => l.comprobante.fecha >= fechaCorte).reduce((s, l) => s + l.credito, 0) }
+    })
+  }
+  // Igual que privado.movimientos_tesoreria: entra, sale y saldo; las ventas de feria, juntas por día.
+  function movimientosTesoreria(tesoreriaId, desde, hasta) {
+    const yo = cuentas[correoActual].id
+    const lineas = lineasDeCuenta(cuentaDeTesoreria(tesoreriaId).cuenta_id)
+    let saldo = lineas.filter((l) => l.comprobante.fecha < desde).reduce((t, l) => t + l.debito - l.credito, 0)
+    const filas = [{ fecha: null, descripcion: 'Saldo anterior', entra: null, sale: null, saldo, origen_tabla: null, origen_id: null,
+      comprobante_id: null, comprobante: null, puede_abrir: false }]
+    const grupos = []
+    for (const l of lineas.filter((x) => x.comprobante.fecha >= desde && x.comprobante.fecha <= hasta)) {
+      const k = l.comprobante
+      const feriaId = k.origen_tabla === 'evento_ventas' && k.reversa_de === null ? (db.evento_ventas.find((v) => v.id === k.origen_id)?.evento_id ?? null) : null
+      let g = grupos.find((x) => x.fecha === k.fecha && (feriaId !== null ? x.feriaId === feriaId : x.comprobante_id === k.id))
+      if (!g) {
+        g = { fecha: k.fecha, feriaId, orden: k.id, comprobante_id: feriaId === null ? k.id : null, comprobante: feriaId === null ? `${k.tipo}-${k.numero}` : null,
+          descripcion: k.descripcion, origen_tabla: k.origen_tabla, origen_id: k.origen_id, entra: 0, sale: 0 }
+        grupos.push(g)
+      }
+      g.entra += l.debito
+      g.sale += l.credito
+    }
+    for (const g of grupos.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.orden - b.orden)) {
+      saldo += g.entra - g.sale
+      const feria = g.feriaId !== null
+      filas.push({ fecha: g.fecha, descripcion: feria ? `Ventas en feria · ${db.eventos.find((e) => e.id === g.feriaId)?.nombre ?? `#${g.feriaId}`}` : g.descripcion,
+        entra: g.entra, sale: g.sale, saldo, origen_tabla: feria ? 'eventos' : g.origen_tabla, origen_id: feria ? g.feriaId : g.origen_id,
+        comprobante_id: g.comprobante_id, comprobante: g.comprobante,
+        puede_abrir: feria ? puede('ferias')
+          : g.origen_tabla === 'movimientos_financieros'
+            ? perfilActual().rol === 'admin' || (puede('finanzas') && db.movimientos_financieros.some((m) => m.id === g.origen_id && m.creado_por === yo))
+            : ['traslados_tesoreria', 'arqueos_caja'].includes(g.origen_tabla) })
+    }
+    return filas
+  }
+  // Igual que privado.efectivo_evento: lo que entró y salió de la caja en la feria.
+  function efectivoEvento(eventoId) {
+    const defecto = cuentaDeTesoreria(db.ajustes_contables[0].cuenta_tesoreria_defecto_id)
+    const caja = defecto?.tipo === 'caja' ? defecto.id
+      : (db.cuentas_tesoreria.filter((t) => t.tipo === 'caja' && t.activo).sort((a, b) => a.orden - b.orden)[0]?.id ?? null)
+    const ventas = db.evento_ventas.filter((v) => v.evento_id === eventoId && v.total > 0 && tesoreriaDePago(v.metodo_pago_id) === caja)
+    const gastos = db.movimientos_financieros.filter((m) => m.evento_id === eventoId && m.tipo === 'gasto' && tesoreriaDePago(m.metodo_pago_id) === caja)
+    const totalVentas = ventas.reduce((t, v) => t + v.total, 0)
+    const totalGastos = gastos.reduce((t, m) => t + m.valor, 0)
+    return { cuenta_tesoreria_id: caja, ventas: totalVentas, gastos: totalGastos, esperado: totalVentas - totalGastos, hubo: ventas.length + gastos.length > 0 }
+  }
+  function nuevoArqueo(datos) {
+    const a = { id: sigId('arqueos_caja'), evento_id: null, fecha: hoy(), base: 0, nota: null, creado_por: cuentas[correoActual].id, creado_en: ahora(), ...datos }
+    a.diferencia = a.contado - a.base - a.esperado
+    db.arqueos_caja.push(a)
+    const item = encolarArqueo(a)
+    if (item?.estado === 'error') {
+      db.arqueos_caja = db.arqueos_caja.filter((x) => x !== a)
+      db.cola_contable = db.cola_contable.filter((i) => i !== item)
+      throw new Error(item.motivo)
+    }
+    return a
+  }
+  function borrarArqueoDeEvento(eventoId) {
+    const a = db.arqueos_caja.find((x) => x.evento_id === eventoId)
+    if (!a) return
+    reversarOrigen('arqueos_caja', a.id)
+    db.arqueos_caja = db.arqueos_caja.filter((x) => x !== a)
   }
   function procesarCola() {
     const pendientes = db.cola_contable.filter((i) => i.estado !== 'contabilizado')
@@ -467,6 +612,8 @@ export async function simularSupabase(contexto) {
       return filas
     }
     if (tabla === 'terceros') return veContabilidad() || puedePedidos() ? [...filas].sort((a, b) => a.nombre.localeCompare(b.nombre)) : []
+    if (tabla === 'traslados_tesoreria') return veContabilidad() || puede('finanzas') ? filas : []
+    if (tabla === 'arqueos_caja') return veContabilidad() || puede('finanzas') ? filas : puede('ferias') ? filas.filter((a) => a.evento_id !== null) : []
     if (tabla === 'cuentas_tesoreria' || tabla === 'ajustes_contables') return ['admin', 'operador', 'contador'].includes(perfilActual().rol) ? filas : []
     if (tabla === 'bitacora') return perfilActual().rol === 'admin' ? [...filas].sort((a, b) => b.creado_en.localeCompare(a.creado_en)) : []
     if (tabla === 'eventos' || tabla === 'evento_productos') {
@@ -542,7 +689,7 @@ export async function simularSupabase(contexto) {
       if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'text/html', headers: cors, body: '<p>Comprobante</p>' })
       const ruta = decodeURIComponent(url.pathname.replace('/storage/v1/object/sign/comprobantes/', ''))
       const propio = ruta.startsWith(`${cuentas[correoActual].id}/`)
-      if (!db.archivos.includes(ruta) || !(propio || perfilActual().rol === 'admin')) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
+      if (!db.archivos.includes(ruta) || !(propio || perfilActual().rol === 'admin' || veContabilidad())) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
       return responder({ signedURL: `/object/sign/comprobantes/${ruta}?token=firmado` })
     }
     if (url.pathname.startsWith('/storage/v1/object/comprobantes/')) {
@@ -699,6 +846,102 @@ export async function simularSupabase(contexto) {
       if (fn === 'informe_auxiliar') {
         return veContabilidad() ? responder(auxiliar(args.p_desde, args.p_hasta, args.p_cuenta_id, args.p_tercero_id)) : sinPermiso('No tienes acceso a la contabilidad.')
       }
+      // --- Caja y bancos ---
+      if (fn === 'saldos_tesoreria') {
+        return veContabilidad() || puede('finanzas') ? responder(saldosTesoreria()) : sinPermiso('No tienes acceso a caja y bancos.')
+      }
+      if (fn === 'movimientos_tesoreria') {
+        const t = cuentaDeTesoreria(args.p_cuenta_tesoreria_id)
+        if (!t) return regla('Esa caja o banco no existe.')
+        return veTesoreria(t.tipo) ? responder(movimientosTesoreria(t.id, args.p_desde, args.p_hasta)) : sinPermiso('No tienes acceso a esa cuenta.')
+      }
+      if (fn === 'registrar_traslado') {
+        const todo = perfilActual().rol === 'admin' || puede('contabilidad')
+        if (!(todo || puede('finanzas'))) return sinPermiso('No tienes permiso para mover plata entre la caja y el banco.')
+        const previo = db.traslados_tesoreria.find((t) => t.client_uuid === args.p_client_uuid)
+        if (previo) return responder(previo.id)
+        const origen = cuentaDeTesoreria(args.p_origen_id)
+        const destino = cuentaDeTesoreria(args.p_destino_id)
+        const fecha = args.p_fecha ?? hoy()
+        if (!(args.p_valor > 0)) return regla('Escribe el valor.')
+        if (!origen?.activo) return regla('Elige de dónde sale la plata.')
+        if (!destino?.activo) return regla('Elige a dónde entra la plata.')
+        if (origen.id === destino.id) return regla('La plata debe salir de un lado y entrar a otro distinto.')
+        if (!todo && origen.tipo !== 'caja') return regla('Solo puedes registrar plata que sale de la caja. Los retiros del banco los registra la administración.')
+        if (fecha > hoy()) return regla('La fecha no puede ser futura.')
+        if (fecha < db.ajustes_contables[0].fecha_inicio_contable) return regla('La fecha es anterior al inicio de la contabilidad.')
+        const t = { id: sigId('traslados_tesoreria'), fecha, origen_id: origen.id, destino_id: destino.id, valor: args.p_valor, nota: args.p_nota?.trim() || null,
+          soporte_path: null, client_uuid: args.p_client_uuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+        db.traslados_tesoreria.push(t)
+        const item = encolarTraslado(t)
+        // Un traslado sin comprobante dejaría los saldos mal: o entra completo o no entra.
+        if (item.estado === 'error') {
+          db.traslados_tesoreria = db.traslados_tesoreria.filter((x) => x !== t)
+          db.cola_contable = db.cola_contable.filter((i) => i !== item)
+          return regla(item.motivo)
+        }
+        return responder(t.id)
+      }
+      if (fn === 'adjuntar_soporte_traslado') {
+        const yo = cuentas[correoActual].id
+        const t = db.traslados_tesoreria.find((x) => x.id === args.p_id)
+        if (!t || !(t.creado_por === yo || perfilActual().rol === 'admin')) return sinPermiso('No puedes cambiar el soporte de ese registro.')
+        if (!args.p_path?.startsWith(`${yo}/`)) return regla('El soporte debe ser un archivo que subiste tú.')
+        t.soporte_path = args.p_path
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'anular_traslado') {
+        if (!(perfilActual().rol === 'admin' || puede('contabilidad'))) return sinPermiso('Solo la administración puede anular una consignación.')
+        try {
+          reversarOrigen('traslados_tesoreria', args.p_id)
+        } catch (e) {
+          return regla(e.message)
+        }
+        db.traslados_tesoreria = db.traslados_tesoreria.filter((x) => x.id !== args.p_id)
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'registrar_arqueo') {
+        if (!(puede('finanzas') || puede('contabilidad'))) return sinPermiso('No tienes permiso para contar la caja.')
+        const previo = db.arqueos_caja.find((a) => a.client_uuid === args.p_client_uuid)
+        const resultado = ({ id, esperado, contado, diferencia }) => responder({ id, esperado, contado, diferencia })
+        if (previo) return resultado(previo)
+        const caja = cuentaDeTesoreria(args.p_cuenta_tesoreria_id)
+        if (!caja?.activo || caja.tipo !== 'caja') return regla('Elige la caja que vas a contar.')
+        if (args.p_contado == null || args.p_contado < 0) return regla('Escribe cuánta plata contaste.')
+        if (db.cola_contable.some((i) => i.estado !== 'contabilizado')) {
+          return regla('Hay registros sin contabilizar (Contabilidad › Por contabilizar). Hay que resolverlos antes de contar la caja, para que la diferencia sea real.')
+        }
+        try {
+          return resultado(nuevoArqueo({ cuenta_tesoreria_id: caja.id, esperado: saldoTesoreria(caja.id), contado: args.p_contado,
+            nota: args.p_nota?.trim() || null, client_uuid: args.p_client_uuid }))
+        } catch (e) {
+          return regla(e.message)
+        }
+      }
+      if (fn === 'efectivo_evento') return puede('ferias') ? responder(efectivoEvento(args.p_evento_id)) : sinPermiso('No tienes acceso a las ferias.')
+      if (fn === 'cerrar_evento') {
+        if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración puede cerrar una feria.')
+        const ev = db.eventos.find((e) => e.id === args.p_evento_id)
+        if (!ev) return regla('La feria no existe.')
+        let a = db.arqueos_caja.find((x) => x.evento_id === ev.id) ?? null
+        if (ev.estado !== 'cerrado' && !a) {
+          const e = efectivoEvento(ev.id)
+          if (e.hubo) {
+            if (e.cuenta_tesoreria_id === null) return regla('No hay una caja definida para el efectivo (Contabilidad › Configuración › Caja y bancos).')
+            if (args.p_contado == null || args.p_contado < 0) return regla('Esta feria tuvo efectivo. Cuenta la plata para poder cerrarla.')
+            if ((args.p_base ?? 0) < 0) return regla('La base no puede ser negativa.')
+            if (args.p_esperado != null && args.p_esperado !== e.esperado) return regla('Llegaron ventas o gastos mientras contabas. Revisa el valor y vuelve a contar.')
+            try {
+              a = nuevoArqueo({ cuenta_tesoreria_id: e.cuenta_tesoreria_id, evento_id: ev.id, base: args.p_base ?? 0, esperado: e.esperado, contado: args.p_contado,
+                nota: args.p_nota?.trim() || null, client_uuid: args.p_client_uuid })
+            } catch (err) {
+              return regla(err.message)
+            }
+          }
+        }
+        ev.estado = 'cerrado'
+        return responder({ arqueo_id: a?.id ?? null, esperado: a?.esperado ?? null, contado: a?.contado ?? null, base: a?.base ?? null, diferencia: a?.diferencia ?? null })
+      }
       const CONTABLES = ['procesar_cola_contable', 'asignar_cuenta_contable', 'registrar_aporte_capital', 'registrar_nota_contable', 'reversar_comprobante',
         'cerrar_periodo', 'reabrir_periodo', 'importar_catalogo', 'reiniciar_contabilidad']
       if (CONTABLES.includes(fn)) {
@@ -761,7 +1004,13 @@ export async function simularSupabase(contexto) {
             Object.assign(db, { comprobantes: [], comprobante_lineas: [], cola_contable: [], periodos_contables: [] })
             db.tipos_comprobante.forEach((t) => { t.ultimo_numero = 0 })
             Object.assign(db.ajustes_contables[0], { fecha_inicio_contable: args.p_fecha, estado: args.p_oficial ? 'oficial' : 'practica' })
-            ;[...db.movimientos_financieros].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id).forEach(encolar)
+            // Igual que privado.hechos_contables: todo lo operativo, en orden de fecha.
+            ;[
+              ...db.movimientos_financieros.map((m) => [m.fecha, 0, m.id, () => encolar(m)]),
+              ...db.evento_ventas.map((v) => [fechaBogota(v.vendido_en), 1, v.id, () => encolarVenta(v)]),
+              ...db.traslados_tesoreria.map((t) => [t.fecha, 2, t.id, () => encolarTraslado(t)]),
+              ...db.arqueos_caja.map((a) => [a.fecha, 3, a.id, () => encolarArqueo(a)]),
+            ].sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || a[2] - b[2]).forEach((h) => h[3]())
             return responder({ contabilizados: db.cola_contable.filter((i) => i.estado === 'contabilizado').length,
               con_error: db.cola_contable.filter((i) => i.estado === 'error').length })
           }
@@ -795,16 +1044,43 @@ export async function simularSupabase(contexto) {
 
     const cuerpo = metodo === 'DELETE' ? null : req.postDataJSON()
     escrituras.push({ metodo, tabla, params: Object.fromEntries(params), cuerpo })
-    const LIBROS = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'eventos_contables']
+    const LIBROS = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'eventos_contables',
+      'traslados_tesoreria', 'arqueos_caja']
     const CONFIG_CONTABLE = ['cuentas_contables', 'reglas_contables', 'cuentas_tesoreria', 'ajustes_contables', 'terceros']
     if (perfilActual().rol === 'contador' || LIBROS.includes(tabla) || (CONFIG_CONTABLE.includes(tabla) && !puede('contabilidad'))) {
       return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
+    }
+    // Igual que el índice único y validar_cuenta_tesoreria: cada caja o banco con su propia cuenta.
+    if (tabla === 'cuentas_tesoreria' && metodo !== 'DELETE' && cuerpo.cuenta_id != null) {
+      const propias = metodo === 'PATCH' ? filtrar(db.cuentas_tesoreria, params) : []
+      if (db.cuentas_tesoreria.some((t) => t.cuenta_id === cuerpo.cuenta_id && !propias.includes(t))) {
+        return responder({ code: 'P0001', message: 'Esa cuenta contable ya la usa otra caja o banco. Cada uno necesita su propia cuenta.' }, 400)
+      }
+    }
+    // Igual que validar_cierre_evento y zz_deshacer_arqueo.
+    if (tabla === 'eventos' && metodo === 'PATCH' && cuerpo.estado) {
+      for (const ev of filtrar(db.eventos, params)) {
+        const conteo = db.arqueos_caja.some((a) => a.evento_id === ev.id)
+        if (cuerpo.estado === 'cerrado' && ev.estado !== 'cerrado' && !conteo && efectivoEvento(ev.id).hubo) {
+          return responder({ code: 'P0001', message: 'Esta feria tuvo efectivo. Cuenta la plata para poder cerrarla.' }, 400)
+        }
+        if (cuerpo.estado !== 'cerrado' && ev.estado === 'cerrado') {
+          try {
+            borrarArqueoDeEvento(ev.id)
+          } catch {
+            return responder({ code: 'P0001', message: 'No se puede reabrir la feria: su conteo de efectivo ya está en un mes cerrado en contabilidad.' }, 400)
+          }
+        }
+      }
     }
     if (tabla === 'evento_ventas') {
       if (metodo === 'DELETE') {
         if (perfilActual().rol !== 'admin') return route.fulfill({ status: 204, headers: cors, body: '' })
         const borrar = filtrar(db.evento_ventas, params)
-        for (const v of borrar) movimiento({ tipo: 'ajuste', presentacion_id: v.presentacion_id, cantidad: v.cantidad, evento_id: v.evento_id, motivo: `Venta anulada en evento #${v.evento_id}: se devuelve al inventario` })
+        for (const v of borrar) {
+          movimiento({ tipo: 'ajuste', presentacion_id: v.presentacion_id, cantidad: v.cantidad, evento_id: v.evento_id, motivo: `Venta anulada en evento #${v.evento_id}: se devuelve al inventario` })
+          try { reversarOrigen('evento_ventas', v.id) } catch { /* mes cerrado: en la base queda por contabilizar */ }
+        }
         db.evento_ventas = db.evento_ventas.filter((v) => !borrar.includes(v))
         return route.fulfill({ status: 204, headers: cors, body: '' })
       }
@@ -822,6 +1098,7 @@ export async function simularSupabase(contexto) {
       }
       const v = { id: sigId('evento_ventas'), ...cuerpo, total: cuerpo.cantidad * cuerpo.precio_unitario, creado_por: cuentas[correoActual].id }
       db.evento_ventas.push(v)
+      encolarVenta(v)
       movimiento({ tipo: 'venta', presentacion_id: v.presentacion_id, cantidad: -v.cantidad, evento_id: v.evento_id, motivo: `Venta en evento #${v.evento_id}` })
       return route.fulfill({ status: 201, headers: cors, body: '' })
     }

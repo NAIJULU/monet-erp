@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, ClipboardList, Factory, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { Banknote, ChevronRight, ClipboardList, Factory, Tag, Tent, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -18,12 +18,15 @@ import { useEstadoCola } from '@/lib/offline/hooks'
 import { etiquetaEntrega } from '@/lib/pedidos'
 import { esAdmin, tienePermiso } from '@/lib/permisos'
 import { useCatalogo } from '@/lib/queries/catalogo'
+import { useAjustesContables } from '@/lib/queries/contabilidad'
 import { useEstadosPedido } from '@/lib/queries/clientes'
 import { useEventos } from '@/lib/queries/ferias'
 import { useMovimientosFinancieros } from '@/lib/queries/finanzas'
 import { useInformeVentas } from '@/lib/queries/informes'
 import { useExistencias } from '@/lib/queries/inventario'
 import { usePedidos } from '@/lib/queries/pedidos'
+import { useSaldosTesoreria } from '@/lib/queries/tesoreria'
+import { efectivoPorConsignar } from '@/lib/tesoreria'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -44,6 +47,7 @@ export function Inicio() {
   const verPedidos = tienePermiso(perfil, 'pedidos')
   const verInventario = tienePermiso(perfil, 'inventario') || tienePermiso(perfil, 'produccion')
   const verFerias = tienePermiso(perfil, 'ferias')
+  const verFinanzas = tienePermiso(perfil, 'finanzas')
   const nombre = perfil?.nombre?.split(' ')[0]
 
   return (
@@ -58,10 +62,11 @@ export function Inicio() {
           {verPedidos && <TarjetaPedidosPendientes />}
           {verPedidos && verInventario && <TarjetaPorProducir />}
           {verInventario && <TarjetaAlertas />}
+          {verFinanzas && <TarjetaEfectivo />}
           {verFerias && <TarjetaFerias />}
           {admin && <TarjetaPorConfirmar />}
         </div>
-        {!admin && !verPedidos && !verInventario && !verFerias && (
+        {!admin && !verPedidos && !verInventario && !verFerias && !verFinanzas && (
           <p className="text-sm text-muted-foreground">Aún no tienes secciones habilitadas. Pídele a la administración los permisos que necesitas.</p>
         )}
       </div>
@@ -285,6 +290,39 @@ function TarjetaAlertas() {
           ))}
         </ul>
       )}
+    </TarjetaLista>
+  )
+}
+
+/** La plata que hay en la caja; avisa cuando parte de ella lleva guardada más días de los permitidos. */
+function TarjetaEfectivo() {
+  const saldos = useSaldosTesoreria()
+  const ajustes = useAjustesContables()
+  const cajas = (saldos.data ?? []).filter((s) => s.tipo === 'caja' && s.activo)
+  if (cajas.length === 0) return null
+  const dias = ajustes.data?.dias_max_efectivo ?? 3
+  const fondo = ajustes.data?.fondo_caja ?? 0
+  const viejo = cajas.reduce(
+    (suma, c) => suma + efectivoPorConsignar({ saldoCorte: c.saldo_corte, salidasDespues: c.salidas_despues_corte, fondo }),
+    0,
+  )
+  return (
+    <TarjetaLista
+      titulo={viejo > 0 ? 'Efectivo sin consignar' : 'Efectivo en caja'}
+      icono={Banknote}
+      descripcion={viejo > 0 ? `Hay ${formatoPesos(viejo)} que llevan más de ${dias} días en la caja.` : undefined}
+      tono={viejo > 0 ? 'alerta' : undefined}
+      enlace="/finanzas?vista=caja"
+      textoEnlace={viejo > 0 ? 'Consignar' : 'Caja y bancos'}
+    >
+      <ul className="divide-y divide-border text-sm">
+        {cajas.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 truncate">{c.nombre}</span>
+            <span className="font-semibold tabular-nums">{formatoPesos(c.saldo)}</span>
+          </li>
+        ))}
+      </ul>
     </TarjetaLista>
   )
 }

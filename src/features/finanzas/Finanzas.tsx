@@ -7,6 +7,8 @@ import { SelectorPeriodo, type PeriodoExtendido } from '@/components/SelectorPer
 import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
 import { usePerfil } from '@/lib/auth'
 import { agruparVentasFeria, type IngresoFeria } from '@/lib/ferias'
 import { aCSV, rangoPeriodo, resumenFinanciero, type MovimientoFinanciero, type TipoFinanciero } from '@/lib/finanzas'
@@ -49,8 +51,9 @@ export function Finanzas() {
         pedido_id: params.get('pedido') ? Number(params.get('pedido')) : null,
       },
     })
-    setParams({}, { replace: true })
+    setParams(params.get('vista') === 'caja' ? { vista: 'caja' } : {}, { replace: true })
   }, [params, setParams])
+  const vista = params.get('vista') === 'caja' ? 'caja' : 'movimientos'
 
   const visibles = useMemo(
     () =>
@@ -105,6 +108,15 @@ export function Finanzas() {
         titulo="Ingresos y gastos"
         descripcion={admin ? 'Todo el dinero que entra y sale.' : 'Los ingresos y gastos que tú registras.'}
       />
+      <Tabs value={vista} onValueChange={(v) => setParams(v === 'caja' ? { vista: 'caja' } : {}, { replace: true })}>
+        <TabsList className="mb-4 w-full sm:w-auto">
+          <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
+          <TabsTrigger value="caja">Caja y bancos</TabsTrigger>
+        </TabsList>
+        <TabsContent value="caja">
+          <CajaYBancos />
+        </TabsContent>
+        <TabsContent value="movimientos">
       {puedeRegistrar && (
         <div className="mb-5 grid grid-cols-2 gap-2 sm:flex">
           <Button onClick={() => setFormulario({ iniciales: { tipo: 'ingreso' } })}>
@@ -255,6 +267,8 @@ export function Finanzas() {
           </>
         )}
       </div>
+        </TabsContent>
+      </Tabs>
 
       <FormularioFinanciero
         abierta={formulario !== null}

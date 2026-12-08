@@ -32,8 +32,10 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `…140800_fase5_ferias.sql` | Lista de precios por evento, validación de cada venta en el servidor (precio de la lista y evento abierto), descuento de inventario por venta y `crear_evento` |
 | `…140900_fase6_informes.sql` | `informe_ventas`: ventas del periodo (pedidos entregados en su fecha de entrega + ventas de ferias), solo para la administración |
 | `…141000_cerrar_rls_auto_enable.sql` | Quita el acceso por API a `rls_auto_enable()`, la función que Supabase crea en proyectos nuevos para activar RLS sola (el Security Advisor la marca) |
+| `20261208150000_fechas_anteriores.sql` | Cargar información de días anteriores: pedidos, cambios de estado, producción y ventas de feria con la fecha en que ocurrieron (nunca futura) |
 | `20261209090000_cont_f1_motor.sql` | Contabilidad, fase 1: catálogo de cuentas, terceros, caja y bancos, periodos, comprobantes inmutables que siempre cuadran, matriz de contabilización, cola «por contabilizar», rol `contador` (solo lectura) y permiso `perm_contabilidad` |
 | `20261209090100_cont_f1_semilla.sql` | Catálogo de cuentas provisional, caja menor y banco, reglas de la matriz y la cuenta de cada categoría, método de pago y producto. La contabilidad nace **en práctica** |
+| `20261210090000_cont_f2_tesoreria.sql` | Contabilidad, fase 2: saldos y movimientos de caja y bancos sacados del mayor, consignación caja → banco con soporte (`registrar_traslado`), conteo de caja con sobrante o faltante (`registrar_arqueo`), cierre de feria con conteo de efectivo (`cerrar_evento`), días máximos de efectivo y fondo de caja. Cada caja o banco exige su propia cuenta contable |
 
 **Opción A: con la CLI** (recomendada)
 

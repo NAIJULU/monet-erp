@@ -48,6 +48,10 @@ export interface AjustesContables {
   estado: 'practica' | 'oficial'
   fecha_inicio_contable: string
   cuenta_tesoreria_defecto_id: number | null
+  /** Días que el efectivo puede estar en caja antes de avisar. */
+  dias_max_efectivo: number
+  /** Plata que siempre se deja en la caja; no cuenta para el aviso. */
+  fondo_caja: number
 }
 
 export interface LineaComprobante {
@@ -192,6 +196,8 @@ export function nombreOrigen(tabla: string | null, id: number | null): string {
   if (tabla === 'movimientos_financieros') return `Ingresos y gastos · registro #${id}`
   if (tabla === 'pedidos') return `Pedido #${id}`
   if (tabla === 'evento_ventas') return `Venta de feria #${id}`
+  if (tabla === 'traslados_tesoreria') return `Caja y bancos · traslado #${id}`
+  if (tabla === 'arqueos_caja') return `Caja y bancos · conteo #${id}`
   return `${tabla} #${id}`
 }
 
@@ -200,6 +206,7 @@ export function rutaOrigen(tabla: string | null, id: number | null): string | nu
   if (tabla === 'pedidos' && id) return `/pedidos/${id}`
   if (tabla === 'movimientos_financieros') return '/finanzas'
   if (tabla === 'evento_ventas') return '/ferias'
+  if (tabla === 'traslados_tesoreria' || tabla === 'arqueos_caja') return '/finanzas?vista=caja'
   return null
 }
 

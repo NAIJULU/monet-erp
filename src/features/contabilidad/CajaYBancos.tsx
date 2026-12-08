@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { PieFormulario } from '@/components/PieFormulario'
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import type { CuentaTesoreria } from '@/lib/contabilidad'
 import { mensajeError } from '@/lib/errores'
+import { formatoPesos } from '@/lib/formato'
 import {
   useAjustesContables,
   useCuentas,
@@ -112,13 +114,81 @@ export function CajaYBancos({ edita }: { edita: boolean }) {
           )}
         </CardContent>
       </Card>
+      <AvisoEfectivo edita={edita} />
       <FormularioTesoreria abierta={formulario !== null} alCambiar={(v) => !v && setFormulario(null)} cuenta={formulario?.cuenta} />
     </div>
   )
 }
 
+/** Cuándo avisar en Inicio que hay efectivo guardado de más. */
+function AvisoEfectivo({ edita }: { edita: boolean }) {
+  const ajustes = useAjustesContables()
+  const guardar = useGuardarAjustesContables()
+  const [dias, setDias] = useState<number | null>(null)
+  const [fondo, setFondo] = useState<number | null>(null)
+  const actual = ajustes.data
+
+  useEffect(() => {
+    if (!actual) return
+    setDias(actual.dias_max_efectivo)
+    setFondo(actual.fondo_caja)
+  }, [actual])
+
+  if (!actual) return null
+  const valido = dias !== null && dias >= 1 && dias <= 60 && fondo !== null && fondo >= 0
+  const cambio = dias !== actual.dias_max_efectivo || fondo !== actual.fondo_caja
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Aviso de efectivo sin consignar</CardTitle>
+        <CardDescription>
+          En Inicio aparece un aviso cuando hay plata en la caja que lleva más días de los permitidos. El fondo de caja
+          (para vueltas y gastos pequeños) no cuenta.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {edita ? (
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              if (!valido) return
+              guardar.mutate(
+                { dias_max_efectivo: dias, fondo_caja: fondo },
+                { onSuccess: () => toast.success('Guardado.'), onError: (e) => toast.error(mensajeError(e)) },
+              )
+            }}
+          >
+            <div className="grid gap-4 sm:max-w-md sm:grid-cols-2">
+              <Field data-invalid={dias === null || dias < 1 || dias > 60}>
+                <FieldLabel htmlFor="tes-dias">Días máximos en caja</FieldLabel>
+                <CampoCantidad id="tes-dias" valor={dias} alCambiar={setDias} decimales={0} />
+                {(dias === null || dias < 1 || dias > 60) && <FieldError>Entre 1 y 60 días.</FieldError>}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="tes-fondo">Fondo que se deja en caja</FieldLabel>
+                <CampoMoneda id="tes-fondo" valor={fondo} alCambiar={setFondo} decimales={0} />
+              </Field>
+            </div>
+            <Button type="submit" className="self-start" disabled={!valido || !cambio || guardar.isPending}>
+              {guardar.isPending ? 'Guardando…' : 'Guardar'}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-sm">
+            Avisa a los {actual.dias_max_efectivo} días. Fondo de caja: {formatoPesos(actual.fondo_caja)}.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function FormularioTesoreria({ abierta, alCambiar, cuenta }: { abierta: boolean; alCambiar: (v: boolean) => void; cuenta?: CuentaTesoreria }) {
   const cuentas = useCuentas()
+  const tesoreria = useCuentasTesoreria()
   const guardar = useGuardarCuentaTesoreria()
   const [nombre, setNombre] = useState('')
   const [tipo, setTipo] = useState<CuentaTesoreria['tipo']>('banco')
@@ -137,6 +207,9 @@ function FormularioTesoreria({ abierta, alCambiar, cuenta }: { abierta: boolean;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierta])
 
+  // Cada caja o banco necesita su propia cuenta: así su saldo sale limpio de los libros.
+  const repetida = (tesoreria.data ?? []).find((t) => t.cuenta_id === cuentaId && t.id !== cuenta?.id)
+
   return (
     <HojaFormulario abierta={abierta} alCambiar={alCambiar} titulo={cuenta ? 'Editar caja o banco' : 'Nueva caja o banco'}>
       <form
@@ -144,7 +217,7 @@ function FormularioTesoreria({ abierta, alCambiar, cuenta }: { abierta: boolean;
         onSubmit={(ev) => {
           ev.preventDefault()
           setIntentado(true)
-          if (!nombre.trim() || cuentaId === null) return
+          if (!nombre.trim() || cuentaId === null || repetida) return
           guardar.mutate(
             { id: cuenta?.id, nombre: nombre.trim(), tipo, cuenta_id: cuentaId, activo },
             {
@@ -177,11 +250,12 @@ function FormularioTesoreria({ abierta, alCambiar, cuenta }: { abierta: boolean;
               </SelectContent>
             </Select>
           </Field>
-          <Field data-invalid={intentado && cuentaId === null}>
+          <Field data-invalid={(intentado && cuentaId === null) || Boolean(repetida)}>
             <FieldLabel htmlFor="tes-cuenta">Cuenta contable</FieldLabel>
-            <SelectorCuenta id="tes-cuenta" cuentas={cuentas.data ?? []} valor={cuentaId} alCambiar={setCuentaId} clases={[1]} invalido={intentado && cuentaId === null} />
+            <SelectorCuenta id="tes-cuenta" cuentas={cuentas.data ?? []} valor={cuentaId} alCambiar={setCuentaId} clases={[1]} invalido={(intentado && cuentaId === null) || Boolean(repetida)} />
             <FieldDescription>Cada caja o banco debe tener su propia cuenta para que los saldos no se mezclen.</FieldDescription>
             {intentado && cuentaId === null && <FieldError>Elige la cuenta contable.</FieldError>}
+            {repetida && <FieldError>Esa cuenta ya la usa «{repetida.nombre}». Elige otra o créala en el catálogo de cuentas.</FieldError>}
           </Field>
           {cuenta && (
             <Field orientation="horizontal">
