@@ -31,11 +31,14 @@ export function NuevoPedido() {
   const [clienteId, setClienteId] = useState<number | null>(params.get('cliente') ? Number(params.get('cliente')) : null)
   const [cantidades, setCantidades] = useState<Record<number, number>>({})
   const [manuales, setManuales] = useState<Record<number, number | null | undefined>>({})
+  const hoy = hoyBogota()
+  const [fechaPedido, setFechaPedido] = useState(hoy)
   const [fecha, setFecha] = useState('')
   const [notas, setNotas] = useState('')
   const [notaInterna, setNotaInterna] = useState('')
   const [revisando, setRevisando] = useState(false)
-  const [errores, setErrores] = useState<{ cliente?: string; productos?: string; precios?: string }>({})
+  const [errores, setErrores] = useState<{ cliente?: string; productos?: string; precios?: string; fechaPedido?: string; fecha?: string }>({})
+  const diaAnterior = fechaPedido !== '' && fechaPedido < hoy
 
   const precioDe = (presentacionId: number, cantidad: number) => {
     const r =
@@ -74,6 +77,9 @@ export function NuevoPedido() {
     if (clienteId === null) e.cliente = 'Elige el cliente.'
     if (lineas.length === 0) e.productos = 'Agrega al menos un producto.'
     if (lineas.some((l) => l.manual === null)) e.precios = 'Escribe el precio manual o vuelve al precio acordado.'
+    if (!fechaPedido) e.fechaPedido = 'Elige la fecha del pedido.'
+    else if (fechaPedido > hoy) e.fechaPedido = 'La fecha del pedido no puede ser futura.'
+    else if (fecha && fecha < fechaPedido) e.fecha = 'La entrega no puede ser anterior a la fecha del pedido.'
     setErrores(e)
     if (Object.keys(e).length === 0) setRevisando(true)
   }
@@ -90,6 +96,7 @@ export function NuevoPedido() {
         fechaSolicitada: fecha || null,
         notas: textoONulo(notas),
         notaInterna: textoONulo(notaInterna),
+        fechaPedido: diaAnterior ? fechaPedido : null,
       },
       {
         onSuccess: (id) => {
@@ -143,10 +150,38 @@ export function NuevoPedido() {
           {errores.precios && <FieldError>{errores.precios}</FieldError>}
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor="np-fecha">Fecha de entrega</FieldLabel>
-          <Input id="np-fecha" type="date" min={hoyBogota()} value={fecha} onChange={(e) => setFecha(e.target.value)} />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field data-invalid={Boolean(errores.fechaPedido)}>
+            <FieldLabel htmlFor="np-fecha-pedido">Fecha del pedido</FieldLabel>
+            <Input
+              id="np-fecha-pedido"
+              type="date"
+              max={hoy}
+              value={fechaPedido}
+              aria-invalid={Boolean(errores.fechaPedido)}
+              onChange={(e) => setFechaPedido(e.target.value)}
+            />
+            {errores.fechaPedido ? (
+              <FieldError>{errores.fechaPedido}</FieldError>
+            ) : (
+              <FieldDescription>
+                {diaAnterior ? 'Quedará registrado con esta fecha, no con la de hoy.' : 'Cámbiala si el pedido es de un día anterior.'}
+              </FieldDescription>
+            )}
+          </Field>
+          <Field data-invalid={Boolean(errores.fecha)}>
+            <FieldLabel htmlFor="np-fecha">Fecha de entrega</FieldLabel>
+            <Input
+              id="np-fecha"
+              type="date"
+              min={fechaPedido || hoy}
+              value={fecha}
+              aria-invalid={Boolean(errores.fecha)}
+              onChange={(e) => setFecha(e.target.value)}
+            />
+            {errores.fecha && <FieldError>{errores.fecha}</FieldError>}
+          </Field>
+        </div>
         <Field>
           <FieldLabel htmlFor="np-notas">Notas para el cliente</FieldLabel>
           <Textarea id="np-notas" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
@@ -206,6 +241,11 @@ export function NuevoPedido() {
               Total: <strong>{formatoPesos(resumen.total)}</strong>
               {resumen.sinPrecio > 0 && ' más los productos con precio por confirmar'}
             </p>
+            {diaAnterior && (
+              <p className="text-foreground">
+                Fecha del pedido: <strong>{formatoFecha(fechaPedido, 'larga')}</strong>
+              </p>
+            )}
             {fecha && <p>Entrega: {formatoFecha(fecha, 'larga')}</p>}
             <p>El servidor aplica las reglas de precio vigentes al guardar.</p>
           </div>

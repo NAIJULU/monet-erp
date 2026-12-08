@@ -11,9 +11,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { mensajeError } from '@/lib/errores'
+import { fechaBogota } from '@/lib/ferias'
+import { formatoFecha, hoyBogota } from '@/lib/formato'
 import { useEstadosPedido } from '@/lib/queries/clientes'
 import { useCambiarEstado } from '@/lib/queries/pedidos'
 import type { EstadoPedido, Pedido } from '@/lib/tipos'
@@ -23,6 +26,10 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
   const cambiar = useCambiarEstado()
   const [destino, setDestino] = useState<EstadoPedido | null>(null)
   const [nota, setNota] = useState('')
+  const hoy = hoyBogota()
+  const [fecha, setFecha] = useState(hoy)
+  const fechaPedido = fechaBogota(pedido.fecha_pedido)
+  const otroDia = fecha !== '' && fecha !== hoy
 
   const activos = (estados.data ?? []).filter((e) => e.activo)
   const actual = activos.find((e) => e.codigo === pedido.estado)
@@ -33,6 +40,7 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
 
   const abrir = (e: EstadoPedido) => {
     setNota('')
+    setFecha(hoy)
     cambiar.reset()
     setDestino(e)
   }
@@ -75,8 +83,11 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
         alConfirmar={() => {
           if (!destino) return
           if (esCancelacion && !nota.trim()) return toast.error('Escribe el motivo de la cancelación.')
+          if (!fecha) return toast.error('Elige la fecha del cambio.')
+          if (fecha > hoy) return toast.error('La fecha del cambio no puede ser futura.')
+          if (fecha < fechaPedido) return toast.error(`La fecha no puede ser anterior a la del pedido (${formatoFecha(fechaPedido)}).`)
           cambiar.mutate(
-            { pedidoId: pedido.id, estado: destino.codigo, nota: nota.trim() || null },
+            { pedidoId: pedido.id, estado: destino.codigo, nota: nota.trim() || null, fecha: otroDia ? fecha : null },
             {
               onSuccess: () => {
                 toast.success(`Pedido #${pedido.id}: ${destino.nombre.toLowerCase()}.`)
@@ -92,6 +103,25 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
               <strong>{destino?.nombre}</strong>.
             </p>
             {destino?.es_final && <p>Después ya no se podrán cambiar sus productos ni precios.</p>}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="fecha-estado" className="text-foreground">
+                Fecha del cambio
+              </Label>
+              <Input
+                id="fecha-estado"
+                type="date"
+                className="text-foreground"
+                min={fechaPedido}
+                max={hoy}
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+              />
+              <p className="text-xs">
+                {otroDia
+                  ? `Quedará registrado el ${formatoFecha(fecha, 'larga')}; los informes y el inventario usan esa fecha.`
+                  : 'Cámbiala si pasó un día anterior.'}
+              </p>
+            </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="nota-estado" className="text-foreground">
                 {esCancelacion ? 'Motivo (obligatorio)' : 'Nota (opcional)'}

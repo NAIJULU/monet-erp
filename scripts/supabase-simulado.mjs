@@ -241,11 +241,14 @@ export async function simularSupabase(contexto) {
     })
   }
   const existencia = (campo, id) => db.movimientos_inventario.filter((m) => m[campo] === id).reduce((s, m) => s + m.cantidad, 0)
-  function nuevoPedido(clienteId, lineas, fecha, notas, origen) {
-    const p = { id: sigId('pedidos'), cliente_id: clienteId, fecha_pedido: ahora(), fecha_solicitada: fecha ?? null, estado: 'recibido',
+  // Igual que el servidor: un día anterior queda al mediodía de Bogotá.
+  const mediodia = (fecha) => new Date(`${fecha}T12:00:00-05:00`).toISOString()
+  function nuevoPedido(clienteId, lineas, fecha, notas, origen, fechaPedido) {
+    const cuando = fechaPedido && fechaPedido < hoy() ? mediodia(fechaPedido) : ahora()
+    const p = { id: sigId('pedidos'), cliente_id: clienteId, fecha_pedido: cuando, fecha_solicitada: fecha ?? null, estado: 'recibido',
       notas: notas ?? null, origen, total: 0, precio_pendiente: false }
     db.pedidos.push(p)
-    db.pedido_historial.push({ id: sigId('pedido_historial'), pedido_id: p.id, estado_anterior: null, estado_nuevo: 'recibido', nota: null, creado_en: ahora() })
+    db.pedido_historial.push({ id: sigId('pedido_historial'), pedido_id: p.id, estado_anterior: null, estado_nuevo: 'recibido', nota: null, creado_en: cuando })
     for (const l of lineas) {
       const linea = { id: sigId('pedido_lineas'), pedido_id: p.id, presentacion_id: l.presentacion_id, cantidad: l.cantidad,
         precio_unitario: l.precio_unitario ?? null, precio_manual: origen === 'interno' && l.precio_unitario != null }
@@ -424,7 +427,8 @@ export async function simularSupabase(contexto) {
       }
       if (fn === 'crear_pedido') {
         if (!puedePedidos()) return responder({ code: '42501', message: 'No tienes permiso para registrar pedidos.' }, 403)
-        const id = nuevoPedido(args.p_cliente_id, args.p_lineas, args.p_fecha_solicitada, args.p_notas, 'interno')
+        if (args.p_fecha_pedido > hoy()) return responder({ code: 'P0001', message: 'La fecha del pedido no puede ser futura.' }, 400)
+        const id = nuevoPedido(args.p_cliente_id, args.p_lineas, args.p_fecha_solicitada, args.p_notas, 'interno', args.p_fecha_pedido)
         if (args.p_nota_interna) db.notas_internas.push({ id: sigId('notas_internas'), entidad: 'pedido', entidad_id: id, texto: args.p_nota_interna, creado_en: ahora(), actualizado_en: ahora() })
         return responder(id)
       }
@@ -440,13 +444,21 @@ export async function simularSupabase(contexto) {
         const permitido = puedePedidos() ||
           (pf.rol === 'mayorista' && p?.cliente_id === pf.cliente_id && p.origen === 'portal' && p.estado === 'recibido' && args.p_estado === 'cancelado')
         if (!p || !permitido) return responder({ code: '42501', message: 'No se encontró el pedido o no puedes cambiar su estado.' }, 403)
+        const otraFecha = args.p_fecha && args.p_fecha !== hoy() ? args.p_fecha : null
+        if (otraFecha) {
+          const fechaPedido = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(p.fecha_pedido))
+          if (!puedePedidos()) return responder({ code: '42501', message: 'Solo el equipo de Monet puede registrar un cambio con otra fecha.' }, 403)
+          if (otraFecha > hoy()) return responder({ code: 'P0001', message: 'La fecha del cambio no puede ser futura.' }, 400)
+          if (otraFecha < fechaPedido) return responder({ code: 'P0001', message: 'La fecha del cambio no puede ser anterior a la del pedido.' }, 400)
+        }
+        const fechaMov = otraFecha ?? hoy()
         db.pedido_historial.push({ id: sigId('pedido_historial'), pedido_id: p.id, estado_anterior: p.estado, estado_nuevo: args.p_estado,
-          nota: args.p_nota || null, creado_en: ahora() })
+          nota: args.p_nota || null, creado_en: otraFecha ? mediodia(otraFecha) : ahora() })
         const antes = db.estados_pedido.find((e) => e.codigo === p.estado)?.descuenta_inventario
         const despues = db.estados_pedido.find((e) => e.codigo === args.p_estado)?.descuenta_inventario
         for (const l of db.pedido_lineas.filter((x) => x.pedido_id === p.id)) {
-          if (despues && !antes) movimiento({ tipo: 'venta', presentacion_id: l.presentacion_id, cantidad: -l.cantidad, pedido_id: p.id, motivo: `Entrega del pedido #${p.id}` })
-          if (antes && !despues) movimiento({ tipo: 'ajuste', presentacion_id: l.presentacion_id, cantidad: l.cantidad, pedido_id: p.id, motivo: `Pedido #${p.id} ya no está entregado: se devuelve al inventario` })
+          if (despues && !antes) movimiento({ fecha: fechaMov, tipo: 'venta', presentacion_id: l.presentacion_id, cantidad: -l.cantidad, pedido_id: p.id, motivo: `Entrega del pedido #${p.id}` })
+          if (antes && !despues) movimiento({ fecha: fechaMov, tipo: 'ajuste', presentacion_id: l.presentacion_id, cantidad: l.cantidad, pedido_id: p.id, motivo: `Pedido #${p.id} ya no está entregado: se devuelve al inventario` })
         }
         p.estado = args.p_estado
         return route.fulfill({ status: 204, headers: cors, body: '' })

@@ -2,7 +2,9 @@ import { Minus, Plus, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatoPesos } from '@/lib/formato'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { formatoFecha, formatoPesos } from '@/lib/formato'
 import type { ProductoEvento } from '@/lib/offline/db'
 import { cn } from '@/lib/utils'
 
@@ -12,12 +14,22 @@ export function VentaRapida({
   metodos,
   deshabilitada,
   motivoDeshabilitada,
+  fecha,
+  hoy,
+  fechaSugerida,
+  alCambiarFecha,
   alCobrar,
 }: {
   productos: ProductoEvento[]
   metodos: { id: number; nombre: string }[]
   deshabilitada: boolean
   motivoDeshabilitada?: string
+  /** Día con el que quedan las ventas (AAAA-MM-DD). Hoy, salvo que se esté cargando un día anterior. */
+  fecha: string
+  hoy: string
+  /** Fecha del evento cuando ya pasó: se ofrece para cargar sus ventas con ese día. */
+  fechaSugerida?: string
+  alCambiarFecha: (fecha: string) => void
   alCobrar: (lineas: { producto: ProductoEvento; cantidad: number }[], metodoId: number | null) => Promise<void> | void
 }) {
   const [carrito, setCarrito] = useState<Record<number, number>>({})
@@ -38,6 +50,26 @@ export function VentaRapida({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {deshabilitada && <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">{motivoDeshabilitada}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+          <label htmlFor="vr-fecha" className="text-muted-foreground">
+            Fecha de la venta
+          </label>
+          <Input
+            id="vr-fecha"
+            type="date"
+            className="w-auto"
+            max={hoy}
+            value={fecha}
+            disabled={deshabilitada}
+            onChange={(e) => alCambiarFecha(e.target.value)}
+          />
+          {fecha !== hoy && <Badge variant="warning">Día anterior</Badge>}
+          {fechaSugerida && fecha === hoy && !deshabilitada && (
+            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => alCambiarFecha(fechaSugerida)}>
+              Usar la fecha del evento ({formatoFecha(fechaSugerida)})
+            </Button>
+          )}
+        </div>
         {productos.length === 0 ? (
           <p className="text-sm text-muted-foreground">Este evento no tiene productos con precio. La administración debe agregarlos.</p>
         ) : (
@@ -124,6 +156,9 @@ export function VentaRapida({
                 Cobrar {formatoPesos(total)}
               </Button>
             </div>
+            {fecha !== hoy && (
+              <p className="text-sm text-muted-foreground">Esta venta quedará registrada el {formatoFecha(fecha, 'larga')}.</p>
+            )}
           </div>
         )}
       </CardContent>

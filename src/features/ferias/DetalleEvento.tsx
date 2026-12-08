@@ -16,7 +16,7 @@ import { costoReceta } from '@/lib/costos'
 import { mensajeError } from '@/lib/errores'
 import { NOMBRE_ESTADO_EVENTO } from '@/lib/etiquetas'
 import { combinar, masReciente, resumenEvento, type GastoEvento } from '@/lib/ferias'
-import { formatoFecha, formatoFechaHora, formatoNumero, formatoPesos } from '@/lib/formato'
+import { formatoFecha, formatoFechaHora, formatoNumero, formatoPesos, hoyBogota } from '@/lib/formato'
 import { encolarVentas, itemAGasto, itemAVenta } from '@/lib/offline/cola'
 import { useCola, usePaquete } from '@/lib/offline/hooks'
 import { avisarCola } from '@/lib/offline/useSincronizacion'
@@ -48,6 +48,8 @@ export function DetalleEvento() {
   const [editando, setEditando] = useState(false)
   const [editandoPrecios, setEditandoPrecios] = useState(false)
   const [estadoNuevo, setEstadoNuevo] = useState<'en_curso' | 'cerrado' | 'planeado' | null>(null)
+  // Fecha elegida a mano para cargar ventas y gastos de un día anterior; null = hoy.
+  const [fechaElegida, setFechaElegida] = useState<string | null>(null)
 
   const ventas = useMemo(
     () => combinar(paquete?.ventas ?? [], cola.filter((i) => i.tipo === 'venta').map(itemAVenta), masReciente),
@@ -91,11 +93,16 @@ export function DetalleEvento() {
   const { evento, productos, metodos, categorias } = paquete
   const pendientesEvento = cola.length
   const cerrado = evento.estado === 'cerrado'
+  // Siempre hoy salvo que alguien elija otro día: en plena feria nada queda con fecha vieja por accidente.
+  const hoy = hoyBogota()
+  const fechaVenta = fechaElegida && fechaElegida <= hoy ? fechaElegida : hoy
+  const eventoYaPaso = (evento.fecha_fin ?? evento.fecha_inicio) < hoy
 
   const cobrar = async (lineas: { producto: (typeof productos)[number]; cantidad: number }[], metodoId: number | null) => {
     if (!usuarioId) return
     const grupo = crypto.randomUUID()
-    const vendidoEn = new Date().toISOString()
+    // Las ventas de un día anterior quedan al mediodía (hora de Bogotá) de ese día.
+    const vendidoEn = (fechaVenta === hoy ? new Date() : new Date(`${fechaVenta}T12:00:00-05:00`)).toISOString()
     await encolarVentas(
       usuarioId,
       lineas.map((l) => ({
@@ -111,10 +118,11 @@ export function DetalleEvento() {
     )
     avisarCola()
     const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio_unitario, 0)
+    const conFecha = fechaVenta === hoy ? '' : ` con fecha ${formatoFecha(fechaVenta)}`
     toast.success(
       navigator.onLine
-        ? `Venta de ${formatoPesos(total)} registrada; enviando…`
-        : `Venta de ${formatoPesos(total)} guardada en este dispositivo. Se enviará al volver la señal.`,
+        ? `Venta de ${formatoPesos(total)} registrada${conFecha}; enviando…`
+        : `Venta de ${formatoPesos(total)} guardada${conFecha} en este dispositivo. Se enviará al volver la señal.`,
     )
   }
 
@@ -161,6 +169,10 @@ export function DetalleEvento() {
               metodos={metodos}
               deshabilitada={cerrado}
               motivoDeshabilitada="El evento está cerrado: ya no se registran ventas."
+              fecha={fechaVenta}
+              hoy={hoy}
+              fechaSugerida={eventoYaPaso ? evento.fecha_inicio : undefined}
+              alCambiarFecha={(f) => setFechaElegida(f || null)}
               alCobrar={cobrar}
             />
           )}
@@ -261,6 +273,7 @@ export function DetalleEvento() {
                     categorias={categorias}
                     metodos={metodos}
                     puedeRegistrar={puedeVender && !cerrado}
+                    fechaPorDefecto={fechaVenta}
                     admin={admin}
                   />
                 )}

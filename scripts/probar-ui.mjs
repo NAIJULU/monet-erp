@@ -29,6 +29,15 @@ const visible = (p, texto, opciones = {}) => p.getByText(texto, opciones).first(
 const noVisible = async (p, texto) => {
   if (await p.getByText(texto).filter({ visible: true }).count()) throw new Error(`se ve "${texto}"`)
 }
+/** Fecha de negocio (Bogotá) de hace n días, como AAAA-MM-DD. */
+const haceDias = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(Date.now() - n * 86_400_000))
+async function esperar(condicion, ms = 10000) {
+  const limite = Date.now() + ms
+  while (!condicion()) {
+    if (Date.now() > limite) throw new Error('no pasó a tiempo')
+    await new Promise((r) => setTimeout(r, 100))
+  }
+}
 const nbsp = (s) => s.replace(/ /g, ' ')
 
 async function ingresar(p, correo, clave = CLAVE) {
@@ -458,6 +467,34 @@ try {
       await p.getByRole('button', { name: /^Todos/ }).click()
       await visible(p, '#1 · Los Arrayanes')
     })
+    await verificar('pedido de un día anterior: queda con su fecha y la entrega con la suya', async () => {
+      await p.getByRole('link', { name: 'Nuevo pedido' }).click()
+      await p.getByLabel('Cliente', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Los Arrayanes' }).click()
+      await p.getByLabel('Unidades de Quesadillo · Unidad').fill('30')
+      if ((await p.getByLabel('Fecha del pedido').inputValue()) !== haceDias(0)) throw new Error('la fecha del pedido no empieza en hoy')
+      await p.getByLabel('Fecha del pedido').fill(haceDias(10))
+      await visible(p, 'Quedará registrado con esta fecha, no con la de hoy.')
+      await p.getByRole('button', { name: 'Revisar pedido' }).click()
+      await p.getByRole('alertdialog').getByText('Fecha del pedido:').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Crear pedido' }).click()
+      await p.waitForURL(/\/pedidos\/2$/)
+      const [primero, anterior] = escrituras.filter((e) => e.tabla === 'crear_pedido').map((e) => e.cuerpo)
+      if ('p_fecha_pedido' in primero) throw new Error('el pedido de hoy envió fecha')
+      if (anterior.p_fecha_pedido !== haceDias(10)) throw new Error(JSON.stringify(anterior))
+
+      await p.getByRole('button', { name: 'Otro estado' }).click()
+      await p.getByRole('menuitem', { name: 'Entregado' }).click()
+      await p.getByLabel('Fecha del cambio').fill(haceDias(8))
+      await p.getByRole('alertdialog').getByText(/Quedará registrado el/).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Pedido #2: entregado.')
+      const cambios = escrituras.filter((e) => e.tabla === 'cambiar_estado_pedido').map((e) => e.cuerpo)
+      if (cambios.at(-1).p_fecha !== haceDias(8)) throw new Error(JSON.stringify(cambios.at(-1)))
+      if (cambios.slice(0, -1).some((c) => 'p_fecha' in c)) throw new Error('un cambio de hoy envió fecha')
+      await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    })
+    await p.screenshot({ path: `${CAPTURAS}/23-pedido-dia-anterior-movil.png`, fullPage: true })
     await contexto.close()
   }
 
@@ -910,7 +947,7 @@ try {
   }
 
   {
-    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, escritorio)
     sembrarEvento(db)
     const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
     db.evento_ventas.push(
@@ -938,6 +975,30 @@ try {
       await p.waitForURL(/\/ferias\/2$/)
       await p.getByRole('button', { name: /Agregar Envuelto · Unidad a \$\s?8\.000/ }).waitFor()
     })
+    await verificar('feria que ya pasó: ventas y gastos quedan con la fecha del evento', async () => {
+      await p.goto(`${BASE}/ferias/1`)
+      if ((await p.getByLabel('Fecha de la venta').inputValue()) !== hoy) throw new Error('la venta no empieza con la fecha de hoy')
+      await p.getByRole('button', { name: /Usar la fecha del evento/ }).click()
+      await visible(p, 'Día anterior')
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await visible(p, /Esta venta quedará registrada el .*29 de noviembre/)
+      await p.getByRole('button', { name: /Cobrar \$\s?8\.000/ }).click()
+      await visible(p, /Venta de \$\s?8\.000 registrada con fecha/)
+      await p.getByRole('tab', { name: 'Gastos' }).click()
+      await p.getByRole('button', { name: 'Registrar gasto del evento' }).click()
+      if ((await p.getByLabel('Fecha', { exact: true }).inputValue()) !== '2026-11-29') throw new Error('el gasto no toma la fecha que se está cargando')
+      await p.getByLabel('Valor', { exact: true }).fill('15000')
+      await p.getByLabel('Concepto', { exact: true }).fill('Transporte')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText(/con fecha/).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar gasto' }).click()
+      await esperar(() => escrituras.some((e) => e.tabla === 'movimientos_financieros' && e.metodo === 'POST'))
+      const venta = escrituras.find((e) => e.tabla === 'evento_ventas' && e.metodo === 'POST')
+      if (venta?.cuerpo.vendido_en !== '2026-11-29T17:00:00.000Z') throw new Error(JSON.stringify(venta?.cuerpo))
+      const gasto = escrituras.find((e) => e.tabla === 'movimientos_financieros' && e.metodo === 'POST')
+      if (gasto.cuerpo.fecha !== '2026-11-29') throw new Error(JSON.stringify(gasto.cuerpo))
+    })
+    await p.screenshot({ path: `${CAPTURAS}/24-feria-dia-anterior-escritorio.png` })
     await contexto.close()
   }
 

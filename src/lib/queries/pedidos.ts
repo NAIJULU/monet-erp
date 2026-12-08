@@ -139,6 +139,8 @@ export function useCrearPedido() {
       fechaSolicitada: string | null
       notas: string | null
       notaInterna: string | null
+      /** Solo al registrar un pedido de un día anterior; si no, queda con la fecha de hoy. */
+      fechaPedido?: string | null
     }) => {
       const { data, error } = await supabase.rpc('crear_pedido', {
         p_cliente_id: d.clienteId,
@@ -146,6 +148,7 @@ export function useCrearPedido() {
         p_fecha_solicitada: d.fechaSolicitada,
         p_notas: d.notas,
         p_nota_interna: d.notaInterna,
+        ...(d.fechaPedido ? { p_fecha_pedido: d.fechaPedido } : {}),
       })
       if (error) throw error
       return data as number
@@ -173,11 +176,13 @@ export function useCrearPedidoPortal() {
 export function useCambiarEstado() {
   const invalidar = useInvalidarPedidos()
   return useMutation({
-    mutationFn: async (d: { pedidoId: number; estado: string; nota: string | null }) => {
+    // `fecha` solo cuando el cambio pasó un día anterior; si no, queda con la de hoy.
+    mutationFn: async (d: { pedidoId: number; estado: string; nota: string | null; fecha?: string | null }) => {
       const { error } = await supabase.rpc('cambiar_estado_pedido', {
         p_pedido_id: d.pedidoId,
         p_estado: d.estado,
         p_nota: d.nota,
+        ...(d.fecha ? { p_fecha: d.fecha } : {}),
       })
       if (error) throw error
     },
