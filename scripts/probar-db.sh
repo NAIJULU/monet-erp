@@ -37,5 +37,12 @@ for f in "$RAIZ"/supabase/migrations/*.sql; do
   "${PSQL[@]}" -1 -f "$f"
 done
 
-echo "→ Pruebas de RLS"
-"${PSQL[@]}" -f "$RAIZ/supabase/tests/rls.test.sql" 2>&1 | sed -e 's/^psql:[^:]*:[0-9]*: //'
+# rls.test.sql va primero: crea los usuarios y las ayudas que usan las demás.
+PRUEBAS=("$RAIZ/supabase/tests/rls.test.sql")
+for f in "$RAIZ"/supabase/tests/*.test.sql; do
+  [ "$(basename "$f")" = "rls.test.sql" ] || PRUEBAS+=("$f")
+done
+for f in "${PRUEBAS[@]}"; do
+  echo "→ Pruebas: $(basename "$f")"
+  "${PSQL[@]}" -f "$f" 2>&1 | sed -e 's/^psql:[^:]*:[0-9]*: //'
+done
