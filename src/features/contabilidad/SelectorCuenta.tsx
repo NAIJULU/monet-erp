@@ -11,6 +11,7 @@ export function SelectorCuenta({
   clases,
   etiqueta = 'Elige la cuenta',
   permitirVacio = false,
+  vacio = 'Sin asignar',
 }: {
   id: string
   cuentas: CuentaContable[]
@@ -21,6 +22,8 @@ export function SelectorCuenta({
   clases?: number[]
   etiqueta?: string
   permitirVacio?: boolean
+  /** Cómo se llama la opción de no elegir ninguna. */
+  vacio?: string
 }) {
   const opciones = cuentas.filter(
     (c) => (c.activo && c.acepta_movimiento && (!clases || clases.includes(c.clase))) || c.id === valor,
@@ -35,7 +38,7 @@ export function SelectorCuenta({
         <SelectValue placeholder={etiqueta} />
       </SelectTrigger>
       <SelectContent>
-        {permitirVacio && <SelectItem value="ninguna">Sin asignar</SelectItem>}
+        {permitirVacio && <SelectItem value="ninguna">{vacio}</SelectItem>}
         {porClase.map((clase) => (
           <SelectGroup key={clase}>
             <SelectLabel>{NOMBRE_CLASE[clase] ?? `Clase ${clase}`}</SelectLabel>

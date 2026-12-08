@@ -77,6 +77,8 @@ export interface Movimiento {
   motivo: string | null
   produccion_id: number | null
   pedido_id: number | null
+  /** La compra que originó la entrada (o el ajuste, si se anuló). */
+  compra_id: number | null
   creado_en: string
 }
 
@@ -87,7 +89,7 @@ export function useMovimientos() {
       const { data, error } = await supabase
         .from('movimientos_inventario')
         .select(
-          'id, fecha, tipo, insumo_id, presentacion_id, cantidad, motivo, produccion_id, pedido_id, creado_en, insumos(nombre, unidad_base), presentaciones(nombre, productos(nombre))',
+          'id, fecha, tipo, insumo_id, presentacion_id, cantidad, motivo, produccion_id, pedido_id, compra_id, creado_en, insumos(nombre, unidad_base), presentaciones(nombre, productos(nombre))',
         )
         .order('creado_en', { ascending: false })
         .limit(200)
@@ -108,6 +110,7 @@ export function useMovimientos() {
           motivo: m.motivo,
           produccion_id: m.produccion_id,
           pedido_id: m.pedido_id,
+          compra_id: m.compra_id ?? null,
           creado_en: m.creado_en,
         }
       })

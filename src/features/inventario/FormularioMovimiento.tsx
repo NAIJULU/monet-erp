@@ -189,9 +189,14 @@ export function FormularioMovimiento({
                 rows={2}
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
-                placeholder={modo === 'entrada' ? 'Proveedor, factura…' : undefined}
+                placeholder={modo === 'entrada' ? 'Regalo, muestra, corrección…' : undefined}
               />
-              {modo === 'entrada' && <FieldDescription>El pago de la compra se registra en Ingresos y gastos.</FieldDescription>}
+              {modo === 'entrada' && (
+                <FieldDescription>
+                  Solo para lo que no se compró o para corregir. Lo comprado se registra en Compras: así queda el proveedor, el pago y
+                  el costo.
+                </FieldDescription>
+              )}
             </Field>
             <Field>
               <FieldLabel htmlFor="mv-fecha">Fecha</FieldLabel>

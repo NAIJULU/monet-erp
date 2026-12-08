@@ -88,8 +88,11 @@ export interface Categoria {
   nombre: string
   tipo: TipoFinanciero
   activo: boolean
-  /** 'cobro_pedido' exige el pedido; 'venta_feria' se contabiliza sola y no se registra a mano. */
-  uso: 'libre' | 'cobro_pedido' | 'venta_feria'
+  /**
+   * 'cobro_pedido' exige el pedido; 'venta_feria' se contabiliza sola y no se registra a mano;
+   * 'compra' (insumos y empaques) se registra en Compras, no como gasto suelto.
+   */
+  uso: 'libre' | 'cobro_pedido' | 'venta_feria' | 'compra'
 }
 
 export function useCategorias() {

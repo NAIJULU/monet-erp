@@ -6,13 +6,17 @@ import { z } from 'zod'
 import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { PieFormulario } from '@/components/PieFormulario'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { precioEnUnidad, textoPrecio, unidadDePrecio } from '@/lib/compras'
 import { NOMBRE_TIPO, UNIDAD_SINGULAR } from '@/lib/etiquetas'
+import { formatoFecha } from '@/lib/formato'
 import { useGuardarInsumo } from '@/lib/queries/catalogo'
+import { useUltimosPrecios } from '@/lib/queries/compras'
 import { textoONulo } from '@/lib/texto'
 import type { Insumo } from '@/lib/tipos'
 import { NOMBRE_UNIDAD, UNIDADES } from '@/lib/unidades'
@@ -47,6 +51,7 @@ export function FormularioInsumo({
   insumo?: Insumo
 }) {
   const guardar = useGuardarInsumo()
+  const precios = useUltimosPrecios(abierta && Boolean(insumo))
   const form = useForm<Datos>({ resolver: zodResolver(esquema) })
 
   useEffect(() => {
@@ -68,6 +73,10 @@ export function FormularioInsumo({
   const tipo = form.watch('tipo')
   const unidad = form.watch('unidad_base')
   const e = form.formState.errors
+  // El costo no cambia solo: se muestra lo último que se pagó y la administración decide si lo usa.
+  const ultima = insumo ? precios.data?.find((p) => p.insumo_id === insumo.id) : undefined
+  const costoUltima = ultima ? precioEnUnidad(ultima.costo_unitario, ultima.unidad_base, unidad) : null
+  const unidadHablada = ultima?.unidad_base ? unidadDePrecio(ultima.unidad_base) : null
 
   const enviar = form.handleSubmit((d) =>
     guardar.mutate(
@@ -187,6 +196,30 @@ export function FormularioInsumo({
                   )}
                 />
               </div>
+              {ultima && costoUltima !== null && (
+                <div className="-mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-sm">
+                  <span>
+                    Última compra: <strong>{textoPrecio(precioEnUnidad(ultima.costo_unitario, ultima.unidad_base, unidadHablada), unidadHablada)}</strong>
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · {formatoFecha(ultima.fecha)} · {ultima.proveedor}
+                    </span>
+                  </span>
+                  {form.watch('costo_unitario') !== costoUltima && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        form.setValue('costo_unitario', costoUltima, { shouldDirty: true })
+                        form.setValue('estado_costo', 'confirmado', { shouldDirty: true })
+                      }}
+                    >
+                      Usar este costo
+                    </Button>
+                  )}
+                </div>
+              )}
               <Controller
                 control={form.control}
                 name="stock_minimo"

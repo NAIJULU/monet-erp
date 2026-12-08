@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Download, Paperclip, Tent, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Download, Paperclip, ShoppingBasket, Tent, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -10,10 +10,12 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
 import { usePerfil } from '@/lib/auth'
+import type { PagoPeriodo } from '@/lib/compras'
 import { agruparVentasFeria, type IngresoFeria } from '@/lib/ferias'
 import { aCSV, rangoPeriodo, resumenFinanciero, type MovimientoFinanciero, type TipoFinanciero } from '@/lib/finanzas'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
-import { esAdmin, tienePermiso } from '@/lib/permisos'
+import { esAdmin, tienePermiso, veCompras } from '@/lib/permisos'
+import { usePagosCompras } from '@/lib/queries/compras'
 import { useVentasFeriaPeriodo } from '@/lib/queries/ferias'
 import { useMovimientosFinancieros } from '@/lib/queries/finanzas'
 import { coincide } from '@/lib/texto'
@@ -37,6 +39,8 @@ export function Finanzas() {
   const verFerias = tienePermiso(perfil, 'ferias')
   const ventasFeria = useVentasFeriaPeriodo(rango.desde, rango.hasta, verFerias)
   const ingresosFeria = useMemo(() => agruparVentasFeria(ventasFeria.data ?? []), [ventasFeria.data])
+  const verCompras = veCompras(perfil)
+  const pagosCompras = usePagosCompras(rango.desde, rango.hasta, verCompras)
 
   // Abrir el formulario prellenado desde otras pantallas (pago de pedido, procesos delegados).
   useEffect(() => {
@@ -82,17 +86,40 @@ export function Finanzas() {
     creado_por: null,
     creado_en: g.fecha,
   })
-  const resumen = resumenFinanciero([...visibles, ...feriaVisibles.map(comoMovimiento)])
+  // Lo pagado a proveedores es plata que salió: se suma a los gastos, también de solo lectura.
+  const pagosVisibles = (pagosCompras.data ?? [])
+    .filter(() => tipo !== 'ingreso')
+    .filter((p) => coincide(`Pago de compra ${p.proveedor} ${p.resumen ?? ''} ${p.metodo}`, busqueda))
+  const pagoComoMovimiento = (p: PagoPeriodo): MovimientoFinanciero => ({
+    id: -1,
+    fecha: p.fecha,
+    tipo: 'gasto',
+    categoria_id: null,
+    categoria: 'Compras a proveedores',
+    concepto: `Pago de compra · ${p.proveedor}${p.resumen ? ` (${p.resumen})` : ''}`,
+    valor: p.valor,
+    metodo_pago_id: p.metodo_pago_id,
+    metodo_pago: p.metodo,
+    pedido_id: null,
+    evento_id: null,
+    comprobante_path: null,
+    creado_por: null,
+    creado_en: p.fecha,
+  })
+  const todoComoMovimientos = [...visibles, ...feriaVisibles.map(comoMovimiento), ...pagosVisibles.map(pagoComoMovimiento)]
+  const resumen = resumenFinanciero(todoComoMovimientos)
   const totalFeria = feriaVisibles.reduce((s, g) => s + g.valor, 0)
-  const porDia = visibles.reduce<Record<string, (MovimientoFinanciero | IngresoFeria)[]>>((acc, m) => {
+  const totalCompras = pagosVisibles.reduce((s, p) => s + p.valor, 0)
+  const porDia = visibles.reduce<Record<string, (MovimientoFinanciero | IngresoFeria | PagoPeriodo)[]>>((acc, m) => {
     ;(acc[m.fecha] ??= []).push(m)
     return acc
   }, {})
   for (const g of feriaVisibles) (porDia[g.fecha] ??= []).push(g)
+  for (const p of pagosVisibles) (porDia[p.fecha] ??= []).push(p)
   const dias = Object.keys(porDia).sort((a, b) => b.localeCompare(a))
 
   const exportar = () => {
-    const filas = [...visibles, ...feriaVisibles.map(comoMovimiento)].sort((a, b) => b.fecha.localeCompare(a.fecha))
+    const filas = [...todoComoMovimientos].sort((a, b) => b.fecha.localeCompare(a.fecha))
     const blob = new Blob([aCSV(filas)], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -169,6 +196,7 @@ export function Finanzas() {
           {verFerias
             ? `. Incluye ${formatoPesos(totalFeria)} de ventas en ferias (solo las ya sincronizadas).`
             : '.'}
+          {verCompras && totalCompras > 0 && ` Los gastos incluyen ${formatoPesos(totalCompras)} pagados a proveedores por compras.`}
         </p>
 
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -194,7 +222,7 @@ export function Finanzas() {
           <ListaCargando />
         ) : movimientos.isError ? (
           <ErrorCarga error={movimientos.error} alReintentar={() => movimientos.refetch()} />
-        ) : visibles.length === 0 && feriaVisibles.length === 0 ? (
+        ) : visibles.length === 0 && feriaVisibles.length === 0 && pagosVisibles.length === 0 ? (
           <EstadoVacio
             icono={Wallet}
             titulo={movimientos.data.length === 0 ? 'Sin registros en este periodo' : 'Nada coincide con el filtro'}
@@ -224,6 +252,24 @@ export function Finanzas() {
                               </span>
                             </span>
                             <span className="shrink-0 font-semibold text-success tabular-nums">+{formatoPesos(m.valor)}</span>
+                          </Link>
+                        </li>
+                      ) : 'compra_id' in m ? (
+                        <li key={`pago-compra-${m.id}`}>
+                          <Link
+                            to={`/compras/${m.compra_id}`}
+                            className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none"
+                          >
+                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-danger-soft text-destructive">
+                              <ShoppingBasket className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium">Pago de compra · {m.proveedor}</span>
+                              <span className="block truncate text-sm text-muted-foreground">
+                                {[m.resumen, m.metodo, `Compra #${m.compra_id}`].filter(Boolean).join(' · ')}
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-semibold text-destructive tabular-nums">−{formatoPesos(m.valor)}</span>
                           </Link>
                         </li>
                       ) : (

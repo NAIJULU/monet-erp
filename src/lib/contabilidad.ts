@@ -106,7 +106,7 @@ export interface EventoContable {
   orden: number
 }
 
-export type OrigenCuenta = 'fija' | 'categoria' | 'tesoreria' | 'producto_ingreso'
+export type OrigenCuenta = 'fija' | 'categoria' | 'tesoreria' | 'producto_ingreso' | 'insumo_inventario'
 
 export interface ReglaContable {
   id: number
@@ -121,9 +121,22 @@ export interface ReglaContable {
 }
 
 export interface MapaContable {
-  categorias: { id: number; nombre: string; tipo: 'ingreso' | 'gasto'; uso: 'libre' | 'cobro_pedido' | 'venta_feria'; activo: boolean; cuenta_id: number | null }[]
+  categorias: {
+    id: number
+    nombre: string
+    tipo: 'ingreso' | 'gasto'
+    uso: 'libre' | 'cobro_pedido' | 'venta_feria' | 'compra'
+    activo: boolean
+    cuenta_id: number | null
+  }[]
   metodos_pago: { id: number; nombre: string; activo: boolean; cuenta_tesoreria_id: number | null }[]
   productos: { id: number; nombre: string; activo: boolean; cuenta_id: number | null }[]
+  /** A qué cuenta de inventario entra lo comprado; un insumo puede tener la suya. */
+  inventario: {
+    insumos_cuenta_id: number | null
+    empaques_cuenta_id: number | null
+    insumos: { id: number; nombre: string; tipo: 'ingrediente' | 'empaque' | 'otro'; activo: boolean; cuenta_id: number | null }[]
+  }
 }
 
 export interface FilaBalance {
@@ -176,6 +189,7 @@ export const NOMBRE_ORIGEN_CUENTA: Record<OrigenCuenta, string> = {
   categoria: 'La cuenta de la categoría',
   tesoreria: 'La caja o banco del método de pago',
   producto_ingreso: 'La cuenta de ingresos del producto',
+  insumo_inventario: 'La cuenta de inventario de lo comprado',
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -198,6 +212,8 @@ export function nombreOrigen(tabla: string | null, id: number | null): string {
   if (tabla === 'evento_ventas') return `Venta de feria #${id}`
   if (tabla === 'traslados_tesoreria') return `Caja y bancos · traslado #${id}`
   if (tabla === 'arqueos_caja') return `Caja y bancos · conteo #${id}`
+  if (tabla === 'compras') return `Compra #${id}`
+  if (tabla === 'compra_pagos') return `Pago de compra #${id}`
   return `${tabla} #${id}`
 }
 
@@ -207,6 +223,8 @@ export function rutaOrigen(tabla: string | null, id: number | null): string | nu
   if (tabla === 'movimientos_financieros') return '/finanzas'
   if (tabla === 'evento_ventas') return '/ferias'
   if (tabla === 'traslados_tesoreria' || tabla === 'arqueos_caja') return '/finanzas?vista=caja'
+  if (tabla === 'compras' && id) return `/compras/${id}`
+  if (tabla === 'compra_pagos') return '/compras'
   return null
 }
 

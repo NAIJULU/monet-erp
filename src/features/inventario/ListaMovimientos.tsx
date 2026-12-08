@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
+import { usePerfil } from '@/lib/auth'
 import { formatoFecha } from '@/lib/formato'
 import { formatoCambio, NOMBRE_MOVIMIENTO, type TipoMovimiento } from '@/lib/inventario'
+import { veCompras } from '@/lib/permisos'
 import { useMovimientos } from '@/lib/queries/inventario'
 import { coincide } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -21,6 +23,7 @@ const FILTROS: { clave: 'todos' | TipoMovimiento; nombre: string }[] = [
 
 export function ListaMovimientos() {
   const movimientos = useMovimientos()
+  const abreCompras = veCompras(usePerfil().data)
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]['clave']>('todos')
   const [busqueda, setBusqueda] = useState('')
 
@@ -51,7 +54,7 @@ export function ListaMovimientos() {
         ))}
       </div>
       {movimientos.data.length === 0 ? (
-        <EstadoVacio icono={History} titulo="Sin movimientos todavía" descripcion="Aquí quedará cada entrada, producción, entrega, merma y ajuste." />
+        <EstadoVacio icono={History} titulo="Sin movimientos todavía" descripcion="Aquí quedará cada compra, producción, entrega, merma y ajuste." />
       ) : visibles.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No hay movimientos con este filtro.</p>
       ) : (
@@ -70,6 +73,17 @@ export function ListaMovimientos() {
                       </Link>
                     </>
                   )}
+                  {m.compra_id &&
+                    (abreCompras ? (
+                      <>
+                        {' · '}
+                        <Link to={`/compras/${m.compra_id}`} className="underline-offset-4 hover:underline">
+                          Compra #{m.compra_id}
+                        </Link>
+                      </>
+                    ) : (
+                      ` · Compra #${m.compra_id}`
+                    ))}
                 </p>
                 {m.motivo && <p className="text-sm text-muted-foreground">{m.motivo}</p>}
               </div>

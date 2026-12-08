@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, ChevronRight, ClipboardList, Factory, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { Banknote, ChevronRight, ClipboardList, Factory, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -18,6 +18,7 @@ import { useEstadoCola } from '@/lib/offline/hooks'
 import { etiquetaEntrega } from '@/lib/pedidos'
 import { esAdmin, tienePermiso } from '@/lib/permisos'
 import { useCatalogo } from '@/lib/queries/catalogo'
+import { usePagosCompras, useSaldosProveedores } from '@/lib/queries/compras'
 import { useAjustesContables } from '@/lib/queries/contabilidad'
 import { useEstadosPedido } from '@/lib/queries/clientes'
 import { useEventos } from '@/lib/queries/ferias'
@@ -48,6 +49,7 @@ export function Inicio() {
   const verInventario = tienePermiso(perfil, 'inventario') || tienePermiso(perfil, 'produccion')
   const verFerias = tienePermiso(perfil, 'ferias')
   const verFinanzas = tienePermiso(perfil, 'finanzas')
+  const verCompras = tienePermiso(perfil, 'compras')
   const nombre = perfil?.nombre?.split(' ')[0]
 
   return (
@@ -63,10 +65,11 @@ export function Inicio() {
           {verPedidos && verInventario && <TarjetaPorProducir />}
           {verInventario && <TarjetaAlertas />}
           {verFinanzas && <TarjetaEfectivo />}
+          {verCompras && <TarjetaPorPagar />}
           {verFerias && <TarjetaFerias />}
           {admin && <TarjetaPorConfirmar />}
         </div>
-        {!admin && !verPedidos && !verInventario && !verFerias && !verFinanzas && (
+        {!admin && !verPedidos && !verInventario && !verFerias && !verFinanzas && !verCompras && (
           <p className="text-sm text-muted-foreground">Aún no tienes secciones habilitadas. Pídele a la administración los permisos que necesitas.</p>
         )}
       </div>
@@ -82,10 +85,14 @@ function ResumenNegocio() {
   const ventas = useInformeVentas(rango.desde, rango.hasta)
   const movimientos = useMovimientosFinancieros(rango.desde, rango.hasta)
   const catalogo = useCatalogo()
+  const pagosCompras = usePagosCompras(rango.desde, rango.hasta)
 
-  const cargando = ventas.isPending || movimientos.isPending || catalogo.isPending
+  const cargando = ventas.isPending || movimientos.isPending || catalogo.isPending || pagosCompras.isPending
   const r = resumenVentas(ventas.data ?? [])
-  const gastos = (movimientos.data ?? []).filter((m) => m.tipo === 'gasto').reduce((s, m) => s + m.valor, 0)
+  // Lo pagado a proveedores también es plata que salió.
+  const gastos =
+    (movimientos.data ?? []).filter((m) => m.tipo === 'gasto').reduce((s, m) => s + m.valor, 0) +
+    (pagosCompras.data ?? []).reduce((s, p) => s + p.valor, 0)
   const margen = margenPorProducto(ventas.data ?? [], costosPorPresentacion(catalogo.data ?? []))
 
   return (
@@ -109,7 +116,7 @@ function ResumenNegocio() {
             detalle={cargando ? undefined : `Pedidos ${formatoPesos(r.mayorista)} · Ferias ${formatoPesos(r.feria)} · ${formatoNumero(r.unidades)} und`}
             enlace="/informes"
           />
-          <Indicador etiqueta="Gastos" valor={cargando ? null : formatoPesos(gastos)} detalle="Registrados en Ingresos y gastos" enlace="/finanzas" />
+          <Indicador etiqueta="Gastos" valor={cargando ? null : formatoPesos(gastos)} detalle="Gastos registrados y pagos de compras" enlace="/finanzas" />
           <Indicador
             etiqueta="Margen estimado"
             valor={
@@ -323,6 +330,35 @@ function TarjetaEfectivo() {
           </li>
         ))}
       </ul>
+    </TarjetaLista>
+  )
+}
+
+/** Lo que se les debe a los proveedores por compras que no se han pagado del todo. */
+function TarjetaPorPagar() {
+  const saldos = useSaldosProveedores()
+  const lista = saldos.data ?? []
+  const total = lista.reduce((s, p) => s + p.saldo, 0)
+  return (
+    <TarjetaLista
+      titulo="Por pagar a proveedores"
+      icono={ShoppingBasket}
+      descripcion={saldos.isPending ? 'Cargando…' : lista.length ? `${formatoPesos(total)} en total` : undefined}
+      enlace="/compras"
+      textoEnlace="Compras"
+    >
+      {lista.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{saldos.isPending ? '' : 'No le debes a ningún proveedor.'}</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {lista.slice(0, 5).map((p) => (
+            <li key={p.tercero_id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0 truncate">{p.nombre}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{formatoPesos(p.saldo)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </TarjetaLista>
   )
 }

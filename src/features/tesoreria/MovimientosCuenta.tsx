@@ -72,10 +72,10 @@ export function MovimientosCuenta({
           const clases = 'flex w-full items-center gap-3 px-4 py-3 text-left'
           const interactivo = 'hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none'
           const clave = `${m.fecha}-${m.origen_tabla}-${m.origen_id}-${m.comprobante_id ?? i}`
-          if (m.puede_abrir && m.origen_tabla === 'eventos' && m.origen_id) {
+          if (m.puede_abrir && (m.origen_tabla === 'eventos' || m.origen_tabla === 'compras') && m.origen_id) {
             return (
               <li key={clave}>
-                <Link to={`/ferias/${m.origen_id}`} className={cn(clases, interactivo)}>
+                <Link to={`/${m.origen_tabla === 'eventos' ? 'ferias' : 'compras'}/${m.origen_id}`} className={cn(clases, interactivo)}>
                   {contenido}
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </Link>
