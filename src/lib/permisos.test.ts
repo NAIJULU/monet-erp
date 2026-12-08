@@ -14,6 +14,7 @@ const base: Perfil = {
   perm_finanzas: false,
   perm_ferias: false,
   perm_contabilidad: false,
+  perm_compras: false,
 }
 
 describe('permisos en la interfaz', () => {
@@ -38,6 +39,16 @@ describe('permisos en la interfaz', () => {
     expect(puedeVer(cliente, 'inicio')).toBe(false)
     expect(puedeVer(cliente, 'pedidos')).toBe(false)
     expect(rutaInicial(cliente)).toBe('/portal')
+  })
+
+  it('compras: la ve quien la registra y quien lleva la contabilidad; registrar exige el permiso', () => {
+    const compradora = { ...base, perm_compras: true }
+    const contadora = { ...base, rol: 'contador' as const }
+    expect(puedeVer(compradora, 'compras')).toBe(true)
+    expect(puedeVer(compradora, 'inventario')).toBe(false)
+    expect(puedeVer(contadora, 'compras')).toBe(true)
+    expect(tienePermiso(contadora, 'compras')).toBe(false)
+    expect(puedeVer({ ...base, perm_finanzas: true }, 'compras')).toBe(false)
   })
 
   it('una cuenta inactiva no ve nada', () => {

@@ -3,7 +3,7 @@
 //
 // Acciones (POST JSON):
 //   { "accion": "invitar", "correo", "nombre", "rol": "admin|operador|mayorista|contador",
-//     "cliente_id"?: number, "permisos"?: { produccion?, inventario?, pedidos?, finanzas?, ferias?, contabilidad? } }
+//     "cliente_id"?: number, "permisos"?: { produccion?, inventario?, pedidos?, finanzas?, ferias?, contabilidad?, compras? } }
 //   { "accion": "reenviar_acceso", "correo" }
 //
 // Cambiar rol, permisos o desactivar una cuenta NO necesita esta función: el admin
@@ -22,7 +22,7 @@ const ORIGENES_PERMITIDOS = (Deno.env.get('ORIGENES_PERMITIDOS') ?? URL_APP ?? '
   .filter(Boolean)
 
 const ROLES = ['admin', 'operador', 'mayorista', 'contador'] as const
-const PERMISOS = ['produccion', 'inventario', 'pedidos', 'finanzas', 'ferias', 'contabilidad'] as const
+const PERMISOS = ['produccion', 'inventario', 'pedidos', 'finanzas', 'ferias', 'contabilidad', 'compras'] as const
 
 function cabecerasCors(origen: string | null): HeadersInit {
   const permitido = origen && ORIGENES_PERMITIDOS.includes(origen) ? origen : ORIGENES_PERMITIDOS[0] ?? ''
@@ -131,6 +131,7 @@ Deno.serve(async (req) => {
       perm_finanzas: permisos.finanzas,
       perm_ferias: permisos.ferias,
       perm_contabilidad: permisos.contabilidad,
+      perm_compras: permisos.compras,
     })
     .eq('id', invitado.user.id)
   if (errorPerfil) {
