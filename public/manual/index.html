@@ -326,6 +326,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
         <li><a href="#flujo-produccion">Producción con procesos delegados</a></li>
         <li><a href="#flujo-cierre">Cierre de mes</a></li>
         <li><a href="#flujo-equipo">Sumar a alguien al equipo</a></li>
+        <li><a href="#flujo-anteriores">Cargar información de días anteriores</a></li>
       </ol>
     </li>
     <li><a href="#otros-negocios">Si tu negocio es otro</a></li>
@@ -1222,6 +1223,21 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li>Si deja de trabajar contigo: toca su nombre, apaga <b>Cuenta activa</b> y guarda.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> una persona que vende sin ver costos, márgenes ni otras secciones, y cuyo acceso cortas al instante cuando lo necesites.</div>
+  </article>
+
+  <article class="flujo" id="flujo-anteriores" aria-labelledby="t-flujo-anteriores">
+    <h3 id="t-flujo-anteriores">8. Cargar información de días anteriores</h3>
+    <p><b>Ejemplo:</b> tienes en un cuaderno los pedidos, ventas y gastos de las últimas semanas y quieres pasarlos a la app con su fecha real.</p>
+    <div class="ruta" aria-label="Funciones que usas"><span>Finanzas</span><i aria-hidden="true">→</i><span>Inventario</span><i aria-hidden="true">→</i><span>Pedidos</span><i aria-hidden="true">→</i><span>Ferias</span></div>
+    <p>Todos los formularios empiezan con la fecha de hoy. Para registrar algo que pasó antes, cambia el campo de fecha antes de guardar. Nunca se aceptan fechas futuras.</p>
+    <ol class="pasos">
+      <li><b>Ingresos y gastos:</b> en <a href="#finanzas">Finanzas</a>, al registrar un ingreso o un gasto, cambia el campo <span class="ui">Fecha</span>.</li>
+      <li><b>Inventario y producción:</b> en <a href="#inventario">Inventario</a>, al registrar producción, una entrada o una merma, cambia el campo <span class="ui">Fecha</span>.</li>
+      <li><b>Pedidos:</b> en <a href="#pedidos">Nuevo pedido</a> cambia <span class="ui">Fecha del pedido</span> al día en que te lo hicieron. Después, al marcarlo como entregado, cambia <span class="ui">Fecha del cambio</span> al día en que lo entregaste: esa es la fecha con la que la venta aparece en los informes y se descuenta del inventario.</li>
+      <li><b>Ferias:</b> crea el evento con las fechas en que ocurrió. En <span class="ui">Vender</span> cambia <span class="ui">Fecha de la venta</span> (o toca <span class="ui">Usar la fecha del evento</span>); mientras diga «Día anterior», las ventas y los gastos del evento quedan con ese día. Al terminar, cierra el evento.</li>
+    </ol>
+    <div class="aviso nota"><strong>Ten en cuenta</strong><p>Los pedidos usan los precios acordados de hoy. Si en esa época el precio era otro, toca <span class="ui">Cambiar precio</span> y escríbelo a mano. Lo que se registra con un día anterior queda a las 12:00 del mediodía, porque solo se guarda el día.</p></div>
+    <div class="resultado"><b>Obtienes:</b> informes, finanzas e inventario que cuentan la historia completa del negocio, no solo desde el día en que empezaste a usar la app.</div>
   </article>
 </section>
 

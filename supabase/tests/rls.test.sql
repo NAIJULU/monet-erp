@@ -763,4 +763,67 @@ begin
 end $$;
 rollback;
 
+\echo '== Información de días anteriores'
+begin;
+select pruebas.ser('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+do $$
+declare
+  v_id bigint;
+  v_hoy date := privado.hoy_bogota();
+  v_pedido date := v_hoy - 20;
+  v_entrega date := v_hoy - 18;
+begin
+  v_id := public.crear_pedido(1, '[{"presentacion_id":1,"cantidad":5}]'::jsonb, p_fecha_pedido => v_pedido);
+  perform pruebas.afirmar((select (fecha_pedido at time zone 'America/Bogota')::date = v_pedido from public.pedidos where id = v_id), 'el pedido queda con la fecha anterior indicada');
+  perform pruebas.afirmar((select (creado_en at time zone 'America/Bogota')::date = v_pedido from public.pedido_historial where pedido_id = v_id), 'el historial empieza en la fecha del pedido');
+  begin
+    perform public.cambiar_estado_pedido(v_id, 'entregado', null, v_pedido - 1);
+    raise exception 'FALLO: aceptó una entrega anterior al pedido';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  la entrega no puede ser anterior al pedido';
+  end;
+  begin
+    perform public.cambiar_estado_pedido(v_id, 'entregado', null, v_hoy + 1);
+    raise exception 'FALLO: aceptó una entrega con fecha futura';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  la entrega no puede tener fecha futura';
+  end;
+  perform public.cambiar_estado_pedido(v_id, 'entregado', 'Entregado en la tienda', v_entrega);
+  perform pruebas.afirmar((select sum(unidades) = 5 and bool_and(fecha = v_entrega) from public.informe_ventas(v_hoy - 30, v_hoy) where pedido_id = v_id), 'el informe cuenta la venta el día real de la entrega');
+  perform pruebas.afirmar((select bool_and(fecha = v_entrega) from public.movimientos_inventario where pedido_id = v_id and tipo = 'venta'), 'el inventario se descuenta con la fecha real de la entrega');
+  perform pruebas.afirmar(nullif(current_setting('monet.fecha_estado', true), '') is null, 'la fecha indicada no se queda pegada para el siguiente cambio');
+
+  v_id := public.crear_pedido(1, '[{"presentacion_id":1,"cantidad":2}]'::jsonb);
+  perform public.cambiar_estado_pedido(v_id, 'entregado');
+  perform pruebas.afirmar((select (fecha_pedido at time zone 'America/Bogota')::date = v_hoy from public.pedidos where id = v_id), 'sin fecha, el pedido queda con la de hoy');
+  perform pruebas.afirmar((select bool_and(fecha = v_hoy) from public.informe_ventas(v_hoy - 30, v_hoy) where pedido_id = v_id), 'sin fecha, la entrega cuenta hoy');
+  begin
+    perform public.crear_pedido(1, '[{"presentacion_id":1,"cantidad":2}]'::jsonb, p_fecha_pedido => v_hoy + 1);
+    raise exception 'FALLO: aceptó un pedido con fecha futura';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  un pedido no puede tener fecha futura';
+  end;
+end $$;
+rollback;
+
+begin;
+select pruebas.ser('00000000-0000-0000-0000-0000000000c1');
+set local role authenticated;
+do $$
+declare
+  v_id bigint;
+begin
+  v_id := public.crear_pedido_portal('[{"presentacion_id":1,"cantidad":12}]'::jsonb);
+  begin
+    perform public.cambiar_estado_pedido(v_id, 'cancelado', 'Ya no lo necesito', privado.hoy_bogota() - 1);
+    raise exception 'FALLO: un mayorista cambió un estado con otra fecha';
+  exception when insufficient_privilege then raise notice 'ok  el mayorista no puede cambiar estados con otra fecha';
+  end;
+end $$;
+rollback;
+
 \echo '== Todas las pruebas pasaron'

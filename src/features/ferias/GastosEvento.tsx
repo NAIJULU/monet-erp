@@ -23,6 +23,7 @@ export function GastosEvento({
   categorias,
   metodos,
   puedeRegistrar,
+  fechaPorDefecto,
   admin,
 }: {
   gastos: GastoEvento[]
@@ -31,6 +32,8 @@ export function GastosEvento({
   categorias: { id: number; nombre: string }[]
   metodos: { id: number; nombre: string }[]
   puedeRegistrar: boolean
+  /** Hoy, o el día anterior que se esté cargando en el evento. */
+  fechaPorDefecto: string
   admin: boolean
 }) {
   const [abierta, setAbierta] = useState(false)
@@ -83,6 +86,7 @@ export function GastosEvento({
         usuarioId={usuarioId}
         categorias={categorias}
         metodos={metodos}
+        fechaPorDefecto={fechaPorDefecto}
       />
       <ConfirmarAccion
         abierta={descartando !== null}
@@ -107,6 +111,7 @@ function FormularioGastoEvento({
   usuarioId,
   categorias,
   metodos,
+  fechaPorDefecto,
 }: {
   abierta: boolean
   alCambiar: (v: boolean) => void
@@ -114,11 +119,13 @@ function FormularioGastoEvento({
   usuarioId: string
   categorias: { id: number; nombre: string }[]
   metodos: { id: number; nombre: string }[]
+  fechaPorDefecto: string
 }) {
   const [valor, setValor] = useState<number | null>(null)
   const [concepto, setConcepto] = useState('')
   const [categoria, setCategoria] = useState<number | null>(null)
   const [metodo, setMetodo] = useState<number | null>(null)
+  const [fecha, setFecha] = useState(fechaPorDefecto)
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [revisando, setRevisando] = useState(false)
 
@@ -128,8 +135,9 @@ function FormularioGastoEvento({
     setConcepto('')
     setCategoria(categorias.find((c) => c.nombre === CATEGORIA_PREFERIDA)?.id ?? categorias[0]?.id ?? null)
     setMetodo(metodos[0]?.id ?? null)
+    setFecha(fechaPorDefecto)
     setErrores({})
-  }, [abierta, categorias, metodos])
+  }, [abierta, categorias, metodos, fechaPorDefecto])
 
   return (
     <>
@@ -142,6 +150,8 @@ function FormularioGastoEvento({
             if (!valor || valor <= 0) e.valor = 'Escribe el valor.'
             if (!concepto.trim()) e.concepto = 'Describe el gasto.'
             if (!categoria) e.categoria = 'Elige la categoría.'
+            if (!fecha) e.fecha = 'Elige la fecha.'
+            else if (fecha > hoyBogota()) e.fecha = 'La fecha no puede ser futura.'
             setErrores(e)
             if (!Object.keys(e).length) setRevisando(true)
           }}
@@ -190,6 +200,11 @@ function FormularioGastoEvento({
                 </Select>
               </Field>
             </div>
+            <Field data-invalid={Boolean(errores.fecha)}>
+              <FieldLabel htmlFor="ge-fecha">Fecha</FieldLabel>
+              <Input id="ge-fecha" type="date" max={hoyBogota()} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+              {errores.fecha && <FieldError>{errores.fecha}</FieldError>}
+            </Field>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => alCambiar(false)}>
                 Cancelar
@@ -206,7 +221,13 @@ function FormularioGastoEvento({
         descripcion={
           <p className="text-foreground">
             Gasto (sale dinero) de <strong>{formatoPesos(valor)}</strong> por <strong>{concepto}</strong>, pagado con{' '}
-            {metodos.find((m) => m.id === metodo)?.nombre ?? 'sin método'}.
+            {metodos.find((m) => m.id === metodo)?.nombre ?? 'sin método'}
+            {fecha !== hoyBogota() && (
+              <>
+                , con fecha <strong>{formatoFecha(fecha, 'larga')}</strong>
+              </>
+            )}
+            .
           </p>
         }
         textoConfirmar="Guardar gasto"
@@ -218,7 +239,7 @@ function FormularioGastoEvento({
             valor: valor!,
             categoria_id: categoria,
             metodo_pago_id: metodo,
-            fecha: hoyBogota(),
+            fecha,
           })
           avisarCola()
           toast.success(navigator.onLine ? 'Gasto registrado; enviando…' : 'Gasto guardado en este dispositivo. Se enviará al volver la señal.')
