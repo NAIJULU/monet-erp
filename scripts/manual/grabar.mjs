@@ -11,6 +11,8 @@ const IMG = `${SALIDA}/img`
 mkdirSync(IMG, { recursive: true })
 
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+/** Fecha de negocio (Bogotá) de hace n días, como AAAA-MM-DD. */
+const haceDias = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(Date.now() - n * 86_400_000))
 
 // ---------------------------------------------------------------------------
 const ESCENAS = {
@@ -205,7 +207,7 @@ const ESCENAS = {
     return g.terminar()
   },
 
-  // 4. Pedidos: crear, precio automático y manual, estados, compartir, entregar y cobrar.
+  // 4. Pedidos: crear, precio automático y manual, estados, compartir, entregar, cobrar y días anteriores.
   async pedidos(nav) {
     const g = await grabar(nav, { id: 'pedidos', salida: SALIDA, permisos: ['clipboard-read', 'clipboard-write'] })
     const { p } = g
@@ -271,6 +273,27 @@ const ESCENAS = {
     await g.rotulo('El pedido queda «Pagado»', 'Pagos')
     await g.mover(p.getByText('Pagado').first())
     await g.pausa(2500)
+    g.capitulo('Pedido de un día anterior')
+    await g.rotulo('¿Lo tenías anotado en un cuaderno? Regístralo con su fecha real', 'Días anteriores')
+    await g.clic(p.getByRole('navigation', { name: 'Secciones' }).last().getByText('Pedidos', { exact: true }), { espera: 1200 })
+    await g.clic(p.getByRole('link', { name: 'Nuevo pedido' }).first(), { espera: 1200 })
+    await g.elegir(p.getByLabel('Cliente', { exact: true }), 'Los Arrayanes')
+    await g.escribir(p.getByLabel('Unidades de Envuelto · Unidad'), '30')
+    await g.rotulo('Cambia «Fecha del pedido» al día en que te lo hicieron', 'Nuevo pedido')
+    await g.fecha(p.getByLabel('Fecha del pedido'), haceDias(12))
+    await g.pausa(2200)
+    await g.clic(p.getByRole('button', { name: 'Revisar pedido' }), { espera: 1800 })
+    await g.clic(p.getByRole('alertdialog').getByRole('button', { name: 'Crear pedido' }), { espera: 1800 })
+    await g.rotulo('Al entregarlo, cambia «Fecha del cambio» al día en que lo entregaste', 'Estado del pedido')
+    await g.clic(p.getByRole('button', { name: 'Otro estado' }), { espera: 900 })
+    await g.clic(p.getByRole('menuitem', { name: 'Entregado' }), { espera: 1200 })
+    await g.fecha(p.getByLabel('Fecha del cambio'), haceDias(10))
+    await g.pausa(2200)
+    await g.captura(`${IMG}/pedido-dia-anterior.png`)
+    await g.clic(p.getByRole('alertdialog').getByRole('button', { name: 'Marcar como entregado' }), { espera: 1600 })
+    await g.rotulo('La venta cuenta ese día en los informes y en el inventario', 'Días anteriores')
+    await g.mover(p.getByText('Historial', { exact: true }).last())
+    await g.pausa(3000)
     await g.rotulo(null)
     return g.terminar()
   },
@@ -451,7 +474,7 @@ const ESCENAS = {
     return g.terminar()
   },
 
-  // 8. Ferias: crear evento, vender, sin señal, gastos y cuadre.
+  // 8. Ferias: crear evento, vender, sin señal, gastos, cuadre y ventas de un día anterior.
   async ferias(nav) {
     const g = await grabar(nav, { id: 'ferias', salida: SALIDA })
     const { p } = g
@@ -522,6 +545,23 @@ const ESCENAS = {
     await g.mover(p.getByText(/Sin calcular/).first())
     await g.rotulo('La utilidad solo se calcula con costos confirmados', 'Resumen')
     await g.pausa(2500)
+    g.capitulo('Ventas de un día anterior')
+    await p.evaluate(() => window.scrollTo(0, 0))
+    await g.rotulo('¿Anotaste ventas en papel? Cárgalas después con su fecha', 'Días anteriores')
+    await g.fecha(p.getByLabel('Fecha de la venta'), haceDias(1))
+    await g.mover(p.getByText('Día anterior', { exact: true }))
+    await g.pausa(1800)
+    await g.clic(p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }), { espera: 700 })
+    await g.rotulo('Mientras diga «Día anterior», ventas y gastos quedan con ese día', 'Días anteriores')
+    await p.getByText(/Esta venta quedará registrada/).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await g.mover(p.getByText(/Esta venta quedará registrada/))
+    await g.pausa(2500)
+    await g.captura(`${IMG}/feria-dia-anterior.png`)
+    await g.clic(p.getByRole('button', { name: /Cobrar/ }), { espera: 2200 })
+    await p.evaluate(() => window.scrollTo(0, 0))
+    await g.rotulo('Vuelve a la fecha de hoy para seguir vendiendo en la feria', 'Días anteriores')
+    await g.fecha(p.getByLabel('Fecha de la venta'), hoy())
+    await g.pausa(2200)
     await g.rotulo(null)
     return g.terminar()
   },
