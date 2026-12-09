@@ -49,6 +49,7 @@ const CUENTAS = [
   ['152005', 'Maquinaria y equipo', 'debito'], ['236515', 'Retención en la fuente por honorarios', 'credito', true],
   ['236525', 'Retención en la fuente por servicios', 'credito', true], ['236540', 'Retención en la fuente por compras', 'credito', true],
   ['240810', 'IVA descontable', 'debito'], ['531520', 'Impuestos asumidos', 'debito'],
+  ['240805', 'IVA generado', 'credito'], ['249505', 'Impuesto a ultraprocesados por pagar', 'credito'],
 ]
 // Lo que la operadora responde del proveedor; nulo = no se sabe.
 const SIN_DATOS_TRIBUTARIOS = { tipo_persona: null, regimen: null, declarante: null, responsable_iva: null, facturador_electronico: null, rut_path: null, rut_fecha: null }
@@ -64,7 +65,7 @@ const USO_DE_CATEGORIA = { 'Ventas a mayoristas': 'cobro_pedido', 'Ventas en fer
 function datosIniciales() {
   const cuentas_contables = CUENTAS.map(([codigo, nombre, naturaleza, exige_tercero = false], i) => ({
     id: i + 1, codigo, nombre, clase: Number(codigo[0]), naturaleza, exige_tercero, activo: true,
-    acepta_movimiento: codigo.length > 1, cuenta_padre_id: codigo.length > 1 ? Number(codigo[0]) : null,
+    acepta_movimiento: codigo.length > 1, cuenta_padre_id: codigo.length > 1 ? Number(codigo[0]) : null, suma_ica: null,
   }))
   const idCuenta = (codigo) => cuentas_contables.find((c) => c.codigo === codigo)?.id ?? null
   const regla = (id, evento, orden, lado, origen_cuenta, codigo = null, con_tercero = false, importe = 'total') => ({
@@ -199,7 +200,7 @@ function datosIniciales() {
       regla(3, 'ingreso', 10, 'debito', 'tesoreria'), regla(4, 'ingreso', 20, 'credito', 'categoria'),
       regla(5, 'cobro_pedido', 10, 'debito', 'tesoreria'), regla(6, 'cobro_pedido', 20, 'credito', 'fija', '130505', true),
       regla(7, 'aporte_capital', 10, 'debito', 'tesoreria'), regla(8, 'aporte_capital', 20, 'credito', 'fija', '310505', true),
-      regla(9, 'venta_feria', 10, 'debito', 'tesoreria'), regla(10, 'venta_feria', 20, 'credito', 'producto_ingreso'),
+      regla(9, 'venta_feria', 10, 'debito', 'tesoreria'), regla(10, 'venta_feria', 20, 'credito', 'producto_ingreso', null, false, 'venta'),
       regla(11, 'traslado_tesoreria', 10, 'debito', 'tesoreria', null, false, 'entra'), regla(12, 'traslado_tesoreria', 20, 'credito', 'tesoreria', null, false, 'sale'),
       regla(13, 'sobrante_caja', 10, 'debito', 'tesoreria'), regla(14, 'sobrante_caja', 20, 'credito', 'fija', '429505'),
       regla(15, 'faltante_caja', 10, 'debito', 'fija', '539595'), regla(16, 'faltante_caja', 20, 'credito', 'tesoreria'),
@@ -221,6 +222,8 @@ function datosIniciales() {
       regla(43, 'ajuste_costo_inventario', 30, 'debito', 'cuenta_del_item', null, false, 'menos'), regla(44, 'ajuste_costo_inventario', 40, 'credito', 'fija', '612099', false, 'menos'),
       regla(45, 'merma_accidente', 10, 'debito', 'fija', '539599', false, 'costo'), regla(46, 'merma_accidente', 20, 'credito', 'cuenta_del_item', null, false, 'salida'),
       regla(47, 'produccion', 60, 'credito', 'cuenta_del_item', null, false, 'indirecto'),
+      // Impuestos de la venta (fase 6)
+      regla(48, 'venta_feria', 30, 'credito', 'cuenta_del_item', null, false, 'impuesto_venta'),
     ],
     traslados_tesoreria: [],
     arqueos_caja: [],
@@ -238,6 +241,16 @@ function datosIniciales() {
       ['honorarios', 'juridica', 11, null, '236515'], ['honorarios', 'natural', 10, null, '236515'],
     ].map(([concepto, condicion, tarifa, base_min_uvt, codigo], i) => ({ id: i + 1, concepto, condicion, tarifa, base_min_uvt, cuenta_id: idCuenta(codigo), confirmado: false })),
     compra_retenciones: [],
+    // --- Impuestos de venta e ICA (fase 6): sembrados "por confirmar" ---
+    impuestos_venta: [
+      { id: 1, nombre: 'IVA', tipo: 'iva', tarifa: 19, cuenta_id: idCuenta('240805'), suma_a_base_iva: null, confirmado: false, activo: true },
+      { id: 2, nombre: 'Impuesto a ultraprocesados', tipo: 'otro', tarifa: 20, cuenta_id: idCuenta('249505'), suma_a_base_iva: null, confirmado: false, activo: true },
+    ],
+    producto_impuestos: [],
+    ica_municipios: [
+      { id: 1, municipio: 'Restrepo', departamento: 'Meta', base: 'ingresos', tarifa_por_mil: 4, confirmado: false, activo: true, nota: null },
+      { id: 2, municipio: 'Medellín', departamento: 'Antioquia', base: 'cero', tarifa_por_mil: null, confirmado: false, activo: true, nota: null },
+    ],
     activos_fijos: [],
     comprobantes: [],
     comprobante_lineas: [],
@@ -363,7 +376,8 @@ export async function simularSupabase(contexto) {
     if (periodo?.estado === 'cerrado') throw new Error(`El mes de ${MESES[mes - 1]} de ${anio} está cerrado.`)
     const debitos = lineas.reduce((t, l) => t + (l.debito ?? 0), 0)
     const creditos = lineas.reduce((t, l) => t + (l.credito ?? 0), 0)
-    if (debitos !== creditos || debitos <= 0) throw new Error('El comprobante no cuadra: los débitos y los créditos deben sumar lo mismo.')
+    // En centavos: los impuestos de la venta traen decimales.
+    if (Math.round(debitos * 100) !== Math.round(creditos * 100) || debitos <= 0) throw new Error('El comprobante no cuadra: los débitos y los créditos deben sumar lo mismo.')
     if (!periodo) {
       periodo = { id: sigId('periodos_contables'), anio, mes, estado: 'abierto', cerrado_en: null }
       db.periodos_contables.push(periodo)
@@ -403,6 +417,98 @@ export async function simularSupabase(contexto) {
   const tesoreriaDePago = (metodoId) =>
     metodoId == null ? db.ajustes_contables[0].cuenta_tesoreria_defecto_id : (db.metodos_pago.find((x) => x.id === metodoId)?.cuenta_tesoreria_id ?? null)
   const cuentaDeTesoreria = (id) => db.cuentas_tesoreria.find((t) => t.id === id)
+  // --- Impuestos de la venta (fase 6) ---------------------------------------
+  // Igual que privado.liquidar_venta: el impuesto va dentro del precio. Con
+  // enteros (centavos y milésimas de punto) para que dé lo mismo que la base.
+  function liquidarVenta(total, impuestos) {
+    const milesimas = (tarifa) => BigInt(Math.round(tarifa * 1000))
+    const CIEN_MIL = 100_000n
+    const ivas = impuestos.filter((i) => i.tipo === 'iva')
+    const otros = impuestos.filter((i) => i.tipo !== 'iva')
+    if (ivas.length > 1) throw new Error('Un producto no puede llevar dos IVA a la vez. Deja uno solo en Contabilidad › Configuración › Impuestos.')
+    const sinDefinir = otros.find((i) => i.suma_a_base_iva === null)
+    if (ivas.length === 1 && sinDefinir) {
+      throw new Error(`Falta decir si «${sinDefinir.nombre}» hace parte de la base del IVA. Complétalo en Contabilidad › Configuración › Impuestos.`)
+    }
+    const iva = ivas.reduce((t, i) => t + milesimas(i.tarifa), 0n)
+    const suma = otros.reduce((t, i) => t + milesimas(i.tarifa), 0n)
+    const enBase = otros.filter((i) => i.suma_a_base_iva).reduce((t, i) => t + milesimas(i.tarifa), 0n)
+    const den = 10_000_000_000n + suma * CIEN_MIL + iva * (CIEN_MIL + enBase)
+    const centavos = BigInt(Math.round(total * 100))
+    let restante = centavos
+    const salida = impuestos.map((i) => {
+      const num = centavos * milesimas(i.tarifa) * (i.tipo === 'iva' ? CIEN_MIL + enBase : CIEN_MIL)
+      const valor = (2n * num + den) / (2n * den)
+      restante -= valor
+      return { ...i, valor: Number(valor) / 100 }
+    })
+    return { ingreso: Number(restante) / 100, impuestos: salida }
+  }
+  // La respuesta vigente es la de mayor «desde» que no pase de la fecha.
+  const respuestaVigente = (productoId, canal, impuestoId, fecha) =>
+    db.producto_impuestos.filter((x) => x.producto_id === productoId && x.canal === canal && x.impuesto_id === impuestoId && (fecha == null || x.desde <= fecha))
+      .sort((a, b) => b.desde.localeCompare(a.desde))[0] ?? null
+  const impuestosDeProducto = (productoId, canal, fecha) =>
+    db.impuestos_venta.filter((i) => respuestaVigente(productoId, canal, i.id, fecha)?.aplica)
+  const textoTarifa = (tarifa) => String(tarifa).replace('.', ',')
+  // Crédito menos débito de un grupo de cuentas, como privado.movimiento_cuentas.
+  const movimientoCuentas = (ids, desde, hasta) => Math.round(lineasConFecha()
+    .filter((l) => ids.includes(l.cuenta_id) && (desde == null || l.comprobante.fecha >= desde) && l.comprobante.fecha <= hasta)
+    .reduce((t, l) => t + l.credito - l.debito, 0) * 100) / 100
+  function informeImpuestos(desde, hasta) {
+    const cuenta = (id) => db.cuentas_contables.find((c) => c.id === id)
+    const unicos = (ids) => [...new Set(ids)]
+    const ret = unicos([...db.tarifas_retencion.map((t) => t.cuenta_id), ...db.compra_retenciones.map((r) => r.cuenta_id)])
+    const grupos = new Map()
+    for (const k of db.comprobantes.filter((x) => x.origen_tabla === 'compras' && x.evento === 'compra' && x.fecha >= desde && x.fecha <= hasta)) {
+      const c = db.compras.find((x) => x.id === k.origen_id)
+      const signo = k.reversa_de === null ? 1 : -1
+      for (const r of db.compra_retenciones.filter((x) => x.compra_id === c.id)) {
+        const clave = `${r.concepto}|${r.tarifa}|${r.cuenta_id}|${c.tercero_id}`
+        const t = db.terceros.find((x) => x.id === c.tercero_id)
+        const f = grupos.get(clave) ?? { concepto: r.concepto, tarifa: r.tarifa, cuenta_codigo: cuenta(r.cuenta_id).codigo, cuenta: cuenta(r.cuenta_id).nombre,
+          tercero_id: c.tercero_id, tercero: t.nombre, documento: t.numero_documento, base: 0, valor: 0 }
+        f.base += signo * r.base
+        f.valor += signo * r.valor
+        grupos.set(clave, f)
+      }
+    }
+    const filas = [...grupos.values()].filter((f) => f.valor !== 0)
+      .sort((a, b) => a.concepto.localeCompare(b.concepto) || a.tercero.localeCompare(b.tercero) || a.tarifa - b.tarifa)
+    const retPeriodo = movimientoCuentas(ret, desde, hasta)
+    const diaAntes = new Date(new Date(`${desde}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10)
+    const retAntes = movimientoCuentas(ret, null, diaAntes)
+    const iva = unicos(db.impuestos_venta.filter((i) => i.tipo === 'iva').map((i) => i.cuenta_id))
+    const desc = unicos(db.reglas_contables.filter((r) => r.evento === 'compra' && r.importe === 'iva_descontable' && r.cuenta_id !== null).map((r) => r.cuenta_id))
+    const generado = movimientoCuentas(iva, desde, hasta)
+    const descontable = -movimientoCuentas(desc, desde, hasta)
+    const otros = unicos(db.impuestos_venta.filter((i) => i.tipo === 'otro').map((i) => i.cuenta_id)).map((id) => ({
+      cuenta_codigo: cuenta(id).codigo, cuenta: cuenta(id).nombre,
+      nombre: db.impuestos_venta.filter((i) => i.tipo === 'otro' && i.cuenta_id === id).map((i) => i.nombre).join(', '),
+      valor: movimientoCuentas([id], desde, hasta), saldo: movimientoCuentas([id], null, hasta),
+    })).sort((a, b) => a.cuenta_codigo.localeCompare(b.cuenta_codigo))
+    const cuentasIca = db.cuentas_contables.filter((c) => c.clase === 4 && c.acepta_movimiento)
+      .map((c) => ({ id: c.id, codigo: c.codigo, nombre: c.nombre, suma_ica: c.suma_ica ?? null, valor: movimientoCuentas([c.id], desde, hasta) }))
+      .filter((q) => q.valor !== 0 || q.suma_ica !== null).sort((a, b) => a.codigo.localeCompare(b.codigo))
+    const sumar = (lista) => Math.round(lista.reduce((t, q) => t + q.valor, 0) * 100) / 100
+    const base = sumar(cuentasIca.filter((q) => q.suma_ica))
+    return {
+      desde, hasta,
+      retenciones: { filas, otros_movimientos: Math.round((retPeriodo - sumar(filas)) * 100) / 100, total_periodo: retPeriodo, saldo_anterior: retAntes,
+        saldo_final: Math.round((retAntes + retPeriodo) * 100) / 100 },
+      iva: { generado, descontable, diferencia: Math.round((generado - descontable) * 100) / 100, saldo: movimientoCuentas(unicos([...iva, ...desc]), null, hasta) },
+      otros,
+      ica: {
+        base, cuentas: cuentasIca, por_definir: sumar(cuentasIca.filter((q) => q.suma_ica === null)),
+        municipios: db.ica_municipios.filter((m) => m.activo)
+          .sort((a, b) => (b.base === 'ingresos') - (a.base === 'ingresos') || a.municipio.localeCompare(b.municipio))
+          .map((m) => ({ id: m.id, municipio: m.municipio, departamento: m.departamento, base: m.base, tarifa_por_mil: m.tarifa_por_mil, confirmado: m.confirmado,
+            nota: m.nota, base_gravable: m.base === 'ingresos' ? base : 0,
+            valor: m.base === 'cero' ? 0 : m.confirmado && m.tarifa_por_mil !== null ? Math.round(base * m.tarifa_por_mil / 10) / 100 : null })),
+        regimen_empresa: db.ajustes_tributarios[0].regimen_empresa,
+      },
+    }
+  }
   // Igual que la matriz para la venta de feria, la consignación y la diferencia al contar la caja.
   function contabilizarVentaFeria(v) {
     const metodo = db.metodos_pago.find((x) => x.id === v.metodo_pago_id)
@@ -413,8 +519,12 @@ export async function simularSupabase(contexto) {
     }
     const producto = db.productos.find((x) => x.id === db.presentaciones.find((pr) => pr.id === v.presentacion_id)?.producto_id)
     if (!producto?.cuenta_ingreso_id) throw new Error(`El producto «${producto?.nombre}» no tiene cuenta de ingresos asignada.`)
-    return asentar('VE', fechaBogota(v.vendido_en), `Venta en feria #${v.evento_id}`,
-      [{ cuenta_id: cuentaDeTesoreria(tesoreria).cuenta_id, debito: v.total }, { cuenta_id: producto.cuenta_ingreso_id, credito: v.total }],
+    // El precio ya incluye los impuestos: el ingreso es lo que queda al separarlos.
+    const fecha = fechaBogota(v.vendido_en)
+    const { ingreso, impuestos } = liquidarVenta(v.total, impuestosDeProducto(producto.id, 'feria', fecha))
+    return asentar('VE', fecha, `Venta en feria #${v.evento_id}`,
+      [{ cuenta_id: cuentaDeTesoreria(tesoreria).cuenta_id, debito: v.total }, { cuenta_id: producto.cuenta_ingreso_id, credito: ingreso },
+        ...impuestos.filter((i) => i.valor > 0).map((i) => ({ cuenta_id: i.cuenta_id, credito: i.valor, detalle: `${i.nombre} ${textoTarifa(i.tarifa)} % de ${producto.nombre}` }))],
       { evento: 'venta_feria', origen_tabla: 'evento_ventas', origen_id: v.id })
   }
   function contabilizarTraslado(t) {
@@ -1248,6 +1358,7 @@ export async function simularSupabase(contexto) {
     if (tabla === 'terceros') return veContabilidad() || puedePedidos() || puede('compras') ? [...filas].sort((a, b) => a.nombre.localeCompare(b.nombre)) : []
     if (['compras', 'compra_lineas', 'compra_pagos', 'compra_retenciones', 'ajustes_tributarios', 'tarifas_retencion'].includes(tabla)) return veCompras() ? filas : []
     if (tabla === 'uvt') return veCompras() ? [...filas].sort((a, b) => b.anio - a.anio) : []
+    if (['impuestos_venta', 'producto_impuestos', 'ica_municipios'].includes(tabla)) return veContabilidad() ? [...filas].sort((a, b) => a.id - b.id) : []
     if (tabla === 'activos_fijos') return veContabilidad() ? filas : []
     if (tabla === 'traslados_tesoreria') return veContabilidad() || puede('finanzas') ? filas : []
     if (tabla === 'arqueos_caja') return veContabilidad() || puede('finanzas') ? filas : puede('ferias') ? filas.filter((a) => a.evento_id !== null) : []
@@ -1814,6 +1925,120 @@ export async function simularSupabase(contexto) {
           return { id: f.id, descripcion: f.descripcion, fecha_compra: f.fecha_compra, costo: f.costo, estado: f.estado, compra_id: c?.id ?? null,
             proveedor: db.terceros.find((t) => t.id === c?.tercero_id)?.nombre ?? null, cuenta: k ? `${k.codigo} ${k.nombre}` : null }
         }))
+      }
+      // --- Impuestos de venta e ICA (fase 6) ---
+      if (fn === 'impuestos_por_producto') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        const productos = [...db.productos].sort((a, b) => a.nombre.toLowerCase().localeCompare(b.nombre.toLowerCase())).map((p) => {
+          const respuestas = []
+          for (const canal of ['feria', 'pedido']) {
+            for (const i of db.impuestos_venta) {
+              const r = respuestaVigente(p.id, canal, i.id, null)
+              if (r) respuestas.push({ canal, impuesto_id: i.id, aplica: r.aplica, desde: r.desde })
+            }
+          }
+          const pendiente = p.activo && db.impuestos_venta.some((i) => i.activo && ['pedido', 'feria'].some((canal) => !respuestaVigente(p.id, canal, i.id, null)))
+          return { id: p.id, nombre: p.nombre, activo: p.activo, respuestas, pendiente }
+        })
+        return responder({ hoy: hoy(), productos, pendientes: productos.filter((p) => p.pendiente).length,
+          en_uso: [...new Set(db.producto_impuestos.filter((x) => x.aplica).map((x) => x.impuesto_id))] })
+      }
+      if (fn === 'informe_impuestos') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        if (!args.p_desde || !args.p_hasta || args.p_hasta < args.p_desde) return regla('Elige un periodo válido.')
+        return responder(informeImpuestos(args.p_desde, args.p_hasta))
+      }
+      const IMPUESTOS_VENTA = ['guardar_impuesto_venta', 'definir_impuesto_producto', 'guardar_ica_municipio', 'marcar_cuenta_ica']
+      if (IMPUESTOS_VENTA.includes(fn)) {
+        if (!puede('contabilidad')) return sinPermiso('No tienes permiso para cambiar la contabilidad.')
+        const cuentaActiva = (id) => db.cuentas_contables.some((k) => k.id === id && k.activo && k.acepta_movimiento)
+        if (fn === 'guardar_impuesto_venta') {
+          const d = args.p_datos ?? {}
+          const a = args.p_id == null ? null : db.impuestos_venta.find((x) => x.id === args.p_id)
+          if (args.p_id != null && !a) return regla('Ese impuesto no existe.')
+          const n = { nombre: (d.nombre ?? a?.nombre ?? '').trim(), tipo: d.tipo ?? a?.tipo ?? null, tarifa: d.tarifa ?? a?.tarifa ?? null, cuenta_id: d.cuenta_id ?? a?.cuenta_id ?? null,
+            suma_a_base_iva: 'suma_a_base_iva' in d ? d.suma_a_base_iva : (a?.suma_a_base_iva ?? null), confirmado: d.confirmado ?? a?.confirmado ?? false, activo: d.activo ?? a?.activo ?? true }
+          if (!n.nombre) return regla('Escribe el nombre del impuesto.')
+          if (!['iva', 'otro'].includes(n.tipo)) return regla('Di si es IVA u otro impuesto.')
+          if (!(n.tarifa > 0 && n.tarifa < 100)) return regla('Escribe la tarifa en porcentaje (por ejemplo 19).')
+          if (!cuentaActiva(n.cuenta_id)) return regla('Elige una cuenta activa que reciba movimientos.')
+          if (n.tipo === 'iva') n.suma_a_base_iva = null
+          if (db.impuestos_venta.some((o) => o.cuenta_id === n.cuenta_id && o.tipo !== n.tipo && o.id !== a?.id)) return regla('Esa cuenta ya la usa un impuesto de otra clase. Elige otra cuenta.')
+          if (a && db.producto_impuestos.some((x) => x.impuesto_id === a.id && x.aplica)
+            && (n.tipo !== a.tipo || n.tarifa !== a.tarifa || n.cuenta_id !== a.cuenta_id || !n.confirmado || (a.suma_a_base_iva !== null && n.suma_a_base_iva !== a.suma_a_base_iva))) {
+            return regla(`Hay productos que ya llevan «${a.nombre}»: su tarifa y su cuenta no se cambian. Crea otro impuesto con el dato nuevo y asígnalo desde la fecha en que cambia.`)
+          }
+          if (a && a.activo && !n.activo && db.productos.some((p) => ['pedido', 'feria'].some((canal) => respuestaVigente(p.id, canal, a.id, null)?.aplica))) {
+            return regla(`Hay productos que todavía llevan «${a.nombre}». Responde «No» en cada uno desde la fecha en que deja de aplicar y después lo desactivas.`)
+          }
+          if (db.impuestos_venta.some((o) => o.id !== a?.id && o.nombre.toLowerCase() === n.nombre.toLowerCase())) return regla('Ya hay un impuesto con ese nombre.')
+          if (a) Object.assign(a, n)
+          else db.impuestos_venta.push({ id: sigId('impuestos_venta'), ...n })
+          return responder(a?.id ?? db.impuestos_venta.at(-1).id)
+        }
+        if (fn === 'definir_impuesto_producto') {
+          const i = db.impuestos_venta.find((x) => x.id === args.p_impuesto_id)
+          const productos = [...new Set(args.p_producto_ids ?? [])]
+          const canales = [...new Set(args.p_canales ?? [])]
+          if (!i) return regla('Ese impuesto no existe.')
+          if (args.p_aplica == null) return regla('Di si el producto lleva o no ese impuesto.')
+          if (!args.p_desde) return regla('Escribe desde qué fecha.')
+          if (!productos.length || productos.some((id) => !db.productos.some((p) => p.id === id))) return regla('Elige al menos un producto.')
+          if (!canales.length || canales.some((c) => !['pedido', 'feria'].includes(c))) return regla('Di dónde aplica: en pedidos, en ferias o en los dos.')
+          if (args.p_aplica && !(i.confirmado && i.activo)) return regla(`Antes de asignar «${i.nombre}» confirma su tarifa.`)
+          const [anio, mes] = args.p_desde.split('-').map(Number)
+          if (db.periodos_contables.some((x) => x.anio === anio && x.mes === mes && x.estado === 'cerrado')) return regla(`El mes de ${MESES[mes - 1]} de ${anio} está cerrado.`)
+          const antes = JSON.stringify(db.producto_impuestos)
+          const responde = (producto_id, canal, impuesto_id, aplica) => {
+            const r = db.producto_impuestos.find((x) => x.producto_id === producto_id && x.canal === canal && x.impuesto_id === impuesto_id && x.desde === args.p_desde)
+            if (r) r.aplica = aplica
+            else db.producto_impuestos.push({ id: sigId('producto_impuestos'), producto_id, canal, impuesto_id, desde: args.p_desde, aplica, creado_por: cuentas[correoActual].id, creado_en: ahora() })
+          }
+          try {
+            for (const p of productos) {
+              for (const canal of canales) {
+                // Un producto lleva un solo IVA: el nuevo reemplaza al que tenía desde esa fecha.
+                if (args.p_aplica && i.tipo === 'iva') {
+                  for (const o of impuestosDeProducto(p, canal, args.p_desde).filter((x) => x.tipo === 'iva' && x.id !== i.id)) responde(p, canal, o.id, false)
+                }
+                responde(p, canal, i.id, args.p_aplica)
+                const fechas = [...new Set(db.producto_impuestos.filter((x) => x.producto_id === p && x.canal === canal && x.desde >= args.p_desde).map((x) => x.desde))]
+                for (const f of fechas) liquidarVenta(0, impuestosDeProducto(p, canal, f))
+              }
+            }
+          } catch (e) {
+            db.producto_impuestos = JSON.parse(antes)
+            return regla(e.message)
+          }
+          const ventas = !canales.includes('feria') ? 0 : db.comprobantes.filter((k) => k.origen_tabla === 'evento_ventas' && k.evento === 'venta_feria' && k.reversa_de === null
+            && k.fecha >= args.p_desde && !db.comprobantes.some((r) => r.reversa_de === k.id)
+            && productos.includes(db.presentaciones.find((pr) => pr.id === db.evento_ventas.find((v) => v.id === k.origen_id)?.presentacion_id)?.producto_id)).length
+          return responder({ filas: productos.length * canales.length, ventas_ya_contabilizadas: ventas })
+        }
+        if (fn === 'guardar_ica_municipio') {
+          const d = args.p_datos ?? {}
+          const a = args.p_id == null ? null : db.ica_municipios.find((x) => x.id === args.p_id)
+          if (args.p_id != null && !a) return regla('Ese municipio no existe.')
+          const n = { municipio: (d.municipio ?? a?.municipio ?? '').trim(), departamento: (d.departamento ?? a?.departamento ?? '').trim(), base: d.base ?? a?.base ?? null,
+            tarifa_por_mil: 'tarifa_por_mil' in d ? d.tarifa_por_mil : (a?.tarifa_por_mil ?? null), confirmado: d.confirmado ?? a?.confirmado ?? false, activo: d.activo ?? a?.activo ?? true,
+            nota: 'nota' in d ? ((d.nota ?? '').trim() || null) : (a?.nota ?? null) }
+          if (!n.municipio || !n.departamento) return regla('Escribe el municipio y el departamento.')
+          if (!['ingresos', 'cero'].includes(n.base)) return regla('Di sobre qué se declara allí: los ingresos o sin base.')
+          if (n.tarifa_por_mil != null && n.tarifa_por_mil < 0) return regla('La tarifa no puede ser negativa.')
+          if (n.base === 'cero') n.tarifa_por_mil = null
+          if (n.confirmado && n.base === 'ingresos' && n.tarifa_por_mil == null) return regla('Para confirmar escribe la tarifa por mil.')
+          if (n.activo && n.base === 'ingresos' && db.ica_municipios.some((o) => o.id !== a?.id && o.activo && o.base === 'ingresos')) {
+            return regla('Los ingresos ya se declaran en otro municipio. Solo uno puede llevarlos: cambia primero el otro.')
+          }
+          if (db.ica_municipios.some((o) => o.id !== a?.id && o.municipio === n.municipio && o.departamento === n.departamento)) return regla('Ese municipio ya está en la lista.')
+          if (a) Object.assign(a, n)
+          else db.ica_municipios.push({ id: sigId('ica_municipios'), ...n })
+          return responder(a?.id ?? db.ica_municipios.at(-1).id)
+        }
+        const k = db.cuentas_contables.find((x) => x.id === args.p_cuenta_id && x.clase === 4 && x.acepta_movimiento)
+        if (!k) return regla('Elige una cuenta de ingresos que reciba movimientos.')
+        k.suma_ica = args.p_suma ?? null
+        return route.fulfill({ status: 204, headers: cors, body: '' })
       }
       const PARAMETROS = ['guardar_ajustes_tributarios', 'guardar_uvt', 'guardar_tarifa_retencion', 'asignar_concepto_retencion']
       if (PARAMETROS.includes(fn)) {

@@ -15,18 +15,21 @@ import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { useAuxiliar, useBalancePrueba, useCuentas, useTerceros } from '@/lib/queries/contabilidad'
 import { cn } from '@/lib/utils'
 import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
+import { InformeImpuestos } from './InformeImpuestos'
 import { InventarioValorizado } from './InventarioValorizado'
 import { Pastillas } from './Pastillas'
 import { SelectorCuenta } from './SelectorCuenta'
 
 const pesos = (n: number | null) => (n ? formatoPesos(n) : '')
 
-/** Balance de prueba, auxiliares (el "mayor" de una cuenta o de un tercero), caja e inventario. */
+/** Balance de prueba, auxiliares (el "mayor" de una cuenta o de un tercero), caja, inventario e impuestos. */
 export function Libros() {
   const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
   const [rango, setRango] = useState(rangoPeriodo('mes'))
   const [params] = useSearchParams()
-  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja' | 'inventario'>(params.get('libro') === 'inventario' ? 'inventario' : 'balance')
+  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja' | 'inventario' | 'impuestos'>(
+    params.get('libro') === 'inventario' ? 'inventario' : params.get('libro') === 'impuestos' ? 'impuestos' : 'balance',
+  )
   const [cuentaId, setCuentaId] = useState<number | null>(null)
   const [terceroId, setTerceroId] = useState<number | null>(null)
 
@@ -45,6 +48,7 @@ export function Libros() {
           ['auxiliar', 'Auxiliar por cuenta o tercero'],
           ['caja', 'Caja y bancos'],
           ['inventario', 'Inventario'],
+          ['impuestos', 'Impuestos'],
         ]}
         valor={libro}
         alCambiar={setLibro}
@@ -64,6 +68,8 @@ export function Libros() {
         <CajaYBancos soloLectura />
       ) : libro === 'inventario' ? (
         <InventarioValorizado />
+      ) : libro === 'impuestos' ? (
+        <InformeImpuestos desde={rango.desde} hasta={rango.hasta} />
       ) : libro === 'balance' ? (
         <BalancePrueba desde={rango.desde} hasta={rango.hasta} alAbrirCuenta={abrirCuenta} />
       ) : (
