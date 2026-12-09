@@ -1,5 +1,7 @@
 import { Badge } from '@/components/ui/badge'
+import { usePerfil } from '@/lib/auth'
 import { capaEnUso, textoCapa } from '@/lib/costeo'
+import { veContabilidad } from '@/lib/permisos'
 import { useCapasDeItem } from '@/lib/queries/inventario'
 import type { Unidad } from '@/lib/tipos'
 
@@ -8,9 +10,10 @@ import type { Unidad } from '@/lib/tipos'
  * se acabó. Sale primero lo más antiguo: así se ve desde cuándo cuesta más.
  */
 export function HistorialCosto({ item, unidad }: { item: { tipo: 'insumo' | 'producto'; id: number }; unidad: Unidad | null }) {
-  const capas = useCapasDeItem(item)
-  // Quien no ve costos (o si falla la consulta) simplemente no ve el historial.
-  if (capas.isPending || capas.isError) return null
+  // Los costos los ven la administración y quien lleva la contabilidad: a los demás ni se les consulta.
+  const veCostos = veContabilidad(usePerfil().data)
+  const capas = useCapasDeItem(item, veCostos)
+  if (!veCostos || capas.isPending || capas.isError) return null
   const enUso = capaEnUso(capas.data)
   const filas = [...capas.data].reverse()
   const recientes = filas.slice(0, 5)

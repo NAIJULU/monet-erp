@@ -17,6 +17,7 @@ import { useEstadosPedido } from '@/lib/queries/clientes'
 import { usePedidos } from '@/lib/queries/pedidos'
 import { coincide } from '@/lib/texto'
 import { cn } from '@/lib/utils'
+import { HistorialCosto } from '@/features/productos/HistorialCosto'
 import { FormularioMovimiento, type ModoMovimiento } from './FormularioMovimiento'
 import { FormularioProduccion } from './FormularioProduccion'
 import { ListaMovimientos } from './ListaMovimientos'
@@ -334,6 +335,7 @@ function HojaItem({
               </>
             )}
           </div>
+          <HistorialCosto item={{ tipo: item.tipo, id: item.id }} unidad={item.unidad} />
           <div>
             <h3 className="mb-2 text-sm font-semibold">Últimos movimientos</h3>
             {recientes.length === 0 ? (

@@ -598,6 +598,10 @@ try {
     })
     await verificar('merma desde el producto: motivo obligatorio y existencia antes/después', async () => {
       await p.getByRole('button', { name: /Envuelto · Unidad/ }).click()
+      // Quien solo lleva el inventario no ve costos, y la app ni los consulta.
+      await p.getByRole('dialog').getByText('Últimos movimientos').waitFor()
+      if (await p.getByText('Historial de costo').count()) throw new Error('bodega ve el historial de costo')
+      if (escrituras.some((e) => e.tabla === 'capas_de_item')) throw new Error('consultó costos sin permiso')
       await p.getByRole('dialog').getByRole('button', { name: 'Merma' }).click()
       await p.getByLabel('Cantidad perdida').fill('2')
       await p.getByRole('button', { name: 'Revisar' }).click()
@@ -1855,7 +1859,13 @@ try {
       await p.getByRole('button', { name: /^Arequipe/ }).click()
       await visible(p, /Última compra: \$\s?20\.000 por kg/)
       await p.getByRole('button', { name: 'Usar este costo' }).click()
-      if (!/^20(,0+)?$/.test(await p.getByLabel('Costo por gramo').inputValue())) throw new Error(await p.getByLabel('Costo por gramo').inputValue())
+      // El campo se llena un instante después del toque: se espera el valor antes de juzgarlo.
+      let costo = ''
+      for (let k = 0; k < 30 && !/^20(,0+)?$/.test(costo); k++) {
+        costo = await p.getByLabel('Costo por gramo').inputValue()
+        if (!/^20(,0+)?$/.test(costo)) await p.waitForTimeout(100)
+      }
+      if (!/^20(,0+)?$/.test(costo)) throw new Error(costo)
       if (await p.getByRole('button', { name: 'Usar este costo' }).count()) throw new Error('sigue ofreciendo el mismo costo')
       await p.keyboard.press('Escape')
     })
@@ -2267,6 +2277,13 @@ try {
       await p.waitForTimeout(300)
       await p.screenshot({ path: `${CAPTURAS}/50-historial-costo-insumo-escritorio.png` })
     })
+    await verificar('ui:inv-01 el historial también se ve al tocar el insumo en Inventario', async () => {
+      await p.goto(`${BASE}/inventario`)
+      await p.getByRole('button', { name: /^Leche(?! condensada)/ }).click()
+      const historial = p.getByRole('dialog').getByRole('region', { name: 'Historial de costo' })
+      await historial.getByText(/^\$\s?3,60? por ml/).waitFor()
+      await historial.getByText(/en uso · quedan 500 ml/).waitFor()
+    })
     await verificar('ui:inv-01 el producto muestra el costo real del último lote junto al de la receta', async () => {
       await p.goto(`${BASE}/productos/1`)
       await visible(p, 'Costo real del último lote')
@@ -2312,6 +2329,8 @@ try {
       // El kardex del producto: entra el lote y sale la venta, con su valor.
       await p.getByLabel('Insumo o producto').click()
       await p.getByRole('listbox').getByRole('option', { name: /Envuelto/ }).click()
+      await visible(p, 'Historial de costo y movimientos de un ítem')
+      await p.getByRole('region', { name: 'Historial de costo', exact: true }).getByText(/Producido el .* · en uso · quedan 5 und/).waitFor()
       const kardex = p.getByRole('table').last()
       await kardex.getByText(/\$\s?12\.900/).first().waitFor()
       await kardex.getByText(/\$\s?4\.300/).first().waitFor()
