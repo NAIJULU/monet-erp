@@ -10,11 +10,12 @@ import { editaContabilidad } from '@/lib/permisos'
 import { useAjustesContables, useColaPendiente } from '@/lib/queries/contabilidad'
 import { Comprobantes } from './Comprobantes'
 import { Configuracion } from './Configuracion'
+import { Equipos } from './Equipos'
 import { Libros } from './Libros'
 import { PorContabilizar } from './PorContabilizar'
 import { Terceros } from './Terceros'
 
-const VISTAS = ['pendientes', 'comprobantes', 'libros', 'terceros', 'configuracion'] as const
+const VISTAS = ['pendientes', 'comprobantes', 'libros', 'terceros', 'equipos', 'configuracion'] as const
 
 export function Contabilidad() {
   const { data: perfil } = usePerfil()
@@ -55,6 +56,7 @@ export function Contabilidad() {
           <TabsTrigger value="comprobantes">Comprobantes</TabsTrigger>
           <TabsTrigger value="libros">Libros</TabsTrigger>
           <TabsTrigger value="terceros">Terceros</TabsTrigger>
+          <TabsTrigger value="equipos">Equipos</TabsTrigger>
           <TabsTrigger value="configuracion">Configuración</TabsTrigger>
         </TabsList>
         <TabsContent value="pendientes">
@@ -68,6 +70,9 @@ export function Contabilidad() {
         </TabsContent>
         <TabsContent value="terceros">
           <Terceros edita={edita} />
+        </TabsContent>
+        <TabsContent value="equipos">
+          <Equipos />
         </TabsContent>
         <TabsContent value="configuracion">
           <Configuracion edita={edita} />

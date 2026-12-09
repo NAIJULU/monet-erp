@@ -17,11 +17,12 @@ import { esAdmin } from '@/lib/permisos'
 import { useAjustesContables, useCambiarPeriodo, usePeriodos, useReiniciarContabilidad } from '@/lib/queries/contabilidad'
 import { CajaYBancos } from './CajaYBancos'
 import { Catalogo } from './Catalogo'
+import { Impuestos } from './Impuestos'
 import { Mapeo } from './Mapeo'
 import { Matriz } from './Matriz'
 import { Pastillas } from './Pastillas'
 
-type Apartado = 'arranque' | 'mapeo' | 'tesoreria' | 'catalogo' | 'matriz'
+type Apartado = 'arranque' | 'mapeo' | 'tesoreria' | 'impuestos' | 'catalogo' | 'matriz'
 
 export function Configuracion({ edita }: { edita: boolean }) {
   const [apartado, setApartado] = useState<Apartado>('arranque')
@@ -33,6 +34,7 @@ export function Configuracion({ edita }: { edita: boolean }) {
           ['arranque', 'Arranque y meses'],
           ['mapeo', 'A qué cuenta va cada cosa'],
           ['tesoreria', 'Caja y bancos'],
+          ['impuestos', 'Impuestos'],
           ['catalogo', 'Catálogo de cuentas'],
           ['matriz', 'Reglas'],
         ]}
@@ -47,6 +49,7 @@ export function Configuracion({ edita }: { edita: boolean }) {
       )}
       {apartado === 'mapeo' && <Mapeo edita={edita} />}
       {apartado === 'tesoreria' && <CajaYBancos edita={edita} />}
+      {apartado === 'impuestos' && <Impuestos edita={edita} />}
       {apartado === 'catalogo' && <Catalogo edita={edita} />}
       {apartado === 'matriz' && <Matriz edita={edita} />}
     </div>

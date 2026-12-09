@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -34,10 +35,13 @@ import {
 } from '@/lib/compras'
 import { mensajeError } from '@/lib/errores'
 import { formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
+import { aPagarProveedor, avisosProveedor, textoAviso, textoAvisoProveedor, type ImpuestosCompra } from '@/lib/impuestos'
 import { unidadesCompatibles } from '@/lib/inventario'
 import { tienePermiso } from '@/lib/permisos'
 import {
+  opcionesImpuestosCompra,
   useCompra,
+  useImpuestosCompra,
   useInsumosCompra,
   useItemsProveedor,
   useProveedores,
@@ -46,11 +50,17 @@ import {
   type InsumoCompra,
 } from '@/lib/queries/compras'
 import { useCategorias, useMetodosPago } from '@/lib/queries/finanzas'
+import { useAjustesTributarios } from '@/lib/queries/impuestos'
 import type { Unidad } from '@/lib/tipos'
 import { NOMBRE_UNIDAD, UNIDADES, convertir } from '@/lib/unidades'
+import { useQuieto } from '@/lib/useQuieto'
 import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
+import { AvisosCompra } from './AvisosCompra'
 import { FormularioInsumoRapido } from './FormularioInsumoRapido'
 import { FormularioProveedor } from './FormularioProveedor'
+import { TarjetaRetencion } from './TarjetaRetencion'
+
+const TITULO_LINEA = { insumo: 'Ingrediente o empaque', gasto: 'Otro gasto', activo: 'Equipo' } as const
 
 const nuevaLinea = (destino: LineaBorrador['destino']): LineaBorrador => ({
   clave: crypto.randomUUID(),
@@ -83,6 +93,8 @@ export function NuevaCompra() {
   const precios = useUltimosPrecios()
   const base = useCompra(baseId)
   const registrar = useRegistrarCompra()
+  const ajustesTributarios = useAjustesTributarios()
+  const qc = useQueryClient()
 
   const [terceroId, setTerceroId] = useState<number | null>(null)
   const [fecha, setFecha] = useState(hoyBogota())
@@ -100,6 +112,12 @@ export function NuevaCompra() {
   const [uuid] = useState(() => crypto.randomUUID())
   const [proveedorNuevo, setProveedorNuevo] = useState<string | null>(null)
   const [insumoNuevo, setInsumoNuevo] = useState<{ clave: string; nombre: string } | null>(null)
+  const [iva, setIva] = useState<number | null>(null)
+  const [descontada, setDescontada] = useState<boolean | null>(null)
+  const [completandoProveedor, setCompletandoProveedor] = useState(false)
+  // Lo que la base calculó en el último «Revisar»: con eso se confirma y se guarda.
+  const [revisados, setRevisados] = useState<ImpuestosCompra | null>(null)
+  const [revisando, setRevisando] = useState(false)
 
   const itemsProveedor = useItemsProveedor(terceroId)
 
@@ -137,6 +155,25 @@ export function NuevaCompra() {
   const proveedor = proveedores.data?.find((p) => p.id === terceroId)
   const total = totalLineas(lineas)
 
+  // La retención y los avisos los calcula la base con lo que se lleva escrito.
+  const datosImpuestos = useMemo(() => {
+    const conValor = lineas
+      .filter((l) => (l.valor ?? 0) > 0)
+      .map((l) => ({ destino: l.destino, categoria_id: l.categoria_id, valor: l.valor }))
+    if (terceroId === null || conValor.length === 0) return null
+    return { tercero_id: terceroId, fecha, tipo_soporte: tipoSoporte, iva: iva ?? 0, lineas: conValor }
+  }, [terceroId, fecha, tipoSoporte, iva, lineas])
+  const datosQuietos = useQuieto(datosImpuestos, 500)
+  const impuestosAhora = useImpuestosCompra(datosQuietos)
+  // Se conserva el último cálculo mientras llega el siguiente, para que el aviso no parpadee.
+  const [impuestos, setImpuestos] = useState<ImpuestosCompra | null>(null)
+  useEffect(() => {
+    if (datosQuietos === null || impuestosAhora.isError) setImpuestos(null)
+    else if (impuestosAhora.data) setImpuestos(impuestosAhora.data)
+  }, [datosQuietos, impuestosAhora.data, impuestosAhora.isError])
+  const retencion = impuestos?.retencion ?? 0
+  const aPagar = aPagarProveedor(total, retencion, descontada === true)
+
   const cambiarLinea = (clave: string, cambio: Partial<LineaBorrador>) =>
     setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambio } : l)))
 
@@ -153,7 +190,10 @@ export function NuevaCompra() {
       return vacia ? [linea] : [...ls, linea]
     })
 
-  const borrador = () => ({
+  const borrador = (retencionSugerida: number) => ({
+    iva,
+    retencion: retencionSugerida,
+    retencionDescontada: descontada,
     tercero_id: terceroId,
     fecha,
     tipo_soporte: tipoSoporte,
@@ -165,9 +205,26 @@ export function NuevaCompra() {
     metodo_pago_id: metodoId,
   })
 
-  const revisar = (ev: React.FormEvent) => {
+  const revisar = async (ev: React.FormEvent) => {
     ev.preventDefault()
-    const r = validarCompra(borrador())
+    const previa = validarCompra(borrador(0))
+    if (!previa.ok) return setFalta(previa.mensaje)
+    // Se le pregunta a la base con lo que hay escrito ahora mismo. Si no responde,
+    // la compra se puede guardar igual: al registrarla la base vuelve a calcular.
+    let calculo: ImpuestosCompra | null = null
+    if (datosImpuestos) {
+      setRevisando(true)
+      try {
+        calculo = await qc.fetchQuery(opcionesImpuestosCompra(datosImpuestos))
+      } catch {
+        calculo = null
+      } finally {
+        setRevisando(false)
+      }
+    }
+    setImpuestos(calculo)
+    setRevisados(calculo)
+    const r = validarCompra(borrador(calculo?.retencion ?? 0))
     if (!r.ok) return setFalta(r.mensaje)
     setFalta(null)
     registrar.reset()
@@ -175,7 +232,7 @@ export function NuevaCompra() {
   }
 
   const guardar = () => {
-    const r = validarCompra(borrador())
+    const r = validarCompra(borrador(revisados?.retencion ?? 0))
     if (!r.ok) return
     registrar.mutate(
       { datos: r.datos, pago: r.pago, clientUuid: uuid, archivo },
@@ -215,7 +272,10 @@ export function NuevaCompra() {
   const sugeridos = (itemsProveedor.data ?? []).filter(
     (it) => !lineas.some((l) => l.destino === it.destino && l.insumo_id === it.insumo_id && l.categoria_id === it.categoria_id),
   )
-  const pagoRevisado = validarCompra(borrador())
+  const pagoRevisado = validarCompra(borrador(revisados?.retencion ?? 0))
+  const retencionRevisada = revisados?.retencion ?? 0
+  const mesesRut = ajustesTributarios.data?.rut_vigencia_meses ?? 12
+  const avisosDelProveedor = proveedor ? avisosProveedor(proveedor, mesesRut) : []
 
   return (
     <>
@@ -246,6 +306,20 @@ export function NuevaCompra() {
                   alCrear={setProveedorNuevo}
                 />
               </Field>
+              {proveedor && avisosDelProveedor.length > 0 && (
+                <Alert>
+                  <AlertDescription>
+                    <ul className="flex list-disc flex-col gap-1 pl-4" aria-label="Avisos del proveedor">
+                      {avisosDelProveedor.map((a) => (
+                        <li key={a}>{textoAvisoProveedor(a, proveedor, mesesRut)}</li>
+                      ))}
+                    </ul>
+                    <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setCompletandoProveedor(true)}>
+                      Completar datos de {proveedor.nombre}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="compra-fecha">Fecha</FieldLabel>
@@ -325,7 +399,7 @@ export function NuevaCompra() {
                   <li key={l.clave} className="rounded-xl border border-border p-3" aria-label={`Ítem ${i + 1}`}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-muted-foreground">
-                        {i + 1}. {l.destino === 'insumo' ? 'Ingrediente o empaque' : 'Otro gasto'}
+                        {i + 1}. {TITULO_LINEA[l.destino]}
                       </p>
                       {lineas.length > 1 && (
                         <Button
@@ -393,6 +467,26 @@ export function NuevaCompra() {
                           </p>
                         )}
                       </div>
+                    ) : l.destino === 'activo' ? (
+                      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                        <Field>
+                          <FieldLabel htmlFor={`linea-descripcion-${l.clave}`}>Qué equipo</FieldLabel>
+                          <Input
+                            id={`linea-descripcion-${l.clave}`}
+                            value={l.descripcion}
+                            maxLength={120}
+                            placeholder="Congelador, batidora, vitrina…"
+                            onChange={(ev) => cambiarLinea(l.clave, { descripcion: ev.target.value })}
+                          />
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor={`linea-valor-${l.clave}`}>Valor pagado (con IVA)</FieldLabel>
+                          <CampoMoneda id={`linea-valor-${l.clave}`} valor={l.valor} alCambiar={(v) => cambiarLinea(l.clave, { valor: v })} decimales={0} />
+                        </Field>
+                        <p className="text-sm text-muted-foreground sm:col-span-2">
+                          Queda anotado como un equipo de la empresa: no entra al inventario ni cuenta como gasto del mes.
+                        </p>
+                      </div>
                     ) : (
                       <div className="grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,1.3fr)]">
                         <Field>
@@ -442,6 +536,10 @@ export function NuevaCompra() {
                 <Plus data-icon="inline-start" />
                 Agregar otro gasto de la misma factura
               </Button>
+              <Button type="button" variant="ghost" onClick={() => setLineas((ls) => [...ls, nuevaLinea('activo')])}>
+                <Plus data-icon="inline-start" />
+                Agregar un equipo
+              </Button>
             </div>
 
             <p className="flex items-baseline justify-between border-t border-border pt-3 text-lg font-semibold">
@@ -450,6 +548,11 @@ export function NuevaCompra() {
                 {formatoPesos(total)}
               </span>
             </p>
+            <Field className="sm:max-w-xs">
+              <FieldLabel htmlFor="compra-iva">IVA de la factura (opcional)</FieldLabel>
+              <CampoMoneda id="compra-iva" valor={iva} alCambiar={setIva} decimales={0} />
+              <FieldDescription>Solo si la factura lo trae aparte. Ya está incluido en los valores de arriba: no se suma al total.</FieldDescription>
+            </Field>
           </CardContent>
         </Card>
 
@@ -459,6 +562,7 @@ export function NuevaCompra() {
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              {impuestos && <TarjetaRetencion impuestos={impuestos} total={total} descontada={descontada} alCambiar={setDescontada} />}
               <Pastillas
                 etiqueta="Ya la pagaste"
                 opciones={[
@@ -496,15 +600,18 @@ export function NuevaCompra() {
               )}
               <AvisoSaldoPago
                 metodoId={metodoId}
-                valor={comoPago === 'toda' ? total : valorPagado}
+                valor={comoPago === 'toda' ? aPagar : valorPagado}
                 habilitado={comoPago !== 'nada'}
+                fecha={fecha}
               />
               {comoPago === 'nada' ? (
                 <FieldDescription>
-                  Queda por pagar {formatoPesos(total)}. Cuando la pagues, abre la compra y toca «Registrar pago».
+                  Queda por pagar {formatoPesos(aPagar)}. Cuando la pagues, abre la compra y toca «Registrar pago».
                 </FieldDescription>
-              ) : comoPago === 'parte' && valorPagado !== null && valorPagado < total ? (
-                <FieldDescription>Quedan por pagar {formatoPesos(total - valorPagado)}.</FieldDescription>
+              ) : comoPago === 'parte' && valorPagado !== null && valorPagado < aPagar ? (
+                <FieldDescription>Quedan por pagar {formatoPesos(aPagar - valorPagado)}.</FieldDescription>
+              ) : comoPago === 'toda' && aPagar < total ? (
+                <FieldDescription>Le pagas {formatoPesos(aPagar)}: el total menos la retención.</FieldDescription>
               ) : null}
             </FieldGroup>
           </CardContent>
@@ -529,6 +636,18 @@ export function NuevaCompra() {
           </CardContent>
         </Card>
 
+        {impuestos && impuestos.avisos.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Para tener en cuenta</CardTitle>
+              <CardDescription>La compra se puede guardar así; esto queda anotado para resolverlo después.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AvisosCompra avisos={impuestos.avisos} />
+            </CardContent>
+          </Card>
+        )}
+
         {falta && (
           <Alert variant="destructive">
             <AlertDescription>{falta}</AlertDescription>
@@ -538,7 +657,9 @@ export function NuevaCompra() {
           <Button asChild type="button" variant="outline">
             <Link to="/compras">Cancelar</Link>
           </Button>
-          <Button type="submit">Revisar</Button>
+          <Button type="submit" disabled={revisando}>
+            {revisando ? 'Revisando…' : 'Revisar'}
+          </Button>
         </div>
       </form>
 
@@ -559,22 +680,48 @@ export function NuevaCompra() {
             <dt className="text-muted-foreground">Compraste</dt>
             <dd>
               {lineas
-                .map((l) => (l.destino === 'insumo' ? insumoDe(l.insumo_id)?.nombre : categoriasGasto.find((c) => c.id === l.categoria_id)?.nombre))
+                .map((l) =>
+                  l.destino === 'insumo'
+                    ? insumoDe(l.insumo_id)?.nombre
+                    : l.destino === 'activo'
+                      ? l.descripcion.trim()
+                      : categoriasGasto.find((c) => c.id === l.categoria_id)?.nombre,
+                )
                 .filter(Boolean)
                 .join(', ')}
             </dd>
             <dt className="text-muted-foreground">Total</dt>
             <dd className="font-semibold">{formatoPesos(total)}</dd>
+            {iva !== null && iva > 0 && (
+              <>
+                <dt className="text-muted-foreground">IVA incluido</dt>
+                <dd>{formatoPesos(iva)}</dd>
+              </>
+            )}
+            {retencionRevisada > 0 && (
+              <>
+                <dt className="text-muted-foreground">Retención</dt>
+                <dd>
+                  {formatoPesos(retencionRevisada)} · {descontada ? 'se la descontaste' : 'no se la descontaste'}
+                </dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Pago</dt>
             <dd>
               {pagoRevisado.ok && pagoRevisado.pago
                 ? `${formatoPesos(pagoRevisado.pago.valor)} · ${metodosActivos.find((m) => m.id === pagoRevisado.pago!.metodo_pago_id)?.nombre ?? ''}`
                 : 'Todavía no'}
             </dd>
-            {pagoRevisado.ok && total - (pagoRevisado.pago?.valor ?? 0) > 0 && (
+            {pagoRevisado.ok && pagoRevisado.aPagar - (pagoRevisado.pago?.valor ?? 0) > 0 && (
               <>
                 <dt className="text-muted-foreground">Por pagar</dt>
-                <dd className="font-semibold">{formatoPesos(total - (pagoRevisado.pago?.valor ?? 0))}</dd>
+                <dd className="font-semibold">{formatoPesos(pagoRevisado.aPagar - (pagoRevisado.pago?.valor ?? 0))}</dd>
+              </>
+            )}
+            {revisados && revisados.avisos.length > 0 && (
+              <>
+                <dt className="text-muted-foreground">Queda pendiente</dt>
+                <dd>{revisados.avisos.map((a) => textoAviso(a).titulo).join(' · ')}</dd>
               </>
             )}
             {archivo && (
@@ -593,6 +740,7 @@ export function NuevaCompra() {
         nombreInicial={proveedorNuevo ?? ''}
         alCrear={setTerceroId}
       />
+      <FormularioProveedor abierta={completandoProveedor} alCambiar={setCompletandoProveedor} proveedor={proveedor} />
       <FormularioInsumoRapido
         abierta={insumoNuevo !== null}
         alCambiar={(v) => !v && setInsumoNuevo(null)}

@@ -277,6 +277,7 @@ export function FormularioFinanciero({
               metodoId={form.watch('metodo_pago_id') ?? null}
               valor={form.watch('valor') ?? null}
               habilitado={abierta && tipo === 'gasto' && !movimiento}
+              fecha={form.watch('fecha') || null}
             />
             <Field data-invalid={Boolean(e.fecha)}>
               <FieldLabel htmlFor="fn-fecha">Fecha</FieldLabel>

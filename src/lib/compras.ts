@@ -4,11 +4,13 @@
 // antes de enviar.
 import { z } from 'zod'
 import { formatoCosto, formatoPesos, hoyBogota } from './formato'
+import { aPagarProveedor, type RetencionCompra } from './impuestos'
 import type { Unidad } from './tipos'
 import { convertir } from './unidades'
 
 export type TipoSoporte = 'factura_electronica' | 'documento_soporte' | 'cuenta_cobro' | 'tiquete' | 'otro'
-export type DestinoLinea = 'insumo' | 'gasto'
+/** Inventario, gasto o equipo (ni lo uno ni lo otro: un activo de la empresa). */
+export type DestinoLinea = 'insumo' | 'gasto' | 'activo'
 export type EstadoPago = 'pagada' | 'parcial' | 'por_pagar' | 'anulada'
 /** Respuesta a "¿Ya la pagaste?". */
 export type ComoPago = 'toda' | 'parte' | 'nada'
@@ -44,6 +46,11 @@ export interface CompraResumen {
   estado: 'registrada' | 'anulada'
   /** Lo comprado, en pocas palabras ("Leche, Azúcar"). */
   resumen: string | null
+  /** Lo que se le descontó al proveedor por retención. */
+  retenido: number
+  iva: number
+  /** Pendientes y marcas de impuestos (ver lib/impuestos). */
+  avisos: string[]
 }
 
 export interface LineaCompra {
@@ -71,8 +78,16 @@ export interface PagoCompra {
   nota: string | null
   estado: 'registrado' | 'anulado'
   motivo_anulacion: string | null
+  /** Pago en efectivo por encima del tope. */
+  sobre_tope_efectivo: boolean
   comprobante_id: number | null
   comprobante: string | null
+}
+
+export interface AvisoResuelto {
+  aviso: string
+  nota: string
+  en: string
 }
 
 /** Una compra completa, con sus líneas y sus pagos. */
@@ -97,6 +112,14 @@ export interface Compra {
   comprobante_id: number | null
   comprobante: string | null
   por_contabilizar: boolean
+  /** El IVA que traía la factura (ya está dentro del total). */
+  iva: number
+  iva_descontable: boolean
+  retenido: number
+  avisos: string[]
+  avisos_resueltos: AvisoResuelto[]
+  documento_soporte_numero: string | null
+  retenciones: (RetencionCompra & { descontada: boolean })[]
   lineas: LineaCompra[]
   pagos: PagoCompra[]
 }
@@ -151,6 +174,8 @@ export interface ResultadoCompra {
   total: number
   pagado: number
   saldo: number
+  retenido: number
+  avisos: string[]
   repetido: boolean
   /** false si algo quedó "por contabilizar" (lo resuelve quien lleva la contabilidad). */
   contabilizada: boolean
@@ -178,15 +203,16 @@ export function totalLineas(lineas: Pick<LineaBorrador, 'valor'>[]): number {
   return redondear(lineas.reduce((s, l) => s + (l.valor ?? 0), 0))
 }
 
-/** Lo que falta por pagar: el total menos los pagos que siguen en pie. */
-export function saldoCompra(total: number, pagos: Pick<PagoCompra, 'valor' | 'estado'>[]): number {
+/** Lo que falta por pagar: el total, menos lo retenido, menos los pagos que siguen en pie. */
+export function saldoCompra(total: number, pagos: Pick<PagoCompra, 'valor' | 'estado'>[], retenido = 0): number {
   const pagado = pagos.filter((p) => p.estado === 'registrado').reduce((s, p) => s + p.valor, 0)
-  return redondear(total - pagado)
+  return redondear(total - retenido - pagado)
 }
 
-export function estadoPago(c: { total: number; pagado: number; estado: 'registrada' | 'anulada' }): EstadoPago {
+/** Lo retenido no se le paga al proveedor: no cuenta como deuda. */
+export function estadoPago(c: { total: number; pagado: number; estado: 'registrada' | 'anulada'; retenido?: number }): EstadoPago {
   if (c.estado === 'anulada') return 'anulada'
-  if (c.pagado >= c.total) return 'pagada'
+  if (c.pagado >= c.total - (c.retenido ?? 0)) return 'pagada'
   return c.pagado > 0 ? 'parcial' : 'por_pagar'
 }
 
@@ -240,13 +266,23 @@ const lineaGasto = z.object({
   valor: z.number({ error: 'Escribe cuánto pagaste.' }).positive('Escribe cuánto pagaste.'),
 })
 
+const lineaActivo = z.object({
+  destino: z.literal('activo'),
+  descripcion: z.string({ error: 'Escribe qué equipo compraste.' }).trim().min(2, 'Escribe qué equipo compraste.').max(120),
+  valor: z.number({ error: 'Escribe cuánto pagaste.' }).positive('Escribe cuánto pagaste.'),
+})
+
 export const esquemaCompra = z.object({
   tercero_id: z.number({ error: 'Elige a quién le compraste.' }).int().positive(),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Revisa la fecha.'),
   tipo_soporte: z.enum(['factura_electronica', 'documento_soporte', 'cuenta_cobro', 'tiquete', 'otro']),
   numero_soporte: z.string().trim().max(60).optional(),
   nota: z.string().trim().max(300).optional(),
-  lineas: z.array(z.discriminatedUnion('destino', [lineaInsumo, lineaGasto])).min(1, 'Agrega al menos una cosa comprada.'),
+  lineas: z.array(z.discriminatedUnion('destino', [lineaInsumo, lineaGasto, lineaActivo])).min(1, 'Agrega al menos una cosa comprada.'),
+  /** El IVA que trae la factura; ya está dentro de los valores. */
+  iva: z.number().positive().optional(),
+  /** Si se le descontó la retención al proveedor (solo cuando la hay). */
+  retencion_descontada: z.boolean().optional(),
 })
 export type DatosCompra = z.infer<typeof esquemaCompra>
 
@@ -261,6 +297,18 @@ export interface BorradorCompra {
   /** Solo cuando se pagó una parte. */
   valorPagado: number | null
   metodo_pago_id: number | null
+  iva?: number | null
+  /** La retención que propone la base para esta compra (0 si no aplica). */
+  retencion?: number
+  /** Respuesta a "¿se la descontaste?"; nulo mientras no se responde. */
+  retencionDescontada?: boolean | null
+}
+
+/** El pago que se envía con la compra. `toda`: la base paga todo lo que se le debe al proveedor. */
+export interface PagoInicial {
+  valor: number
+  metodo_pago_id: number
+  toda: boolean
 }
 
 /**
@@ -270,8 +318,11 @@ export interface BorradorCompra {
 export function validarCompra(
   b: BorradorCompra,
   hoy = hoyBogota(),
-): { ok: true; datos: DatosCompra; pago: { valor: number; metodo_pago_id: number } | null } | { ok: false; mensaje: string } {
+): { ok: true; datos: DatosCompra; pago: PagoInicial | null; aPagar: number } | { ok: false; mensaje: string } {
   if (b.fecha > hoy) return { ok: false, mensaje: 'La fecha no puede ser futura.' }
+  const total = totalLineas(b.lineas)
+  const iva = b.iva && b.iva > 0 ? redondear(b.iva) : null
+  const retencion = b.retencion && b.retencion > 0 ? b.retencion : 0
   const r = esquemaCompra.safeParse({
     tercero_id: b.tercero_id ?? undefined,
     fecha: b.fecha,
@@ -281,24 +332,48 @@ export function validarCompra(
     lineas: b.lineas.map((l) =>
       l.destino === 'insumo'
         ? { destino: 'insumo', insumo_id: l.insumo_id ?? undefined, cantidad: l.cantidad ?? undefined, unidad: l.unidad ?? undefined, valor: l.valor ?? undefined }
-        : { destino: 'gasto', categoria_id: l.categoria_id ?? undefined, descripcion: l.descripcion || undefined, valor: l.valor ?? undefined },
+        : l.destino === 'activo'
+          ? { destino: 'activo', descripcion: l.descripcion, valor: l.valor ?? undefined }
+          : { destino: 'gasto', categoria_id: l.categoria_id ?? undefined, descripcion: l.descripcion || undefined, valor: l.valor ?? undefined },
     ),
+    iva: iva ?? undefined,
+    retencion_descontada: retencion > 0 ? (b.retencionDescontada ?? undefined) : undefined,
   })
   if (!r.success) {
     const problema = r.error.issues[0]
     const enLinea = problema.path[0] === 'lineas' && typeof problema.path[1] === 'number'
     const campo = problema.path[2]
     const mensaje =
-      campo === 'unidad' ? 'Elige la unidad.' : campo === 'insumo_id' ? 'Elige qué compraste.' : campo === 'categoria_id' ? 'Elige en qué se gastó.' : problema.message
+      campo === 'unidad'
+        ? 'Elige la unidad.'
+        : campo === 'insumo_id'
+          ? 'Elige qué compraste.'
+          : campo === 'categoria_id'
+            ? 'Elige en qué se gastó.'
+            : campo === 'descripcion' && problema.code !== 'too_big'
+              ? 'Escribe qué equipo compraste.'
+              : problema.message
     return { ok: false, mensaje: enLinea ? `Ítem ${(problema.path[1] as number) + 1}: ${mensaje}` : mensaje }
   }
-  const total = totalLineas(b.lineas)
-  if (b.comoPago === 'nada') return { ok: true, datos: r.data, pago: null }
+  if (iva !== null && iva >= total) return { ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.' }
+  if (retencion > 0 && (b.retencionDescontada === null || b.retencionDescontada === undefined)) {
+    return { ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.' }
+  }
+  const aPagar = aPagarProveedor(total, retencion, b.retencionDescontada === true)
+  if (b.comoPago === 'nada') return { ok: true, datos: r.data, pago: null, aPagar }
   if (b.metodo_pago_id === null) return { ok: false, mensaje: 'Elige con qué pagaste.' }
-  const valor = b.comoPago === 'toda' ? total : b.valorPagado
+  const valor = b.comoPago === 'toda' ? aPagar : b.valorPagado
   if (!valor || valor <= 0) return { ok: false, mensaje: 'Escribe cuánto pagaste.' }
-  if (valor > total) return { ok: false, mensaje: `Pagaste más que el total de la compra (${formatoPesos(total)}). Revisa el valor.` }
-  return { ok: true, datos: r.data, pago: { valor: redondear(valor), metodo_pago_id: b.metodo_pago_id } }
+  if (valor > aPagar) {
+    return {
+      ok: false,
+      mensaje:
+        aPagar < total
+          ? `Pagaste más de lo que le corresponde al proveedor (${formatoPesos(aPagar)}, ya sin la retención). Revisa el valor.`
+          : `Pagaste más que el total de la compra (${formatoPesos(total)}). Revisa el valor.`,
+    }
+  }
+  return { ok: true, datos: r.data, pago: { valor: redondear(valor), metodo_pago_id: b.metodo_pago_id, toda: b.comoPago === 'toda' }, aPagar }
 }
 
 /** Revisa un pago posterior contra lo que falta por pagar. */

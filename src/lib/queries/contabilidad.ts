@@ -73,7 +73,7 @@ export function useCuentas() {
 }
 
 const SELECT_TERCERO =
-  'id, tipo_documento, numero_documento, digito_verificacion, nombre, direccion, municipio, telefono, correo, es_cliente, es_proveedor, es_socio, es_empleado, notas, activo'
+  'id, tipo_documento, numero_documento, digito_verificacion, nombre, direccion, municipio, telefono, correo, es_cliente, es_proveedor, es_socio, es_empleado, notas, activo, tipo_persona, regimen, declarante, responsable_iva, facturador_electronico, rut_fecha'
 
 export function useTerceros() {
   return useQuery({
@@ -292,7 +292,7 @@ export function useAsignarCuenta() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
     mutationFn: async (d: {
-      que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo'
+      que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo' | 'activos'
       id: number
       destino: number | null
     }) => {
@@ -304,7 +304,7 @@ export function useAsignarCuenta() {
   })
 }
 
-export type DatosTercero = Omit<Tercero, 'id'> & { id?: number }
+export type DatosTercero = Omit<Tercero, 'id' | 'rut_fecha'> & { id?: number }
 
 export function useGuardarTercero() {
   const invalidar = useInvalidarContabilidad()
