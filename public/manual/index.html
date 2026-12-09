@@ -945,12 +945,13 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
 
   <h3>Cómo empezar: registra una compra</h3>
   <ol class="pasos">
-    <li>Toca <span class="ui">Registrar compra</span>. En <b>¿A quién le compraste?</b> busca el proveedor; si no existe, escribe el nombre y toca <span class="ui">Crear «nombre»</span>.</li>
+    <li>Toca <span class="ui">Registrar compra</span>. En <b>¿A quién le compraste?</b> busca el proveedor; si no existe, escribe el nombre y toca <span class="ui">Crear «nombre»</span> (mira <a href="#proveedor-datos">Los datos del proveedor</a>).</li>
     <li>Revisa la <b>Fecha</b> y, si tienes el papel, elige el tipo de soporte (factura electrónica, documento soporte, cuenta de cobro, tiquete u otro) y su número.</li>
     <li>En <b>¿Qué compraste?</b> agrega cada cosa: elige el insumo, la <b>Cantidad</b>, la <b>Unidad</b> y el <b>Valor pagado (con IVA)</b>. La app te dice «Sale a $X por kg» y cuánto costó la última vez. Si el insumo no existe, créalo ahí mismo.</li>
-    <li>Si fue algo que no va al inventario (un domicilio, por ejemplo), agrégalo como <b>gasto</b> con su categoría y valor.</li>
+    <li>Si fue algo que no va al inventario (un domicilio, por ejemplo), agrégalo como <b>gasto</b> con su categoría y valor. Si fue un <b>equipo</b> (congelador, batidora, vitrina), usa <span class="ui">Agregar un equipo</span>.</li>
+    <li>Si la factura trae el IVA aparte, escríbelo en <b>IVA de la factura (opcional)</b>. Ya está incluido en los valores: no se suma al total.</li>
     <li>Adjunta la foto o el PDF del soporte.</li>
-    <li>En <b>¿Ya la pagaste?</b> elige <span class="ui">Sí, toda</span>, <span class="ui">Una parte</span> o <span class="ui">Todavía no</span>, y con qué pagaste.</li>
+    <li>En <b>¿Ya la pagaste?</b> elige <span class="ui">Sí, toda</span>, <span class="ui">Una parte</span> o <span class="ui">Todavía no</span>, y con qué pagaste. Si la app dice <b>«Descuéntale $X de retención. Págale $Y.»</b>, responde si se la descontaste (mira <a href="#retencion">Retención</a>).</li>
     <li>Toca <span class="ui">Revisar</span>, lee el resumen y toca <span class="ui">Guardar compra</span>.</li>
   </ol>
   <div class="resultado"><b>Resultado:</b> suben las existencias de lo comprado, baja la caja o el banco por lo que pagaste y, si quedó algo pendiente, aparece en «Por pagar».</div>
@@ -974,6 +975,37 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Cada pago aparece en <a href="#finanzas">Ingresos y gastos</a> como «Pago de compra · proveedor» (solo lectura) y baja la caja o el banco.</li>
   </ul>
 
+  <h3 id="proveedor-datos">Los datos del proveedor y el RUT</h3>
+  <p>Al crear un proveedor, la app hace unas preguntas con <span class="ui">Sí</span>, <span class="ui">No</span> o <span class="ui">No sé</span>: si es persona o empresa, si te da factura electrónica, si declara renta, si está en el régimen SIMPLE y si cobra IVA. <b>Todo es opcional:</b> responde lo que sepas; lo demás se completa después con <span class="ui">Completar datos de…</span>.</p>
+  <ul>
+    <li>Si el proveedor <b>no da factura electrónica</b>, pídele el <b>RUT</b>: adjunta la foto o el PDF y escribe la fecha que trae.</li>
+    <li>Al elegir un proveedor, la app avisa si no tiene RUT, si su RUT es viejo (más de 12 meses) o qué dato le falta.</li>
+  </ul>
+
+  <h3 id="avisos-compra">«Para tener en cuenta»: los avisos de una compra</h3>
+  <p>Ningún aviso impide guardar. Quedan anotados en la compra y las compras con algo por resolver salen en el filtro <span class="ui">Con pendientes</span>.</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Aviso</th><th scope="col">Qué significa</th><th scope="col">Cómo se resuelve</th></tr></thead>
+    <tbody>
+      <tr><td><b>No sirve para descontar impuestos: falta el RUT</b></td><td>El proveedor no da factura electrónica y no tiene guardado su documento o su RUT.</td><td>Toca <span class="ui">Completar datos de…</span>, escribe su número de documento y adjunta el RUT.</td></tr>
+      <tr><td><b>Falta el documento soporte</b></td><td>El proveedor no da factura electrónica: la empresa debe hacer el documento soporte.</td><td>Cuando esté hecho, la administración toca <span class="ui">Ya se hizo el documento soporte</span> y escribe su número.</td></tr>
+      <tr><td><b>Faltan datos del proveedor</b></td><td>No se sabe si da factura electrónica.</td><td>Complétalo en sus datos.</td></tr>
+      <tr><td><b>Retención por revisar</b> · <b>Falta la UVT del año</b></td><td>La compra podría llevar retención, pero falta un dato o confirmar una cifra.</td><td>Lo revisa quien lleva la contabilidad y toca <span class="ui">Dar por revisado</span>.</td></tr>
+      <tr><td><b>No se descontó la retención</b> · <b>Efectivo por encima del tope</b></td><td>Marcas que se quedan en la compra para la contadora.</td><td>No hay que hacer nada.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="retencion">Retención: «Descuéntale… Págale…»</h3>
+  <ul>
+    <li>Cuando una compra lleva retención, la app lo dice como instrucción: cuánto descontarle al proveedor y cuánto pagarle. Lo descontado no se pierde: la empresa lo paga después a la DIAN a nombre del proveedor.</li>
+    <li>Responde <span class="ui">Sí, se la desconté</span> o <span class="ui">No, le pagué completo</span>. Si no se la descontaste, la compra se guarda igual y queda marcada.</li>
+    <li>Lo que le debes al proveedor es el total <b>menos</b> lo que le descontaste.</li>
+    <li>La app solo propone retención cuando la administración ya definió el régimen de la empresa y confirmó las cifras en <a href="#contabilidad">Contabilidad → Configuración → Impuestos</a>. Mientras tanto no propone nada.</li>
+  </ul>
+
+  <h3 id="equipos">Equipos</h3>
+  <p>Un congelador o una máquina no es un gasto del mes ni entra al inventario: es de la empresa. Regístralo en la compra con <span class="ui">Agregar un equipo</span> (qué es y cuánto pagaste). Queda en <span class="ui">Contabilidad → Equipos</span> con su costo y su compra.</p>
+
   <h3>Si te equivocaste</h3>
   <ul>
     <li>Las compras <b>no se editan</b>. La administración (o quien lleva la contabilidad) abre la compra, toca <span class="ui">Anular compra</span> y escribe el motivo. Luego se registra de nuevo, bien.</li>
@@ -982,7 +1014,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>No se puede anular nada de un mes ya cerrado.</li>
   </ul>
   <div class="aviso ojo"><strong>Bueno saber</strong><ul>
-    <li>El valor de cada cosa es <b>lo que pagaste, con IVA incluido</b>. La app todavía no separa impuestos ni retenciones.</li>
+    <li>El valor de cada cosa es <b>lo que pagaste, con IVA incluido</b>. El IVA de la factura se anota aparte solo para saber cuánto fue.</li>
+    <li>Si pagas en <b>efectivo</b> más del tope que fija la ley, la app avisa antes de guardar y la compra queda marcada. No lo impide.</li>
     <li>La compra <b>no cambia sola el costo</b> del insumo. En <a href="#productos">Productos y recetas → Insumos</a>, la administración ve «Última compra: $X por kg» y decide con <span class="ui">Usar este costo</span>.</li>
     <li>Si un insumo no tenía unidad de inventario, queda con la unidad en que lo compraste la primera vez.</li>
     <li>Si un pago deja la caja o el banco <b>en negativo</b>, la app avisa antes de guardar. No lo impide: casi siempre falta registrar plata que entró. Lo mismo pasa al registrar un gasto.</li>
@@ -1178,7 +1211,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Llevar los libros de la empresa sin digitar dos veces y dejar que la asesora o la contadora los revisen.</p></div>
     <div><b>Cuándo usarla</b><p>Cuando aparezca un número en <span class="ui">Por contabilizar</span> y al cierre de cada mes.</p></div>
-    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Terceros y Configuración.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Terceros, Equipos y Configuración.</p></div>
   </div>
 
   <div class="tabla"><table>
@@ -1188,9 +1221,21 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
       <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, y caja y bancos (saldos y movimientos, solo para consultar).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
-      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto, y a qué cuenta de inventario entra lo comprado; cerrar el mes.</td></tr>
+      <tr><td><b>Equipos</b></td><td>Los equipos comprados (congelador, máquinas) con su costo y la compra de la que vienen.</td><td>Consultar qué equipos tiene la empresa. El desgaste (depreciación) se llevará más adelante.</td></tr>
+      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, impuestos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto, y a qué cuenta de inventario entra lo comprado; definir los impuestos; cerrar el mes.</td></tr>
     </tbody>
   </table></div>
+
+  <h3 id="impuestos">Configuración → Impuestos</h3>
+  <p>Para la administración y quien lleva la contabilidad. Las cifras vienen cargadas <b>«por confirmar»</b>: la app no las usa hasta que alguien las confirma aquí. Los cambios aplican a las compras nuevas; las ya registradas no se tocan.</p>
+  <ul>
+    <li><b>Régimen de la empresa:</b> por definir, ordinario o SIMPLE. Mientras esté por definir, la app no propone retenciones. En el SIMPLE la empresa no retiene.</li>
+    <li><b>IVA de las compras:</b> si se descuenta, el IVA anotado en cada compra va aparte; si no (o mientras no se defina), queda en el costo de lo comprado.</li>
+    <li><b>UVT:</b> el valor de cada año. Hay que cargar y confirmar la del año nuevo cuando la DIAN la publique.</li>
+    <li><b>Retención en la fuente:</b> la tarifa, desde cuántas UVT aplica y la cuenta, para compras, servicios y honorarios. Cada una con su botón <span class="ui">Confirmar</span>.</li>
+    <li><b>RUT y efectivo:</b> cada cuántos meses pedir un RUT nuevo y desde cuántas UVT avisar un pago en efectivo.</li>
+    <li>En <span class="ui">A qué cuenta va cada cosa</span> se elige qué tipo de retención le aplica a cada categoría de gasto y la cuenta de los equipos.</li>
+  </ul>
 
   <h3>Práctica y contabilidad oficial</h3>
   <p>Mientras la empresa se constituye, la contabilidad está <b>en práctica</b>: los comprobantes son de ensayo y sirven para revisar que todo quede bien. Cuando la empresa esté constituida, la administración entra a <span class="ui">Configuración → Arranque y meses</span>, pone la fecha de constitución y toca <span class="ui">Iniciar la contabilidad oficial</span>. Los comprobantes de ensayo se borran, se contabiliza de nuevo desde esa fecha y los consecutivos empiezan en 1. Los pedidos, gastos y ventas no se tocan.</p>

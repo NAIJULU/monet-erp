@@ -1,8 +1,9 @@
-import { ArrowLeft, Copy, ExternalLink, HandCoins, SearchX, Trash2 } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, FileCheck, HandCoins, SearchX, Trash2, UserPen } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { CampoComprobante } from '@/components/CampoComprobante'
+import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
@@ -10,16 +11,29 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { usePerfil } from '@/lib/auth'
 import { NOMBRE_SOPORTE, precioEnUnidad, textoPrecio, unidadDePrecio, type PagoCompra } from '@/lib/compras'
 import { mensajeError } from '@/lib/errores'
 import { formatoFecha, formatoFechaHora, formatoPesos } from '@/lib/formato'
+import { AVISOS_DE_SOPORTE, esPendiente, textoAviso, textoBaseRetencion } from '@/lib/impuestos'
 import { formatoCantidad } from '@/lib/inventario'
 import { editaContabilidad, tienePermiso, veContabilidad } from '@/lib/permisos'
-import { useAdjuntarSoporteCompra, useAnularCompra, useAnularPagoCompra, useCompra } from '@/lib/queries/compras'
+import {
+  useAdjuntarSoporteCompra,
+  useAnularCompra,
+  useAnularPagoCompra,
+  useCompra,
+  useMarcarDocumentoSoporte,
+  useProveedores,
+  useResolverAvisoCompra,
+} from '@/lib/queries/compras'
 import { enlaceComprobante } from '@/lib/queries/finanzas'
+import { AvisosCompra } from './AvisosCompra'
 import { DialogoAnular } from './DialogoAnular'
 import { FormularioPagoCompra } from './FormularioPagoCompra'
+import { FormularioProveedor } from './FormularioProveedor'
 import { InsigniaPago } from './InsigniaPago'
 
 /** Una compra: lo comprado, lo pagado, lo que se debe y su soporte. */
@@ -37,8 +51,15 @@ export function DetalleCompra() {
   const [pagando, setPagando] = useState(false)
   const [anulando, setAnulando] = useState(false)
   const [pagoAAnular, setPagoAAnular] = useState<PagoCompra | null>(null)
+  const marcarSoporte = useMarcarDocumentoSoporte()
+  const resolverAviso = useResolverAvisoCompra()
+  const [marcando, setMarcando] = useState(false)
+  const [numeroSoporte, setNumeroSoporte] = useState('')
+  const [avisoARevisar, setAvisoARevisar] = useState<string | null>(null)
+  const [completando, setCompletando] = useState(false)
 
   const registra = tienePermiso(perfil.data, 'compras')
+  const proveedores = useProveedores(registra)
   const puedeAnular = editaContabilidad(perfil.data)
   const veLibros = veContabilidad(perfil.data)
 
@@ -70,6 +91,9 @@ export function DetalleCompra() {
     )
   }
   const anulada = c.estado === 'anulada'
+  const proveedor = proveedores.data?.find((p) => p.id === c.tercero_id)
+  const descontadas = c.retenciones.filter((x) => x.descontada)
+  const asumidas = c.retenciones.filter((x) => !x.descontada)
 
   const verSoporte = async () => {
     if (!c.soporte_path) return
@@ -104,6 +128,50 @@ export function DetalleCompra() {
         }
       />
 
+      {!anulada && c.avisos.length > 0 && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle className="text-lg">Para tener en cuenta</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AvisosCompra
+              avisos={c.avisos}
+              accion={(a) => {
+                const botones = [
+                  registra && AVISOS_DE_SOPORTE.includes(a) && a !== 'pendiente_documento_soporte' && proveedor && (
+                    <Button key="datos" variant="outline" size="sm" onClick={() => setCompletando(true)}>
+                      <UserPen data-icon="inline-start" />
+                      Completar datos de {c.proveedor}
+                    </Button>
+                  ),
+                  puedeAnular && AVISOS_DE_SOPORTE.includes(a) && (
+                    <Button
+                      key="soporte"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setNumeroSoporte('')
+                        marcarSoporte.reset()
+                        setMarcando(true)
+                      }}
+                    >
+                      <FileCheck data-icon="inline-start" />
+                      Ya se hizo el documento soporte
+                    </Button>
+                  ),
+                  puedeAnular && esPendiente(a) && !AVISOS_DE_SOPORTE.includes(a) && (
+                    <Button key="revisado" variant="outline" size="sm" onClick={() => setAvisoARevisar(a)}>
+                      Dar por revisado
+                    </Button>
+                  ),
+                ].filter(Boolean)
+                return botones.length > 0 ? <div className="flex flex-wrap gap-2">{botones}</div> : null
+              }}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {anulada && (
         <Alert className="mb-4" variant="destructive">
           <AlertDescription>
@@ -135,7 +203,9 @@ export function DetalleCompra() {
                         <span className="block text-sm text-muted-foreground">
                           {l.destino === 'insumo'
                             ? [formatoCantidad(l.cantidad, l.unidad), precio].filter(Boolean).join(' · ')
-                            : (l.descripcion ?? 'Gasto')}
+                            : l.destino === 'activo'
+                              ? 'Equipo'
+                              : (l.descripcion ?? 'Gasto')}
                         </span>
                       </span>
                       <span className="shrink-0 font-semibold tabular-nums">{formatoPesos(l.valor)}</span>
@@ -147,6 +217,47 @@ export function DetalleCompra() {
                 <span>Total</span>
                 <span className="tabular-nums">{formatoPesos(c.total)}</span>
               </p>
+              {(c.iva > 0 || c.retenciones.length > 0 || c.documento_soporte_numero) && (
+                <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm" aria-label="Impuestos de la compra">
+                  {c.iva > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">
+                        De eso es IVA{veLibros ? (c.iva_descontable ? ' (se descuenta)' : ' (queda en el costo)') : ''}
+                      </dt>
+                      <dd className="text-right tabular-nums">{formatoPesos(c.iva)}</dd>
+                    </>
+                  )}
+                  {descontadas.length > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">Retención que se le descontó ({descontadas.map(textoBaseRetencion).join(' · ')})</dt>
+                      <dd className="text-right tabular-nums">{formatoPesos(-c.retenido)}</dd>
+                      <dt className="font-medium">Para el proveedor</dt>
+                      <dd className="text-right font-medium tabular-nums">{formatoPesos(c.total - c.retenido)}</dd>
+                    </>
+                  )}
+                  {asumidas.length > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">Retención que no se descontó ({asumidas.map(textoBaseRetencion).join(' · ')})</dt>
+                      <dd className="text-right tabular-nums">{formatoPesos(asumidas.reduce((t, x) => t + x.valor, 0))}</dd>
+                    </>
+                  )}
+                  {c.documento_soporte_numero && (
+                    <>
+                      <dt className="text-muted-foreground">Documento soporte</dt>
+                      <dd className="text-right">{c.documento_soporte_numero}</dd>
+                    </>
+                  )}
+                </dl>
+              )}
+              {c.avisos_resueltos.length > 0 && (
+                <ul className="mt-2 text-sm text-muted-foreground" aria-label="Avisos revisados">
+                  {c.avisos_resueltos.map((x, i) => (
+                    <li key={i}>
+                      Revisado · {textoAviso(x.aviso).titulo}: {x.nota}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {c.nota && <p className="mt-2 text-sm text-muted-foreground">Nota: {c.nota}</p>}
               <p className="mt-2 text-sm text-muted-foreground">
                 Registrada {formatoFechaHora(c.creado_en)}
@@ -195,6 +306,7 @@ export function DetalleCompra() {
                             formatoFecha(p.fecha),
                             veLibros ? p.comprobante : null,
                             p.nota,
+                            p.sobre_tope_efectivo && p.estado === 'registrado' ? 'Efectivo por encima del tope' : null,
                             p.estado === 'anulado' ? `Anulado: ${p.motivo_anulacion ?? 'sin motivo'}` : null,
                           ]
                             .filter(Boolean)
@@ -280,6 +392,68 @@ export function DetalleCompra() {
       </div>
 
       <FormularioPagoCompra abierta={pagando} alCambiar={setPagando} compra={c} />
+      <FormularioProveedor abierta={completando} alCambiar={setCompletando} proveedor={proveedor} />
+
+      <ConfirmarAccion
+        abierta={marcando}
+        alCambiar={(v) => !v && setMarcando(false)}
+        titulo="¿Ya se hizo el documento soporte?"
+        textoConfirmar="Sí, guardar"
+        pendiente={marcarSoporte.isPending}
+        error={marcarSoporte.isError ? mensajeError(marcarSoporte.error) : null}
+        alConfirmar={() =>
+          marcarSoporte.mutate(
+            { id: c.id, numero: numeroSoporte },
+            {
+              onSuccess: () => {
+                toast.success('Documento soporte anotado.')
+                setMarcando(false)
+              },
+            },
+          )
+        }
+        descripcion={
+          <div className="flex flex-col gap-3">
+            <p>
+              El documento soporte se hace por fuera de esta app (con el facturador de la empresa). Aquí solo se anota su número para que la compra
+              deje de aparecer como pendiente.
+            </p>
+            <div className="flex flex-col gap-1.5 text-foreground">
+              <Label htmlFor="soporte-numero">Número del documento soporte</Label>
+              <Input id="soporte-numero" value={numeroSoporte} maxLength={40} onChange={(ev) => setNumeroSoporte(ev.target.value)} />
+            </div>
+          </div>
+        }
+      />
+      <DialogoAnular
+        abierta={avisoARevisar !== null}
+        alCambiar={(v) => {
+          if (!v) {
+            setAvisoARevisar(null)
+            resolverAviso.reset()
+          }
+        }}
+        titulo={avisoARevisar ? `¿Dar por revisado «${textoAviso(avisoARevisar).titulo}»?` : ''}
+        explicacion="El aviso deja de aparecer como pendiente y queda escrito qué se revisó."
+        pregunta="¿Qué se revisó?"
+        textoFalta="Escribe qué se revisó."
+        textoConfirmar="Dar por revisado"
+        peligrosa={false}
+        pendiente={resolverAviso.isPending}
+        error={resolverAviso.isError ? mensajeError(resolverAviso.error) : null}
+        alConfirmar={(nota) =>
+          avisoARevisar &&
+          resolverAviso.mutate(
+            { id: c.id, aviso: avisoARevisar, nota },
+            {
+              onSuccess: () => {
+                toast.success('Aviso revisado.')
+                setAvisoARevisar(null)
+              },
+            },
+          )
+        }
+      />
 
       <DialogoAnular
         abierta={anulando}

@@ -33,6 +33,14 @@ export interface Tercero {
   es_empleado: boolean
   notas: string | null
   activo: boolean
+  /** Datos para impuestos; nulo es «no se sabe». */
+  tipo_persona: 'natural' | 'juridica' | null
+  regimen: 'ordinario' | 'simple' | null
+  declarante: boolean | null
+  responsable_iva: boolean | null
+  facturador_electronico: boolean | null
+  /** Fecha que trae el RUT guardado (se adjunta desde Compras). */
+  rut_fecha: string | null
 }
 
 export interface CuentaTesoreria {
@@ -106,7 +114,7 @@ export interface EventoContable {
   orden: number
 }
 
-export type OrigenCuenta = 'fija' | 'categoria' | 'tesoreria' | 'producto_ingreso' | 'insumo_inventario'
+export type OrigenCuenta = 'fija' | 'categoria' | 'tesoreria' | 'producto_ingreso' | 'insumo_inventario' | 'cuenta_del_item'
 
 export interface ReglaContable {
   id: number
@@ -128,6 +136,8 @@ export interface MapaContable {
     uso: 'libre' | 'cobro_pedido' | 'venta_feria' | 'compra'
     activo: boolean
     cuenta_id: number | null
+    /** Qué tipo de retención le aplica a lo que se compra en esta categoría. */
+    concepto_retencion: 'compras' | 'servicios' | 'honorarios' | null
   }[]
   metodos_pago: { id: number; nombre: string; activo: boolean; cuenta_tesoreria_id: number | null }[]
   productos: { id: number; nombre: string; activo: boolean; cuenta_id: number | null }[]
@@ -137,6 +147,8 @@ export interface MapaContable {
     empaques_cuenta_id: number | null
     insumos: { id: number; nombre: string; tipo: 'ingrediente' | 'empaque' | 'otro'; activo: boolean; cuenta_id: number | null }[]
   }
+  /** A qué cuenta entran los equipos comprados. */
+  activos_cuenta_id: number | null
 }
 
 export interface FilaBalance {
@@ -190,6 +202,7 @@ export const NOMBRE_ORIGEN_CUENTA: Record<OrigenCuenta, string> = {
   tesoreria: 'La caja o banco del método de pago',
   producto_ingreso: 'La cuenta de ingresos del producto',
   insumo_inventario: 'La cuenta de inventario de lo comprado',
+  cuenta_del_item: 'La cuenta del equipo comprado o de la tarifa de retención',
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']

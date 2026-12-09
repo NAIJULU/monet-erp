@@ -3,7 +3,7 @@ import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
-/** Confirmación para anular algo, con el motivo escrito (queda en el rastro). */
+/** Confirmación con un motivo escrito (queda en el rastro). Por defecto, para anular algo. */
 export function DialogoAnular({
   abierta,
   alCambiar,
@@ -12,6 +12,10 @@ export function DialogoAnular({
   pendiente,
   error,
   alConfirmar,
+  pregunta = '¿Por qué se anula?',
+  textoFalta = 'Escribe por qué se anula.',
+  textoConfirmar = 'Anular',
+  peligrosa = true,
 }: {
   abierta: boolean
   alCambiar: (abierta: boolean) => void
@@ -20,6 +24,10 @@ export function DialogoAnular({
   pendiente: boolean
   error: string | null
   alConfirmar: (motivo: string) => void
+  pregunta?: string
+  textoFalta?: string
+  textoConfirmar?: string
+  peligrosa?: boolean
 }) {
   const [motivo, setMotivo] = useState('')
   const [falta, setFalta] = useState(false)
@@ -36,10 +44,10 @@ export function DialogoAnular({
       abierta={abierta}
       alCambiar={alCambiar}
       titulo={titulo}
-      textoConfirmar="Anular"
-      peligrosa
+      textoConfirmar={textoConfirmar}
+      peligrosa={peligrosa}
       pendiente={pendiente}
-      error={falta ? 'Escribe por qué se anula.' : error}
+      error={falta ? textoFalta : error}
       alConfirmar={() => {
         if (motivo.trim().length < 3) return setFalta(true)
         setFalta(false)
@@ -49,7 +57,7 @@ export function DialogoAnular({
         <div className="flex flex-col gap-3">
           <div>{explicacion}</div>
           <div className="flex flex-col gap-1.5 text-foreground">
-            <Label htmlFor="anular-motivo">¿Por qué se anula?</Label>
+            <Label htmlFor="anular-motivo">{pregunta}</Label>
             <Textarea id="anular-motivo" value={motivo} maxLength={200} rows={2} onChange={(ev) => setMotivo(ev.target.value)} />
           </div>
         </div>

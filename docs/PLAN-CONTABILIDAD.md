@@ -385,7 +385,7 @@ Común a todas las fases:
 | 3.9 (N14) | Dado un IVA no descontable, cuando se confirma la compra, entonces se suma al costo del ítem. | db:com-07 |
 | 3.10 (R6) | Dado un proveedor ya usado, cuando se inicia otra compra, entonces se ofrecen sus ítems y el último precio. | ui:com-03 |
 
-**Estado: entrega 3a ejecutada el 2026-12-08** (proveedores y compras completas: CA 3.1, 3.8 y 3.10). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/compras.test.sql` (db:com-01, 06 y 10 a 15), `src/lib/compras.test.ts` (unit:com-10 a 12) y `scripts/probar-ui.mjs` (ui:com-01, 03, 10, 11 y 12). **La entrega 3b (impuestos y avisos) está pendiente:** CA 3.2 a 3.7 y 3.9.
+**Estado: entrega 3a ejecutada el 2026-12-08** (proveedores y compras completas: CA 3.1, 3.8 y 3.10). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/compras.test.sql` (db:com-01, 06 y 10 a 15), `src/lib/compras.test.ts` (unit:com-10 a 12) y `scripts/probar-ui.mjs` (ui:com-01, 03, 10, 11 y 12). La 3b se entregó después (ver abajo).
 
 **Decisiones del dueño para esta fase:** dos entregas (3a compras, 3b impuestos); el régimen tributario queda "por definir"; **sí se compra a crédito** (la compra puede quedar por pagar y se paga después, por partes); **insumos y empaques solo por Compras** (dejan de ofrecerse al registrar un gasto; los gastos viejos no se tocan); la "entrada" suelta de inventario queda solo para la administración.
 
@@ -407,7 +407,41 @@ Común a todas las fases:
 | Faltan en la 3a los ítems de tipo **activo** (congelador) y la pantalla Impuestos. | Son de la 3b (CA 3.7). |
 | Aviso (no bloqueo) cuando un gasto o el pago de una compra deja la caja o el banco en negativo: `aviso_saldo_pago` (migración `20261212090000_cont_f3_aviso_saldo.sql`, db:com-16, ui:com-13). Quien no puede ver el saldo recibe solo el sí o el no. | Pedido del dueño tras probar: la caja quedó en negativo porque faltaba registrar la plata que entró. |
 
-**Al desplegar:** aplicar la migración **antes** de publicar la app (la app ya lee `perm_compras`) y **volver a desplegar la función `gestionar-usuarios`**. Riesgos conocidos: una compra en efectivo hecha en plena feria no entra al cuadre de esa feria; mientras haya algo "Por contabilizar", "Contar la caja" sigue bloqueado; un pago posterior al inicio de la contabilidad oficial de una compra anterior a ese inicio debita 220505 sin que la compra lo haya acreditado (revisarlo con la contadora al arrancar).
+**Estado: entrega 3b ejecutada el 2026-12-09** (impuestos y avisos en Compras: CA 3.2 a 3.7 y 3.9). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/compras.test.sql` (db:com-02, 03, 04, 05, 07, 17 y 18), `src/lib/impuestos.test.ts` (unit:com-01 a 03), `src/lib/compras.test.ts` (unit:com-01) y `scripts/probar-ui.mjs` (ui:com-02, 04 y 05). Migración: `20261213090000_cont_f3_impuestos.sql`. Con esto la fase 3 queda completa.
+
+**Decisiones del dueño para la 3b:** el régimen de la empresa **aún no se sabe** (queda «por definir» y mientras tanto no se propone ninguna retención); el IVA se anota en **un solo campo por compra**, opcional, y el valor pagado sigue siendo con IVA incluido; los datos tributarios del proveedor **los responde la operadora al crearlo** con «Sí / No / No sé»; los equipos se registran de forma **simple**, sin depreciación (fase 7).
+
+**Qué quedó en la 3b:**
+
+- **Parámetros como datos (D12):** `ajustes_tributarios` (régimen, si el IVA se descuenta, meses de vigencia del RUT, tope de efectivo en UVT), `uvt` y `tarifas_retencion`, sembrados del §2.4 **sin confirmar**. Solo se usan para proponer cuando la administración o quien lleva la contabilidad los confirma en Contabilidad › Configuración › Impuestos. La UVT de 2027 no se siembra y la base mínima de honorarios queda vacía (el plan no la trae).
+- **Un solo cálculo, en la base:** `calcular_impuestos_compra`. La app lo consulta mientras se escribe (`sugerir_impuestos_compra`) y `registrar_compra` lo vuelve a correr; del cliente solo se toma si la retención se descontó.
+- **Retención:** se propone con régimen ordinario, proveedor que no está en SIMPLE, UVT del año y tarifa confirmadas, y base (sin IVA) igual o mayor al mínimo. Se dice como instrucción: «Descuéntale $X de retención. Págale $Y.» Si no se descontó, la compra queda marcada y la asume la empresa (531520).
+- **Soporte:** proveedor que no da factura electrónica y la compra no trae factura electrónica ni documento soporte → «falta el RUT» (sin documento o sin RUT) o «falta el documento soporte» (con ambos). Al completar los datos o el RUT del proveedor, sus compras se revisan solas. La administración o contabilidad marca «Ya se hizo el documento soporte» con su número.
+- **Compras › «Con pendientes»:** las compras con algún aviso por resolver.
+- **Equipos:** renglón «Equipo» en la compra; crea el registro en `activos_fijos`, va a 152005 y se ve en Contabilidad › Equipos. Anular la compra lo anula.
+- **Contabilidad:** reglas nuevas del evento `compra`: IVA descontable a 240810 (solo si el ajuste dice «sí»), equipo a su cuenta, retención a su cuenta con tercero, retención no descontada a 531520 y proveedores por `total − retenido`. Saldo de una compra = total − retenido − pagado.
+
+**Cambios frente al plan en la 3b (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El cálculo de la retención vive **solo en la base**; las pruebas unitarias cubren los textos y los avisos, no la fórmula (esa la prueba db:com-02). | Una sola fuente: lo que se propone y lo que se guarda no pueden diferir. |
+| La app propone retención solo con UVT y tarifa **confirmadas**; si falta la UVT avisa «falta la UVT del año», y si falta un dato del proveedor o confirmar la tarifa, «retención por revisar» (sin proponer). | «No inventes cifras»: las del §2.4 son datos por confirmar. |
+| El documento soporte **no se genera** aquí: queda el pendiente y se marca a mano con su número. | Es la fase 9. |
+| El IVA se anota por compra y se reparte en proporción entre los renglones. | Decisión del dueño; será exacto por renglón con el XML (fase 5). |
+| La cuenta del equipo vive en `activos_fijos.cuenta_id` y, por defecto, en `ajustes_contables.cuenta_activos_id` (152005); no hay `compra_lineas.cuenta_activo_id`. Se cambia en «A qué cuenta va cada cosa». | Un solo lugar para la cuenta, igual que el inventario. |
+| A quien da factura electrónica no se le avisa «sin RUT». | Su factura ya es el soporte; el aviso sería ruido. |
+| «Con pendientes» lista solo los avisos que alguien puede resolver. «No se descontó la retención» y «Efectivo por encima del tope» son marcas que se quedan y se ven en la compra. | Lo que ya pasó no se puede resolver; no debe quedar para siempre en una lista de pendientes. |
+| RPC que el plan no nombraba: `actualizar_proveedor` (completar datos), `resolver_aviso_compra` (dar por revisado un aviso, con nota) y `lista_activos`. `lista_compras` y `aviso_saldo_pago` cambian de firma (`p_pendientes`, `p_fecha`). | Completar al proveedor sin salir de la compra y dejar rastro de quién revisó qué. |
+| El RUT se adjunta desde Compras (al crear o completar el proveedor); en Contabilidad › Terceros se editan los datos tributarios, no el archivo. | La operadora es quien lo recibe. |
+| unit:com-03 prueba el tope en pesos y su texto; la comparación con el pago la hace la base (db:com-17). | Mismo criterio de una sola fuente. |
+| Los permisos de los parámetros se prueban en `compras.test.sql` (db:com-18), no en `rls.test.sql`. | Las ayudas de esa prueba ya crean los usuarios y las compras necesarias. |
+
+**Al publicar la 3b:** aplicar la migración antes de publicar la app. No hay función que redesplegar. Con el régimen y el IVA «por definir», las compras se contabilizan **igual que antes**.
+
+**Pendiente del negocio (no bloquea):** régimen ordinario o SIMPLE (C-4) y si el IVA de compras se descuenta (A-2); que la contadora confirme la UVT y las tarifas y cargue la UVT de 2027 (A-5); la base mínima de honorarios.
+
+**Al desplegar (3a):** aplicar la migración **antes** de publicar la app (la app ya lee `perm_compras`) y **volver a desplegar la función `gestionar-usuarios`**. Riesgos conocidos: una compra en efectivo hecha en plena feria no entra al cuadre de esa feria; mientras haya algo "Por contabilizar", "Contar la caja" sigue bloqueado; un pago posterior al inicio de la contabilidad oficial de una compra anterior a ese inicio debita 220505 sin que la compra lo haya acreditado (revisarlo con la contadora al arrancar).
 
 ### Fase 4 — Inventario valorizado y costos (R2, R7, R8, T1)
 

@@ -1,4 +1,4 @@
-import { ChevronRight, Paperclip, Plus, ShoppingBasket } from 'lucide-react'
+import { ChevronRight, Paperclip, Plus, ShoppingBasket, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -10,12 +10,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Pastillas } from '@/features/contabilidad/Pastillas'
 import { usePerfil } from '@/lib/auth'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
+import { esPendiente, textoAviso } from '@/lib/impuestos'
 import { tienePermiso } from '@/lib/permisos'
 import { useCompras, useSaldosProveedores } from '@/lib/queries/compras'
 import { coincide, contar } from '@/lib/texto'
 import { InsigniaPago } from './InsigniaPago'
 
-type Vista = 'por_pagar' | 'todas'
+type Vista = 'por_pagar' | 'pendientes' | 'todas'
 
 /** Las compras a proveedores: lo que se debe y todo lo comprado. */
 export function Compras() {
@@ -27,7 +28,7 @@ export function Compras() {
   const [busqueda, setBusqueda] = useState('')
 
   const saldos = useSaldosProveedores()
-  const compras = useCompras(vista === 'por_pagar' ? 'por_pagar' : rango)
+  const compras = useCompras(vista === 'todas' ? rango : vista)
   const deuda = (saldos.data ?? []).reduce((s, p) => s + p.saldo, 0)
 
   const filas = useMemo(
@@ -84,6 +85,7 @@ export function Compras() {
           etiqueta="Qué compras ver"
           opciones={[
             ['por_pagar', 'Por pagar'],
+            ['pendientes', 'Con pendientes'],
             ['todas', 'Todas'],
           ]}
           valor={vista}
@@ -109,13 +111,23 @@ export function Compras() {
         ) : filas.length === 0 ? (
           <EstadoVacio
             icono={ShoppingBasket}
-            titulo={busqueda.trim() ? 'Nada coincide con la búsqueda' : vista === 'por_pagar' ? 'No le debes a ningún proveedor' : 'Sin compras en este periodo'}
+            titulo={
+              busqueda.trim()
+                ? 'Nada coincide con la búsqueda'
+                : vista === 'por_pagar'
+                  ? 'No le debes a ningún proveedor'
+                  : vista === 'pendientes'
+                    ? 'Ninguna compra tiene pendientes'
+                    : 'Sin compras en este periodo'
+            }
             descripcion={
               busqueda.trim()
                 ? undefined
                 : vista === 'por_pagar'
                   ? 'Las compras que queden debiendo aparecen aquí. En «Todas» están las demás.'
-                  : 'Cambia el periodo o registra una compra.'
+                  : vista === 'pendientes'
+                    ? 'Aquí aparecen las compras a las que les falta algo: el RUT del proveedor, el documento soporte o revisar una retención.'
+                    : 'Cambia el periodo o registra una compra.'
             }
             accion={!busqueda.trim() && botonRegistrar}
           />
@@ -136,6 +148,12 @@ export function Compras() {
                     <span className="block truncate text-sm text-muted-foreground">
                       {[formatoFecha(c.fecha), c.resumen].filter(Boolean).join(' · ')}
                     </span>
+                    {c.estado === 'registrada' && c.avisos.some(esPendiente) && (
+                      <span className="flex items-start gap-1 text-sm text-warning">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        <span>{c.avisos.filter(esPendiente).map((a) => textoAviso(a).titulo).join(' · ')}</span>
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block font-semibold tabular-nums">{formatoPesos(c.total)}</span>

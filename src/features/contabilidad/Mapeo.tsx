@@ -5,7 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { CuentaContable } from '@/lib/contabilidad'
 import { mensajeError } from '@/lib/errores'
+import { NOMBRE_CONCEPTO, type ConceptoRetencion } from '@/lib/impuestos'
 import { useAsignarCuenta, useCuentas, useCuentasTesoreria, useMapaContable } from '@/lib/queries/contabilidad'
+import { useAsignarConceptoRetencion } from '@/lib/queries/impuestos'
 import { contar } from '@/lib/texto'
 import { SelectorCuenta } from './SelectorCuenta'
 
@@ -33,6 +35,7 @@ export function Mapeo({ edita }: { edita: boolean }) {
   const cuentas = useCuentas()
   const tesoreria = useCuentasTesoreria()
   const asignar = useAsignarCuenta()
+  const asignarConcepto = useAsignarConceptoRetencion()
 
   if (mapa.isPending || cuentas.isPending || tesoreria.isPending) return <ListaCargando />
   if (mapa.isError) return <ErrorCarga error={mapa.error} alReintentar={() => mapa.refetch()} />
@@ -40,7 +43,7 @@ export function Mapeo({ edita }: { edita: boolean }) {
   if (tesoreria.isError) return <ErrorCarga error={tesoreria.error} alReintentar={() => tesoreria.refetch()} />
 
   const guardar = (
-    que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo',
+    que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo' | 'activos',
     id: number,
     destino: number | null,
   ) =>
@@ -76,16 +79,44 @@ export function Mapeo({ edita }: { edita: boolean }) {
                 {c.uso === 'cobro_pedido' ? 'Baja lo que debe el cliente del pedido.' : 'Se contabiliza sola con cada venta de feria.'}
               </p>
             ) : edita ? (
-              <SelectorCuenta
-                id={`map-cat-${c.id}`}
-                cuentas={cuentas.data}
-                valor={c.cuenta_id}
-                alCambiar={(id) => guardar('categoria', c.id, id)}
-                permitirVacio
-                etiqueta={`Cuenta de ${c.nombre}`}
-              />
+              <div className="flex flex-col gap-1.5">
+                <SelectorCuenta
+                  id={`map-cat-${c.id}`}
+                  cuentas={cuentas.data}
+                  valor={c.cuenta_id}
+                  alCambiar={(id) => guardar('categoria', c.id, id)}
+                  permitirVacio
+                  etiqueta={`Cuenta de ${c.nombre}`}
+                />
+                {tipo === 'gasto' && c.uso === 'libre' && (
+                  <Select
+                    value={c.concepto_retencion ?? 'ninguna'}
+                    onValueChange={(v) =>
+                      asignarConcepto.mutate(
+                        { categoriaId: c.id, concepto: v === 'ninguna' ? null : (v as ConceptoRetencion) },
+                        { onSuccess: () => toast.success('Guardado.'), onError: (e) => toast.error(mensajeError(e)) },
+                      )
+                    }
+                  >
+                    <SelectTrigger className="w-full" aria-label={`Retención de ${c.nombre}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ninguna">Sin retención</SelectItem>
+                      {(Object.keys(NOMBRE_CONCEPTO) as ConceptoRetencion[]).map((k) => (
+                        <SelectItem key={k} value={k}>
+                          Retención por {NOMBRE_CONCEPTO[k].toLowerCase()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
             ) : (
-              <p className="text-sm">{cuentaDe(c.cuenta_id)}</p>
+              <p className="text-sm">
+                {cuentaDe(c.cuenta_id)}
+                {c.concepto_retencion ? ` · Retención por ${NOMBRE_CONCEPTO[c.concepto_retencion].toLowerCase()}` : ''}
+              </p>
             )}
           </Renglon>
         ))}
@@ -102,8 +133,9 @@ export function Mapeo({ edita }: { edita: boolean }) {
         <CardHeader>
           <CardTitle>Categorías de gastos</CardTitle>
           <CardDescription>
-            La cuenta que recibe cada gasto registrado en Finanzas. Insumos y Empaques ya no se registran como gasto suelto (van por
-            Compras); su cuenta sigue sirviendo para los gastos de feria y los registros anteriores.
+            La cuenta que recibe cada gasto registrado en Finanzas o en una compra, y qué retención le aplica cuando se compra a un
+            proveedor (los ingredientes, empaques y equipos van siempre por «compras»). Insumos y Empaques ya no se registran como
+            gasto suelto; su cuenta sigue sirviendo para los gastos de feria y los registros anteriores.
           </CardDescription>
         </CardHeader>
         <CardContent>{grupoCategorias('gasto')}</CardContent>
@@ -168,6 +200,30 @@ export function Mapeo({ edita }: { edita: boolean }) {
               ))}
             </ul>
           </details>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Equipos</CardTitle>
+          <CardDescription>A qué cuenta entran los equipos que se registran en Compras (congeladores, máquinas). No van al gasto ni al inventario.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-border">
+            <Renglon nombre="Equipos comprados" falta={mapa.data.activos_cuenta_id === null}>
+              {edita ? (
+                <SelectorCuenta
+                  id="map-activos"
+                  cuentas={cuentas.data}
+                  valor={mapa.data.activos_cuenta_id}
+                  alCambiar={(id) => id !== null && guardar('activos', 0, id)}
+                  clases={[1]}
+                  etiqueta="Cuenta de los equipos comprados"
+                />
+              ) : (
+                <p className="text-sm">{cuentaDe(mapa.data.activos_cuenta_id)}</p>
+              )}
+            </Renglon>
+          </ul>
         </CardContent>
       </Card>
       <Card>

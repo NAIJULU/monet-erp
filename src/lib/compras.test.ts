@@ -135,7 +135,7 @@ describe('validar la compra antes de enviarla (unit:com-12)', () => {
     const r = validarCompra(borrador(), HOY)
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.pago).toEqual({ valor: 98000, metodo_pago_id: 1 })
+    expect(r.pago).toEqual({ valor: 98000, metodo_pago_id: 1, toda: true })
     expect(r.datos.lineas).toEqual([
       { destino: 'insumo', insumo_id: 3, cantidad: 5, unidad: 'kg', valor: 90000 },
       { destino: 'gasto', categoria_id: 8, descripcion: 'Domicilio', valor: 8000 },
@@ -151,7 +151,7 @@ describe('validar la compra antes de enviarla (unit:com-12)', () => {
     expect(validarCompra(borrador({ comoPago: 'parte', valorPagado: null }), HOY)).toEqual({ ok: false, mensaje: 'Escribe cuánto pagaste.' })
     expect(validarCompra(borrador({ comoPago: 'parte', valorPagado: 40000 }), HOY)).toMatchObject({
       ok: true,
-      pago: { valor: 40000, metodo_pago_id: 1 },
+      pago: { valor: 40000, metodo_pago_id: 1, toda: false },
     })
     const r = validarCompra(borrador({ comoPago: 'parte', valorPagado: 120000 }), HOY)
     expect(r.ok).toBe(false)
@@ -193,5 +193,62 @@ describe('validar la compra antes de enviarla (unit:com-12)', () => {
         'x',
       ),
     ).toEqual({ clave: 'x', destino: 'insumo', insumo_id: 4, categoria_id: null, descripcion: '', cantidad: 20, unidad: 'l', valor: null })
+  })
+})
+
+describe('compras con IVA, retención y equipos (unit:com-01)', () => {
+  const equipo = (d: Partial<LineaBorrador> = {}): LineaBorrador => ({
+    clave: 'e',
+    destino: 'activo',
+    insumo_id: null,
+    categoria_id: null,
+    descripcion: 'Congelador',
+    cantidad: null,
+    unidad: null,
+    valor: 2400000,
+    ...d,
+  })
+
+  it('un equipo solo necesita qué es y cuánto costó', () => {
+    const r = validarCompra(borrador({ lineas: [equipo()] }), HOY)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.datos.lineas).toEqual([{ destino: 'activo', descripcion: 'Congelador', valor: 2400000 }])
+    expect(validarCompra(borrador({ lineas: [equipo({ descripcion: ' ' })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Escribe qué equipo compraste.' })
+  })
+
+  it('el IVA es opcional y no puede ser todo lo pagado', () => {
+    const sin = validarCompra(borrador(), HOY)
+    expect(sin.ok && sin.datos.iva).toBeUndefined()
+    const con = validarCompra(borrador({ iva: 15647 }), HOY)
+    expect(con.ok && con.datos.iva).toBe(15647)
+    expect(validarCompra(borrador({ iva: 98000 }), HOY)).toEqual({ ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.' })
+  })
+
+  it('si hay retención hay que decir si se descontó', () => {
+    expect(validarCompra(borrador({ retencion: 2450 }), HOY)).toEqual({ ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.' })
+    expect(validarCompra(borrador({ retencion: 0 }), HOY).ok).toBe(true)
+  })
+
+  it('descontada: «sí, toda» paga el total menos la retención', () => {
+    const r = validarCompra(borrador({ retencion: 2450, retencionDescontada: true }), HOY)
+    expect(r).toMatchObject({ ok: true, aPagar: 95550, pago: { valor: 95550, toda: true }, datos: { retencion_descontada: true } })
+    const pasada = validarCompra(borrador({ retencion: 2450, retencionDescontada: true, comoPago: 'parte', valorPagado: 96000 }), HOY)
+    expect(pasada.ok).toBe(false)
+    if (!pasada.ok) expect(pasada.mensaje).toContain('ya sin la retención')
+  })
+
+  it('no descontada: se le paga completo', () => {
+    expect(validarCompra(borrador({ retencion: 2450, retencionDescontada: false }), HOY)).toMatchObject({
+      ok: true,
+      aPagar: 98000,
+      pago: { valor: 98000, toda: true },
+      datos: { retencion_descontada: false },
+    })
+  })
+
+  it('lo retenido no cuenta como deuda', () => {
+    expect(saldoCompra(1000000, [{ valor: 975000, estado: 'registrado' }], 25000)).toBe(0)
+    expect(estadoPago({ total: 1000000, pagado: 975000, retenido: 25000, estado: 'registrada' })).toBe('pagada')
+    expect(estadoPago({ total: 1000000, pagado: 975000, estado: 'registrada' })).toBe('parcial')
   })
 })

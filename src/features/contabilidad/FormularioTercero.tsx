@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { digitoVerificacion, NOMBRE_TIPO_DOCUMENTO, type Tercero } from '@/lib/contabilidad'
+import { formatoFecha } from '@/lib/formato'
 import { useGuardarTercero } from '@/lib/queries/contabilidad'
 import { textoONulo } from '@/lib/texto'
 
@@ -30,6 +31,12 @@ const esquema = z
     es_empleado: z.boolean(),
     notas: z.string().max(1000),
     activo: z.boolean(),
+    // Datos para impuestos: vacío es «no se sabe».
+    tipo_persona: z.enum(['', 'natural', 'juridica']),
+    regimen: z.enum(['', 'ordinario', 'simple']),
+    declarante: z.enum(['', 'si', 'no']),
+    responsable_iva: z.enum(['', 'si', 'no']),
+    facturador_electronico: z.enum(['', 'si', 'no']),
   })
   .superRefine((d, ctx) => {
     if (d.tipo_documento && !d.numero_documento) {
@@ -43,6 +50,20 @@ const esquema = z
     }
   })
 type Datos = z.infer<typeof esquema>
+
+const SI_NO = [
+  ['si', 'Sí'],
+  ['no', 'No'],
+] as const
+const TRIBUTARIOS = [
+  ['tipo_persona', 'Persona o empresa', [['natural', 'Persona'], ['juridica', 'Empresa']]],
+  ['regimen', 'Régimen', [['ordinario', 'Ordinario'], ['simple', 'SIMPLE']]],
+  ['declarante', 'Declara renta', SI_NO],
+  ['responsable_iva', 'Responsable de IVA', SI_NO],
+  ['facturador_electronico', 'Da factura electrónica', SI_NO],
+] as const
+const aTexto = (v: boolean | null | undefined) => (v === true ? 'si' : v === false ? 'no' : '')
+const aBooleano = (v: '' | 'si' | 'no') => (v === '' ? null : v === 'si')
 
 const ROLES = [
   ['es_proveedor', 'Proveedor'],
@@ -83,6 +104,11 @@ export function FormularioTercero({
       es_empleado: tercero?.es_empleado ?? iniciales?.es_empleado ?? false,
       notas: tercero?.notas ?? '',
       activo: tercero?.activo ?? true,
+      tipo_persona: tercero?.tipo_persona ?? '',
+      regimen: tercero?.regimen ?? '',
+      declarante: aTexto(tercero?.declarante),
+      responsable_iva: aTexto(tercero?.responsable_iva),
+      facturador_electronico: aTexto(tercero?.facturador_electronico),
     })
     guardar.reset()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,6 +138,11 @@ export function FormularioTercero({
         es_empleado: d.es_empleado,
         notas: textoONulo(d.notas),
         activo: d.activo,
+        tipo_persona: d.tipo_persona || null,
+        regimen: d.regimen || null,
+        declarante: aBooleano(d.declarante),
+        responsable_iva: aBooleano(d.responsable_iva),
+        facturador_electronico: aBooleano(d.facturador_electronico),
       },
       {
         onSuccess: (id) => {
@@ -186,6 +217,44 @@ export function FormularioTercero({
               ))}
             </div>
           </Field>
+          {form.watch('es_proveedor') && (
+            <Field>
+              <FieldLabel>Para impuestos (como proveedor)</FieldLabel>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {TRIBUTARIOS.map(([campo, etiqueta, opciones]) => (
+                  <Controller
+                    key={campo}
+                    control={form.control}
+                    name={campo}
+                    render={({ field }) => (
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`t-${campo}`} className="text-sm text-muted-foreground">
+                          {etiqueta}
+                        </label>
+                        <Select value={field.value || 'nose'} onValueChange={(v) => field.onChange(v === 'nose' ? '' : v)}>
+                          <SelectTrigger id={`t-${campo}`} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="nose">No se sabe</SelectItem>
+                            {opciones.map(([v, t]) => (
+                              <SelectItem key={v} value={v}>
+                                {t}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  />
+                ))}
+              </div>
+              <FieldDescription>
+                Con esto la app sabe si una compra lleva retención o necesita documento soporte.{' '}
+                {tercero?.rut_fecha ? `RUT guardado del ${formatoFecha(tercero.rut_fecha)}.` : 'Sin RUT guardado.'} El RUT se adjunta desde Compras.
+              </FieldDescription>
+            </Field>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="t-telefono">Teléfono</FieldLabel>

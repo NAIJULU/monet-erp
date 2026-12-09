@@ -1923,6 +1923,239 @@ try {
     await contexto.close()
   }
 
+  // =========================================================================
+  // Contabilidad, fase 3b: impuestos y avisos en Compras
+  // =========================================================================
+  {
+    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, movil)
+    db.insumos.find((i) => i.nombre === 'Arequipe').unidad_base = 'g'
+    const rut = { name: 'rut-don-jairo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 rut') }
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const elegir = async (etiqueta, buscar, texto, opcion = texto) => {
+      await p.getByLabel(etiqueta, { exact: true }).last().click()
+      await p.getByPlaceholder(buscar).fill(texto)
+      await p.getByRole('option', { name: opcion }).click()
+    }
+    const jairo = () => db.terceros.find((t) => t.nombre === 'Don Jairo')
+
+    await ingresar(p, 'compras@monet.test')
+    await p.getByRole('heading', { name: /Camila/ }).waitFor({ timeout: 5000 })
+    await verificar('ui:com-02 el proveedor se crea con preguntas sencillas y avisa que no tiene RUT', async () => {
+      await p.goto(`${BASE}/compras/nueva`)
+      await elegir('Proveedor', 'Buscar proveedor', 'Don Jairo', 'Crear «Don Jairo»')
+      const hoja = p.getByRole('dialog')
+      await hoja.getByRole('group', { name: '¿Es una persona o una empresa?' }).getByRole('button', { name: 'Persona' }).click()
+      await hoja.getByRole('group', { name: '¿Te da factura electrónica?' }).getByRole('button', { name: 'No', exact: true }).click()
+      await p.screenshot({ path: `${CAPTURAS}/43-proveedor-nuevo-movil.png` })
+      await hoja.getByRole('button', { name: 'Guardar proveedor' }).click()
+      await visible(p, 'Proveedor guardado: Don Jairo.')
+      const enviado = escrituras.find((e) => e.tabla === 'crear_proveedor').cuerpo.p_datos
+      if (enviado.facturador_electronico !== false || enviado.tipo_persona !== 'natural' || enviado.declarante !== null) throw new Error(JSON.stringify(enviado))
+      await p.getByRole('list', { name: 'Avisos del proveedor' }).getByText(/No tiene RUT guardado/).waitFor()
+    })
+    await verificar('ui:com-02 sin RUT la compra queda «no sirve para descontar impuestos» y sale en «Con pendientes»', async () => {
+      await p.getByLabel('¿Qué te dieron?').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Tiquete o recibo de caja' }).click()
+      await elegir('Qué', 'Buscar ingrediente o empaque', 'Arequipe')
+      await p.getByLabel('Cantidad', { exact: true }).last().fill('2')
+      await p.getByLabel('Valor pagado (con IVA)').last().fill('40000')
+      await p.getByRole('button', { name: 'Todavía no' }).click()
+      // El aviso aparece mientras se escribe, sin bloquear.
+      await p.getByRole('list', { name: 'Avisos de la compra' }).getByText('No sirve para descontar impuestos: falta el RUT').waitFor()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      const resumen = p.getByRole('alertdialog')
+      await resumen.getByText('No sirve para descontar impuestos: falta el RUT').waitFor()
+      await resumen.getByRole('button', { name: 'Guardar compra' }).click()
+      await p.waitForURL(`${BASE}/compras/1`)
+      await visible(p, 'Para tener en cuenta')
+      await visible(p, 'No sirve para descontar impuestos: falta el RUT')
+      if (db.compras[0].avisos.join() !== 'falta_rut') throw new Error(db.compras[0].avisos.join())
+      // Quien registra compras no marca el documento soporte.
+      if (await p.getByRole('button', { name: 'Ya se hizo el documento soporte' }).count()) throw new Error('la operadora puede marcar el documento soporte')
+      await p.screenshot({ path: `${CAPTURAS}/44-compra-con-aviso-movil.png`, fullPage: true })
+      await p.goto(`${BASE}/compras`)
+      await p.getByRole('button', { name: 'Con pendientes' }).click()
+      const lista = p.getByRole('list', { name: 'Compras' })
+      await lista.getByText('Don Jairo').waitFor()
+      await lista.getByText('No sirve para descontar impuestos: falta el RUT').waitFor()
+    })
+    await p.screenshot({ path: `${CAPTURAS}/45-compras-con-pendientes-movil.png`, fullPage: true })
+    await verificar('ui:com-02 al guardar el RUT la compra pasa a «Falta el documento soporte»', async () => {
+      await p.goto(`${BASE}/compras/1`)
+      await p.getByRole('button', { name: 'Completar datos de Don Jairo' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Número', { exact: true }).fill('1234567')
+      await hoja.locator('input[type=file]').setInputFiles(rut)
+      await hoja.getByText('rut-don-jairo.pdf').waitFor()
+      await hoja.getByRole('button', { name: 'Guardar datos' }).click()
+      await hoja.getByText('Escribe la fecha que trae el RUT.').waitFor()
+      await hoja.getByLabel('Fecha que trae el RUT').fill(haceDias(30))
+      await hoja.getByRole('button', { name: 'Guardar datos' }).click()
+      await visible(p, 'Proveedor guardado: Don Jairo.')
+      await visible(p, 'Falta el documento soporte')
+      await noVisible(p, 'No sirve para descontar impuestos: falta el RUT')
+      const t = jairo()
+      if (t.numero_documento !== '1234567' || !t.rut_path?.startsWith('00000000-0000-0000-0000-0000000000d7/') || t.rut_fecha !== haceDias(30)) {
+        throw new Error(JSON.stringify(t))
+      }
+      if (db.compras[0].avisos.join() !== 'pendiente_documento_soporte') throw new Error(db.compras[0].avisos.join())
+    })
+
+    // La administración marca el documento soporte y registra un equipo.
+    await p.goto(`${BASE}/cuenta`)
+    await p.getByRole('button', { name: /Cerrar sesión en este dispositivo/ }).click()
+    await p.waitForURL(/\/ingresar/)
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('ui:com-02 la administración marca «Ya se hizo el documento soporte» y deja de estar pendiente', async () => {
+      await p.goto(`${BASE}/compras/1`)
+      await p.getByRole('button', { name: 'Ya se hizo el documento soporte' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByLabel('Número del documento soporte').fill('DS-15')
+      await dialogo.getByRole('button', { name: 'Sí, guardar' }).click()
+      await visible(p, 'Documento soporte anotado.')
+      await p.getByLabel('Impuestos de la compra').getByText('DS-15').waitFor()
+      await noVisible(p, 'Falta el documento soporte')
+      if (db.compras[0].avisos.length !== 0 || db.compras[0].documento_soporte_numero !== 'DS-15') throw new Error(JSON.stringify(db.compras[0]))
+      await p.goto(`${BASE}/compras`)
+      await p.getByRole('button', { name: 'Con pendientes' }).click()
+      await visible(p, 'Ninguna compra tiene pendientes')
+    })
+    await verificar('ui:com-05 un equipo se registra en la compra: no entra al inventario ni al gasto', async () => {
+      await p.goto(`${BASE}/compras/nueva`)
+      await elegir('Proveedor', 'Buscar proveedor', 'Don Jairo')
+      await p.getByRole('button', { name: 'Agregar un equipo' }).click()
+      await p.getByRole('button', { name: 'Quitar ítem 1' }).click()
+      await p.getByLabel('Qué equipo').fill('Congelador horizontal')
+      await p.getByLabel('Valor pagado (con IVA)').fill('2400000')
+      await p.getByRole('button', { name: 'Todavía no' }).click()
+      await p.screenshot({ path: `${CAPTURAS}/46-compra-equipo-movil.png`, fullPage: true })
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      const resumen = p.getByRole('alertdialog')
+      await resumen.getByText('Congelador horizontal').waitFor()
+      await resumen.getByRole('button', { name: 'Guardar compra' }).click()
+      await p.waitForURL(`${BASE}/compras/2`)
+      await p.getByRole('list', { name: 'Lo comprado' }).getByText('Congelador horizontal').waitFor()
+      const equipo = db.activos_fijos[0]
+      if (db.activos_fijos.length !== 1 || equipo.descripcion !== 'Congelador horizontal' || equipo.costo !== 2400000) throw new Error(JSON.stringify(db.activos_fijos))
+      if (db.movimientos_inventario.some((x) => x.compra_id === 2)) throw new Error('el equipo entró al inventario')
+      if (saldoDe('152005') !== 2400000 || saldoDe('220505') !== -2440000) throw new Error(`saldos ${saldoDe('152005')} ${saldoDe('220505')}`)
+    })
+    await verificar('ui:com-05 Contabilidad › Equipos lista el equipo con su compra', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      await p.getByRole('tab', { name: 'Equipos' }).click()
+      const lista = p.getByRole('list', { name: 'Equipos' })
+      await lista.getByText('Congelador horizontal').waitFor()
+      await lista.getByText(/\$\s?2\.400\.000/).waitFor()
+      await lista.getByText(/Don Jairo · Compra #2 · 152005 Maquinaria y equipo/).waitFor()
+      await p.screenshot({ path: `${CAPTURAS}/47-equipos-movil.png`, fullPage: true })
+      await lista.getByRole('link', { name: /Congelador horizontal/ }).click()
+      await p.waitForURL(`${BASE}/compras/2`)
+    })
+    await contexto.close()
+  }
+
+  {
+    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, escritorio)
+    db.insumos.find((i) => i.nombre === 'Arequipe').unidad_base = 'g'
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const elegir = async (etiqueta, buscar, texto, opcion = texto) => {
+      await p.getByLabel(etiqueta, { exact: true }).last().click()
+      await p.getByPlaceholder(buscar).fill(texto)
+      await p.getByRole('option', { name: opcion }).click()
+    }
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('ui:com-04 Impuestos: las cifras llegan «por confirmar» y se definen el régimen, la UVT y la tarifa', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Impuestos' }).click()
+      await visible(p, 'Régimen de la empresa')
+      await visible(p, /no está confirmada: mientras tanto la app no propone retenciones/)
+      await p.getByRole('group', { name: 'Régimen de la empresa' }).getByRole('button', { name: 'Ordinario' }).click()
+      await visible(p, 'Guardado.')
+      await p.getByRole('list', { name: 'UVT por año' }).getByRole('button', { name: 'Confirmar' }).click()
+      await visible(p, /UVT de \d{4} confirmada\./)
+      const tarifa = p.getByRole('listitem', { name: 'Compras · Proveedor que declara renta' })
+      await tarifa.getByRole('button', { name: 'Confirmar' }).click()
+      await visible(p, 'Tarifa confirmada: Compras · Proveedor que declara renta.')
+      await tarifa.getByRole('button', { name: 'Quitar confirmación' }).waitFor()
+      if (db.ajustes_tributarios[0].regimen_empresa !== 'ordinario' || !db.uvt[0].confirmado) throw new Error('no guardó el régimen o la UVT')
+      if (db.tarifas_retencion.filter((t) => t.confirmado).length !== 1) throw new Error('confirmó más de una tarifa')
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/48-impuestos-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:com-04 la compra propone la retención: «Descuéntale… Págale…» y pregunta si se descontó', async () => {
+      await p.goto(`${BASE}/compras/nueva`)
+      await elegir('Proveedor', 'Buscar proveedor', 'Distribuidora Andina', 'Crear «Distribuidora Andina»')
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Número', { exact: true }).fill('900555111')
+      await hoja.getByRole('group', { name: '¿Te da factura electrónica?' }).getByRole('button', { name: 'Sí', exact: true }).click()
+      await hoja.getByRole('group', { name: '¿Declara renta?' }).getByRole('button', { name: 'Sí', exact: true }).click()
+      await hoja.getByRole('button', { name: 'Guardar proveedor' }).click()
+      await visible(p, 'Proveedor guardado: Distribuidora Andina.')
+      await elegir('Qué', 'Buscar ingrediente o empaque', 'Arequipe')
+      await p.getByLabel('Cantidad', { exact: true }).last().fill('50')
+      await p.getByLabel('Valor pagado (con IVA)').last().fill('1190000')
+      await p.getByLabel('IVA de la factura (opcional)').fill('190000')
+      // La base es lo comprado sin IVA: 2,5 % de $ 1.000.000.
+      const retencion = p.getByRole('group', { name: 'Retención' })
+      await retencion.getByText(/Descuéntale \$\s?25\.000 de retención\. Págale \$\s?1\.165\.000\./).waitFor()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Dinos si le descontaste la retención al proveedor.')
+      await retencion.getByRole('button', { name: 'Sí, se la desconté' }).click()
+      await visible(p, /Le pagas \$\s?1\.165\.000: el total menos la retención\./)
+      await p.getByLabel('¿Con qué pagaste?').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Transferencia' }).click()
+      await p.screenshot({ path: `${CAPTURAS}/49-compra-con-retencion-escritorio.png`, fullPage: true })
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      const resumen = p.getByRole('alertdialog')
+      await resumen.getByText(/\$\s?25\.000 · se la descontaste/).waitFor()
+      await resumen.getByText(/\$\s?1\.165\.000 · Transferencia/).waitFor()
+      await resumen.getByRole('button', { name: 'Guardar compra' }).click()
+      await visible(p, /Compra guardada y pagada/)
+      await p.waitForURL(`${BASE}/compras/1`)
+      const impuestos = p.getByLabel('Impuestos de la compra')
+      await impuestos.getByText(/De eso es IVA \(queda en el costo\)/).waitFor()
+      await impuestos.getByText('Para el proveedor').waitFor()
+      await impuestos.getByText(/\$\s?1\.165\.000/).waitFor()
+      await visible(p, 'Pagada por completo.')
+    })
+    await verificar('ui:com-04 la retención queda a nombre del proveedor y al proveedor solo se le debe lo demás', async () => {
+      const enviado = escrituras.find((e) => e.tabla === 'registrar_compra').cuerpo.p_datos
+      if (enviado.iva !== 190000 || enviado.retencion_descontada !== true || enviado.pago?.toda !== true) throw new Error(JSON.stringify(enviado))
+      const c = db.compras[0]
+      if (c.retenido !== 25000 || c.iva !== 190000 || c.iva_descontable || c.avisos.length !== 0) throw new Error(JSON.stringify(c))
+      const proveedor = db.terceros.find((t) => t.nombre === 'Distribuidora Andina')
+      const cuenta = db.cuentas_contables.find((k) => k.codigo === '236540').id
+      if (!db.comprobante_lineas.some((l) => l.cuenta_id === cuenta && l.credito === 25000 && l.tercero_id === proveedor.id)) throw new Error('la retención no quedó con su tercero')
+      // Con el IVA «por definir» todo lo pagado es costo; al proveedor se le pagó el total menos la retención.
+      if (saldoDe('140505') !== 1190000 || saldoDe('236540') !== -25000 || saldoDe('220505') !== 0 || saldoDe('111005') !== -1165000) {
+        throw new Error(`saldos ${saldoDe('140505')} ${saldoDe('236540')} ${saldoDe('220505')} ${saldoDe('111005')}`)
+      }
+    })
+    await verificar('ui:com-04 con el régimen «por definir» la compra no propone retención', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Impuestos' }).click()
+      await p.getByRole('group', { name: 'Régimen de la empresa' }).getByRole('button', { name: 'Por definir' }).click()
+      await visible(p, 'Guardado.')
+      await p.goto(`${BASE}/compras/nueva?base=1`)
+      await p.getByRole('combobox', { name: 'Proveedor' }).filter({ hasText: 'Distribuidora Andina' }).waitFor()
+      await p.getByLabel('Valor pagado (con IVA)').fill('1190000')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText(/\$\s?1\.190\.000 · Efectivo/).waitFor()
+      if (await p.getByRole('group', { name: 'Retención' }).count()) throw new Error('propone retención con el régimen por definir')
+    })
+    await contexto.close()
+  }
+
 } finally {
   await navegador.close()
   servidor.kill()

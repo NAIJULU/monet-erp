@@ -49,23 +49,33 @@ export interface AvisoSaldoPago {
   quedaNegativo: boolean
   /** Solo llega a quien puede ver el saldo de esa caja o banco. */
   saldo: number | null
+  /** Es efectivo y pasa del tope que la administración definió. */
+  sobreTopeEfectivo: boolean
+  /** El tope en pesos, si se puede calcular. */
+  topeEfectivo: number | null
 }
 
 /**
  * Antes de guardar un pago: ¿deja la caja o el banco en negativo? Si la
  * pregunta falla no se muestra nada; es un aviso, no una validación.
  */
-export function useAvisoSaldoPago(metodoId: number | null, valor: number | null, habilitado = true) {
+export function useAvisoSaldoPago(metodoId: number | null, valor: number | null, habilitado = true, fecha: string | null = null) {
   const activo = habilitado && metodoId !== null && valor !== null && valor > 0
   return useQuery({
-    queryKey: ['tesoreria', 'aviso-saldo', metodoId, valor] as const,
+    queryKey: ['tesoreria', 'aviso-saldo', metodoId, valor, fecha] as const,
     enabled: activo,
     retry: false,
     queryFn: async (): Promise<AvisoSaldoPago | null> => {
-      const { data, error } = await supabase.rpc('aviso_saldo_pago', { p_metodo_pago_id: metodoId, p_valor: valor })
+      const { data, error } = await supabase.rpc('aviso_saldo_pago', { p_metodo_pago_id: metodoId, p_valor: valor, p_fecha: fecha })
       if (error) throw error
       if (!data) return null
-      return { cuenta: data.cuenta, quedaNegativo: Boolean(data.queda_negativo), saldo: num(data.saldo) }
+      return {
+        cuenta: data.cuenta,
+        quedaNegativo: Boolean(data.queda_negativo),
+        saldo: num(data.saldo),
+        sobreTopeEfectivo: Boolean(data.sobre_tope_efectivo),
+        topeEfectivo: num(data.tope_efectivo),
+      }
     },
   })
 }

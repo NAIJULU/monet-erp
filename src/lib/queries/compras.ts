@@ -1,14 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   Compra,
   CompraResumen,
   DatosCompra,
   ItemProveedor,
+  PagoInicial,
   PagoPeriodo,
   ResultadoCompra,
   SaldoProveedor,
   UltimoPrecio,
 } from '@/lib/compras'
+import type { DatosTributarios, ImpuestosCompra } from '@/lib/impuestos'
 import { supabase } from '@/lib/supabase'
 import type { TipoInsumo, Unidad } from '@/lib/tipos'
 import { subirComprobante } from './finanzas'
@@ -16,7 +18,8 @@ import { num } from './normalizar'
 
 export const CLAVES_COMPRAS = {
   todo: ['compras'] as const,
-  lista: (filtro: { desde: string; hasta: string } | 'por_pagar') => ['compras', 'lista', filtro] as const,
+  lista: (filtro: FiltroCompras) => ['compras', 'lista', filtro] as const,
+  impuestos: (datos: string) => ['compras', 'impuestos', datos] as const,
   detalle: (id: number | null) => ['compras', 'detalle', id] as const,
   saldos: ['compras', 'saldos'] as const,
   items: (terceroId: number | null) => ['compras', 'items', terceroId] as const,
@@ -26,12 +29,17 @@ export const CLAVES_COMPRAS = {
   insumos: ['compras', 'insumos'] as const,
 }
 
+/** Un periodo, las que tienen saldo o las que tienen algún aviso por resolver. */
+export type FiltroCompras = { desde: string; hasta: string } | 'por_pagar' | 'pendientes'
+
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
+
 /** Una compra mueve inventario, plata, libros y los avisos de Inicio. */
 function useInvalidarCompras() {
   const qc = useQueryClient()
   return () =>
     Promise.all(
-      [CLAVES_COMPRAS.todo, ['inventario'], ['insumos'], ['catalogo'], ['finanzas'], ['tesoreria'], ['contabilidad'], ['inicio']].map((queryKey) =>
+      [CLAVES_COMPRAS.todo, ['inventario'], ['insumos'], ['catalogo'], ['finanzas'], ['tesoreria'], ['contabilidad'], ['impuestos'], ['inicio']].map((queryKey) =>
         qc.invalidateQueries({ queryKey }),
       ),
     )
@@ -52,18 +60,25 @@ function aResumen(c: any): CompraResumen {
     saldo: num(c.saldo) ?? 0,
     estado: c.estado,
     resumen: c.resumen,
+    retenido: num(c.retenido) ?? 0,
+    iva: num(c.iva) ?? 0,
+    avisos: textos(c.avisos),
   }
 }
 
-/** Compras de un periodo, o todas las que tienen saldo ("por pagar"). */
-export function useCompras(filtro: { desde: string; hasta: string } | 'por_pagar', habilitado = true) {
+/** Compras de un periodo, todas las que tienen saldo ("por pagar") o las que tienen pendientes. */
+export function useCompras(filtro: FiltroCompras, habilitado = true) {
   return useQuery({
     queryKey: CLAVES_COMPRAS.lista(filtro),
     enabled: habilitado,
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
         'lista_compras',
-        filtro === 'por_pagar' ? { p_por_pagar: true } : { p_desde: filtro.desde, p_hasta: filtro.hasta, p_por_pagar: false },
+        filtro === 'por_pagar'
+          ? { p_por_pagar: true }
+          : filtro === 'pendientes'
+            ? { p_pendientes: true }
+            : { p_desde: filtro.desde, p_hasta: filtro.hasta, p_por_pagar: false },
       )
       if (error) throw error
       /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -87,6 +102,20 @@ export function useCompra(id: number | null) {
         pagado: num(c.pagado) ?? 0,
         saldo: num(c.saldo) ?? 0,
         por_contabilizar: Boolean(c.por_contabilizar),
+        iva: num(c.iva) ?? 0,
+        iva_descontable: Boolean(c.iva_descontable),
+        retenido: num(c.retenido) ?? 0,
+        avisos: textos(c.avisos),
+        avisos_resueltos: Array.isArray(c.avisos_resueltos) ? c.avisos_resueltos : [],
+        documento_soporte_numero: c.documento_soporte_numero ?? null,
+        /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+        retenciones: ((c.retenciones ?? []) as any[]).map((x) => ({
+          concepto: x.concepto,
+          base: num(x.base) ?? 0,
+          tarifa: num(x.tarifa) ?? 0,
+          valor: num(x.valor) ?? 0,
+          descontada: Boolean(x.descontada),
+        })),
         /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
         lineas: ((c.lineas ?? []) as any[]).map((l) => ({
           ...l,
@@ -96,7 +125,7 @@ export function useCompra(id: number | null) {
           costo_unitario: num(l.costo_unitario),
         })),
         /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-        pagos: ((c.pagos ?? []) as any[]).map((p) => ({ ...p, valor: num(p.valor) ?? 0 })),
+        pagos: ((c.pagos ?? []) as any[]).map((p) => ({ ...p, valor: num(p.valor) ?? 0, sobre_tope_efectivo: Boolean(p.sobre_tope_efectivo) })),
       } as Compra
     },
   })
@@ -200,10 +229,12 @@ export function usePagosCompras(desde: string, hasta: string, habilitado = true)
   })
 }
 
-export interface Proveedor {
+export interface Proveedor extends DatosTributarios {
   id: number
   nombre: string
+  tipo_documento: string | null
   numero_documento: string | null
+  telefono: string | null
   es_proveedor: boolean
 }
 
@@ -215,7 +246,9 @@ export function useProveedores(habilitado = true) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('terceros')
-        .select('id, nombre, numero_documento, es_proveedor')
+        .select(
+          'id, nombre, tipo_documento, numero_documento, telefono, es_proveedor, tipo_persona, regimen, declarante, responsable_iva, facturador_electronico, rut_path, rut_fecha',
+        )
         .eq('activo', true)
         .order('nombre')
       if (error) throw error
@@ -256,6 +289,8 @@ function aResultado(r: any): ResultadoCompra {
     total: num(r.total) ?? 0,
     pagado: num(r.pagado) ?? 0,
     saldo: num(r.saldo) ?? 0,
+    retenido: num(r.retenido) ?? 0,
+    avisos: textos(r.avisos),
     repetido: Boolean(r.repetido),
     contabilizada: r.contabilizada !== false,
   }
@@ -269,7 +304,7 @@ async function adjuntarSoporte(id: number, archivo: File) {
 
 export interface EnvioCompra {
   datos: DatosCompra
-  pago: { valor: number; metodo_pago_id: number } | null
+  pago: PagoInicial | null
   clientUuid: string
   archivo: File | null
 }
@@ -352,25 +387,112 @@ export function useAdjuntarSoporteCompra() {
   })
 }
 
-/** Crea el proveedor (o devuelve el que ya existía con ese nombre o documento). */
-export function useCrearProveedor() {
+/**
+ * Lo que la base calcula antes de guardar: retención sugerida y avisos. Es la
+ * misma cuenta que hace al registrar; si la consulta falla, la compra se puede
+ * guardar igual (la base vuelve a calcular).
+ */
+export function opcionesImpuestosCompra(datos: Record<string, unknown> | null) {
+  const clave = datos === null ? '' : JSON.stringify(datos)
+  return queryOptions({
+    queryKey: CLAVES_COMPRAS.impuestos(clave),
+    enabled: datos !== null,
+    retry: false,
+    staleTime: 30_000,
+    queryFn: async (): Promise<ImpuestosCompra> => {
+      const { data, error } = await supabase.rpc('sugerir_impuestos_compra', { p_datos: datos })
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const r = data as any
+      return {
+        total: num(r.total) ?? 0,
+        iva: num(r.iva) ?? 0,
+        ivaDescontable: Boolean(r.iva_descontable),
+        /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+        retenciones: ((r.retenciones ?? []) as any[]).map((x) => ({
+          concepto: x.concepto,
+          base: num(x.base) ?? 0,
+          tarifa: num(x.tarifa) ?? 0,
+          valor: num(x.valor) ?? 0,
+        })),
+        retencion: num(r.retencion) ?? 0,
+        avisos: textos(r.avisos),
+        regimenEmpresa: r.regimen_empresa ?? 'por_definir',
+      }
+    },
+  })
+}
+
+export function useImpuestosCompra(datos: Record<string, unknown> | null) {
+  return useQuery(opcionesImpuestosCompra(datos))
+}
+
+/** La administración anota que el documento soporte ya se hizo (se hace por fuera de la app). */
+export function useMarcarDocumentoSoporte() {
+  const invalidar = useInvalidarCompras()
+  return useMutation({
+    mutationFn: async (d: { id: number; numero: string }) => {
+      const { error } = await supabase.rpc('marcar_documento_soporte', { p_compra_id: d.id, p_numero: d.numero })
+      if (error) throw error
+    },
+    onSuccess: invalidar,
+  })
+}
+
+/** Dar por revisado un aviso pendiente, dejando escrito qué se revisó. */
+export function useResolverAvisoCompra() {
+  const invalidar = useInvalidarCompras()
+  return useMutation({
+    mutationFn: async (d: { id: number; aviso: string; nota: string }) => {
+      const { error } = await supabase.rpc('resolver_aviso_compra', { p_compra_id: d.id, p_aviso: d.aviso, p_nota: d.nota })
+      if (error) throw error
+    },
+    onSuccess: invalidar,
+  })
+}
+
+/** Lo que se pregunta de un proveedor. En los datos tributarios, nulo es «no sé». */
+export interface DatosProveedor extends Omit<DatosTributarios, 'rut_path' | 'rut_fecha'> {
+  nombre: string
+  tipo_documento: string | null
+  numero_documento: string | null
+  telefono: string | null
+}
+
+async function adjuntarRut(terceroId: number, rut: { archivo: File; fecha: string }) {
+  const ruta = await subirComprobante(rut.archivo)
+  const { error } = await supabase.rpc('adjuntar_rut', { p_tercero_id: terceroId, p_path: ruta, p_fecha: rut.fecha })
+  if (error) throw error
+}
+
+/**
+ * Crea el proveedor (o devuelve el que ya existía con ese nombre o documento)
+ * o completa los datos de uno existente, y después sube el RUT. Si la foto no
+ * sube, el proveedor queda guardado y se avisa aparte.
+ */
+export function useGuardarProveedor() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (d: { nombre: string; tipo_documento: string | null; numero_documento: string | null; telefono: string | null }) => {
-      const { data, error } = await supabase.rpc('crear_proveedor', {
-        p_nombre: d.nombre,
-        p_tipo_documento: d.tipo_documento,
-        p_numero_documento: d.numero_documento,
-        p_telefono: d.telefono,
-      })
-      if (error) throw error
-      return data as number
+    mutationFn: async (d: { id: number | null; datos: DatosProveedor; rut: { archivo: File; fecha: string } | null }) => {
+      let id = d.id
+      if (id === null) {
+        const { data, error } = await supabase.rpc('crear_proveedor', { p_datos: d.datos })
+        if (error) throw error
+        id = data as number
+      } else {
+        const { error } = await supabase.rpc('actualizar_proveedor', { p_id: id, p_datos: d.datos })
+        if (error) throw error
+      }
+      if (!d.rut) return { id, rutFallido: false }
+      try {
+        await adjuntarRut(id, d.rut)
+        return { id, rutFallido: false }
+      } catch {
+        return { id, rutFallido: true }
+      }
     },
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: CLAVES_COMPRAS.proveedores }),
-        qc.invalidateQueries({ queryKey: ['contabilidad'] }),
-      ]),
+    // Los avisos de las compras de ese proveedor se revisan solos al cambiar sus datos.
+    onSettled: () => Promise.all([CLAVES_COMPRAS.todo, ['contabilidad']].map((queryKey) => qc.invalidateQueries({ queryKey }))),
   })
 }
 
