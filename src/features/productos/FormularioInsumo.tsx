@@ -20,6 +20,7 @@ import { useUltimosPrecios } from '@/lib/queries/compras'
 import { textoONulo } from '@/lib/texto'
 import type { Insumo } from '@/lib/tipos'
 import { NOMBRE_UNIDAD, UNIDADES } from '@/lib/unidades'
+import { HistorialCosto } from './HistorialCosto'
 
 const SIN_UNIDAD = 'sin_unidad'
 
@@ -220,6 +221,7 @@ export function FormularioInsumo({
                   )}
                 </div>
               )}
+              {insumo && <HistorialCosto item={{ tipo: 'insumo', id: insumo.id }} unidad={insumo.unidad_base} />}
               <Controller
                 control={form.control}
                 name="stock_minimo"

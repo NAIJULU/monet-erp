@@ -43,7 +43,7 @@ export function Mapeo({ edita }: { edita: boolean }) {
   if (tesoreria.isError) return <ErrorCarga error={tesoreria.error} alReintentar={() => tesoreria.refetch()} />
 
   const guardar = (
-    que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo' | 'activos',
+    que: Parameters<typeof asignar.mutate>[0]['que'],
     id: number,
     destino: number | null,
   ) =>
@@ -142,10 +142,11 @@ export function Mapeo({ edita }: { edita: boolean }) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Inventario: insumos y empaques</CardTitle>
+          <CardTitle>Inventario: insumos, empaques y producto terminado</CardTitle>
           <CardDescription>
-            A qué cuenta de inventario entra lo que se registra en Compras. Si un ingrediente o empaque debe ir a otra cuenta, se le
-            pone la suya; los demás usan la general.
+            A qué cuenta de inventario entra lo que se registra en Compras y lo que se produce. Si un ingrediente o empaque debe ir a
+            otra cuenta, se le pone la suya; los demás usan la general. Lo que ya está en existencia sale por la cuenta en la que
+            entró, aunque después se cambie.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -154,6 +155,7 @@ export function Mapeo({ edita }: { edita: boolean }) {
               [
                 ['inventario_insumos', 'Ingredientes (general)', mapa.data.inventario.insumos_cuenta_id],
                 ['inventario_empaques', 'Empaques (general)', mapa.data.inventario.empaques_cuenta_id],
+                ['inventario_productos', 'Producto terminado', mapa.data.inventario.productos_cuenta_id],
               ] as const
             ).map(([que, nombre, cuentaId]) => (
               <Renglon key={que} nombre={nombre} falta={cuentaId === null}>
@@ -272,24 +274,49 @@ export function Mapeo({ edita }: { edita: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Productos</CardTitle>
-          <CardDescription>La cuenta de ingresos de cada producto cuando se vende.</CardDescription>
+          <CardDescription>
+            La cuenta de ingresos de cada producto cuando se vende y la cuenta de costo a la que va lo que costó producirlo. Sin
+            cuenta de costo la venta se contabiliza igual; el costo espera en «Por contabilizar».
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="divide-y divide-border">
             {mapa.data.productos.map((p) => (
-              <Renglon key={p.id} nombre={p.nombre} inactivo={!p.activo} falta={p.cuenta_id === null && p.activo}>
+              <Renglon
+                key={p.id}
+                nombre={p.nombre}
+                inactivo={!p.activo}
+                falta={(p.cuenta_id === null || p.cuenta_costo_id === null) && p.activo}
+              >
                 {edita ? (
-                  <SelectorCuenta
-                    id={`map-prod-${p.id}`}
-                    cuentas={cuentas.data}
-                    valor={p.cuenta_id}
-                    alCambiar={(id) => guardar('producto', p.id, id)}
-                    clases={[4]}
-                    permitirVacio
-                    etiqueta={`Cuenta de ingresos de ${p.nombre}`}
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <SelectorCuenta
+                      id={`map-prod-${p.id}`}
+                      cuentas={cuentas.data}
+                      valor={p.cuenta_id}
+                      alCambiar={(id) => guardar('producto', p.id, id)}
+                      clases={[4]}
+                      permitirVacio
+                      vacio="Ingresos: sin asignar"
+                      etiqueta={`Cuenta de ingresos de ${p.nombre}`}
+                    />
+                    <SelectorCuenta
+                      id={`map-prod-costo-${p.id}`}
+                      cuentas={cuentas.data}
+                      valor={p.cuenta_costo_id}
+                      alCambiar={(id) => guardar('producto_costo', p.id, id)}
+                      clases={[6]}
+                      permitirVacio
+                      vacio="Costo de ventas: sin asignar"
+                      etiqueta={`Cuenta de costo de ventas de ${p.nombre}`}
+                    />
+                  </div>
                 ) : (
-                  <p className="text-sm">{cuentaDe(p.cuenta_id)}</p>
+                  <p className="text-sm">
+                    Ingresos: {cuentaDe(p.cuenta_id)}
+                    <br />
+                    Costo: {cuentaDe(p.cuenta_costo_id)}
+                  </p>
                 )}
               </Renglon>
             ))}

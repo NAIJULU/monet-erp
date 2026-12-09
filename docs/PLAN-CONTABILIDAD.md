@@ -463,6 +463,53 @@ Común a todas las fases:
 | 4.8 (N13) | Dado un producto cuyo costo supera su precio de venta menos costos de venta, cuando se consulta el informe, entonces aparece como candidato a deterioro. | unit:inv-01 |
 | 4.9 (R23, N22) — condicional | Dado un pedido marcado "en consignación", cuando se entrega, entonces no se reconoce ingreso hasta la liquidación. Solo se construye si se confirma que hay consignación. | db:inv-09 |
 
+**Decisiones del dueño (2026-12-09).** La fase se entrega en dos partes (4a y 4b). **No hay consignación:** el CA 4.9 no se construye. **Energía y trabajo de quien produce siguen como gasto;** el interruptor por categoría (CA 4.7) llega en la 4b. **La merma la clasifica la operadora** («normal» o «accidente»), pregunta que también llega en la 4b.
+
+**Estado: entrega 4a ejecutada el 2026-12-09** (capas PEPS, costo de producción y de ventas, mermas y conteos valorizados, costo estimado y su ajuste, inventario valorizado contra los libros: CA 4.1 a 4.5 y la parte contable del 4.6). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/inventario_valorizado.test.sql` (db:inv-01 a 11), `src/lib/costeo.test.ts` (unit:peps-01 y unit:inv-01) y `scripts/probar-ui.mjs` (ui:inv-01 a 03). Migración: `20261215090000_cont_f4_capas.sql`.
+
+**Qué quedó en la 4a.** La operadora registra lo mismo que antes; lo nuevo lo ven la administración y la contadora.
+
+- **Capas de costo.** Cada compra de insumos y cada producción crea una capa (`inventario_capas`) con lo que costó; lo que se produce, se vende, se daña o falta en un conteo gasta primero la capa más antigua (`inventario_consumos`). El costo se lleva en totales a 2 decimales, así una capa que se acaba queda exactamente en cero.
+- **Regla que todo respeta:** cada cambio en las capas tiene un comprobante del mismo valor, de modo que la suma de las capas por cuenta es el saldo de esa cuenta de inventario en los libros.
+- **Costo de producción (`PR`).** El lote vale los insumos gastados más los procesos delegables de la receta cuando los hizo otra persona. Pasa por 710505 (materia prima) y 740505 (servicios de terceros) y entra a 143005 Productos terminados.
+- **Costo de ventas (`IN`).** Al entregar un pedido o vender en feria sale el costo de lo vendido a la cuenta de costo del producto (612001, 612002). Reabrir el pedido o borrar la venta lo devuelve a las mismas capas, al mismo costo.
+- **Mermas y conteos (`IN`).** Merma a 612095, faltante a 539595, sobrante a 429505. El sobrante y la entrada suelta entran al último costo conocido, marcados «estimado».
+- **Gastar más de lo que hay (D9).** No se bloquea: el faltante queda como «descubierto» al último costo conocido. Cuando llega la compra, cubre primero ese faltante y la diferencia entre lo estimado y lo real va sola a 612099 (`inventario_regularizaciones`). No se recalcula hacia atrás.
+- **Inventario inicial.** Lo que había antes de la fecha de inicio de la contabilidad queda valorizado pero sin asiento: el informe lo muestra por cuenta para que la contadora lo incluya en su asiento de apertura (C-5).
+- **Pantallas.** Informes › Inventario (inventario valorizado a una fecha, con descarga) · Contabilidad › Libros › Inventario (capas contra libros, ítems con faltante y movimientos de un ítem con su valor) · «Historial de costo» en cada insumo y producto · «Costo real del último lote» junto al costo de receta · «A qué cuenta va cada cosa» (costo de ventas por producto y producto terminado).
+- **«Contar la caja»** ya no se bloquea por pendientes que no son de caja (por ejemplo, un costo de ventas sin cuenta); el cierre de mes sigue exigiendo la cola vacía.
+- **Reiniciar la práctica** rehace las capas desde el libro de movimientos y vuelve a contabilizar producciones, movimientos de inventario y ajustes de costo.
+
+**Cambios frente al plan en la 4a (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El costo de ventas va en **comprobante propio** (`IN`), no dentro del de la venta (matriz E4/E5: mismas cuentas, dos comprobantes). | Si al producto le falta la cuenta de costo, el ingreso y la caja se contabilizan igual; una venta de total cero también lleva su costo; la reapertura queda con su fecha real. Por confirmar con la contadora (C-3). |
+| Mermas y conteos se valorizan **desde la 4a**; a la 4b solo pasa la pregunta «¿normal o accidente?». | Sin eso el inventario valorizado no cuadraría con los libros. |
+| El cálculo vive **solo en la base**; `src/lib/costeo.ts` tiene tipos y textos, y las pruebas unitarias cubren el historial y el cuadre, no la fórmula. | Una sola fuente, igual que la retención. |
+| No hay capa de «apertura»: el inventario inicial son las capas anteriores a la fecha de inicio y **no se contabiliza solo**. | A qué valor entra a la SAS lo decide la contadora (C-5); el asiento guiado de apertura ya existe. |
+| `anular_compra` **no se redefinió**: la salida de inventario que ya generaba la valoriza el trigger, que reconoce el renglón anulado y saca primero de su propia capa. | Menos funciones tocadas; mismo resultado (db:inv-07). |
+| La cuenta de ajustes de costo (612099) es una **regla fija**, editable en Contabilidad › Reglas; no hay `ajustes_contables.cuenta_ajuste_costo_id`. | Es una sola cuenta para toda la empresa: no necesita un ajuste aparte. |
+| La cuenta de inventario se **fija en la capa** al crearla. | Cambiar después la cuenta de un insumo no descuadra: las capas viejas salen por la cuenta vieja (db:inv-10). |
+| `registrar_produccion` pasa a `privado` con envoltorio público de la misma firma, y nadie inserta producción ni consumo de producción directo. | El lote se costea en la misma transacción. |
+| Tabla `inventario_pendientes` y valorización con red de seguridad. | La operadora nunca se bloquea por un problema de costos; las pruebas exigen que la tabla quede vacía para que la red no esconda errores. |
+| Una cuenta nueva provisional: 612099 Ajustes de costo de inventario. Las demás (143005, 429505, 539595, 612001, 612002, 612095, 710505, 740505) ya estaban en el catálogo. | Por confirmar con la contadora junto con el catálogo. |
+
+**Riesgos conocidos de la 4a:**
+
+- Un gasto de feria con categoría Insumos o Empaques debita la cuenta de inventario sin crear capa: sale como «Por revisar» en el cuadre.
+- Editar (no borrar) una venta de feria ya registrada no mueve el inventario; la app no lo hace.
+- Producto terminado que ya estaba en existencia sin producción registrada entra con costo cero y marcado «estimado».
+- Las recetas sembradas no tienen cantidades: mientras no se completen, producir no gasta insumos y el lote queda con «costo incompleto».
+- Al anular una compra ya gastada, la reversa lleva la fecha de la compra y el ajuste de costo la del día en que se anula.
+- Borrar un pedido ya entregado deja el costo que ya salió: el inventario no vuelve.
+
+**Al publicar la 4a:** aplicar la migración antes de publicar la app. No hay función que redesplegar. Después conviene tocar **«Reiniciar la práctica»** para que los comprobantes de ensayo se rehagan con costos.
+
+**Pendiente del negocio (no bloquea):** que la contadora apruebe PEPS y el costo de ventas en comprobante aparte (C-3); cómo y a qué valor entra el inventario inicial de la SAS (C-5); la diferencia entre lo pagado por procesos delegados y lo aplicado a los lotes queda en 740505 para revisar al cierre (C-8).
+
+**Falta (entrega 4b):** pregunta «¿normal o accidente?» en la merma (CA 4.6), tratamiento por categoría e indirectos (CA 4.7), costo de referencia que se actualiza solo y aviso de productos que se venden por debajo del costo (CA 4.8).
+
 ### Fase 5 — Factura de proveedor por XML (R6-escalón 2)
 
 **Alcance.** Cargar el XML o ZIP de la factura electrónica (`AttachedDocument` UBL 2.1); prellenar proveedor, ítems, IVA y totales; aprender la equivalencia ítem del proveedor → insumo; conservar el XML como soporte.

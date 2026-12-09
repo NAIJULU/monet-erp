@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CapaCosto, CostoRealProducto, FilaKardex, InventarioValorizado } from '@/lib/costeo'
 import type { LineaPlan, TipoMovimiento } from '@/lib/inventario'
 import { supabase } from '@/lib/supabase'
 import type { Unidad } from '@/lib/tipos'
@@ -9,6 +10,10 @@ export const CLAVES_INVENTARIO = {
   existencias: ['inventario', 'existencias'] as const,
   movimientos: ['inventario', 'movimientos'] as const,
   plan: (presentacionId: number, cantidad: number) => ['inventario', 'plan', presentacionId, cantidad] as const,
+  valorizado: (fecha: string | null) => ['inventario', 'valorizado', fecha] as const,
+  kardex: (tipo: string, id: number, desde: string | null, hasta: string | null) => ['inventario', 'kardex', tipo, id, desde, hasta] as const,
+  capas: (tipo: string, id: number) => ['inventario', 'capas', tipo, id] as const,
+  costoReal: ['inventario', 'costo-real'] as const,
 }
 
 export interface ItemInventario {
@@ -197,5 +202,111 @@ export function useRegistrarMovimiento() {
       if (error && error.code !== '23505') throw error
     },
     onSuccess: invalidar,
+  })
+}
+
+// -----------------------------------------------------------------------------
+// Inventario valorizado (fase 4 de contabilidad). Solo administración y contabilidad.
+// -----------------------------------------------------------------------------
+
+/** Cuánto hay y cuánto vale a una fecha (hoy si no se indica), y cómo va contra los libros. */
+export function useInventarioValorizado(fecha: string | null = null, habilitado = true) {
+  return useQuery({
+    queryKey: CLAVES_INVENTARIO.valorizado(fecha),
+    enabled: habilitado,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('inventario_valorizado', { p_fecha: fecha })
+      if (error) throw error
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      const d = data as any
+      return {
+        fecha: d.fecha,
+        inicio: d.inicio ?? null,
+        items: (d.items ?? []).map((i: any) => ({ ...i, cantidad: num(i.cantidad) ?? 0, valor: num(i.valor) ?? 0 })),
+        cuentas: (d.cuentas ?? []).map((c: any) => ({
+          ...c,
+          capas: num(c.capas) ?? 0,
+          libros: num(c.libros) ?? 0,
+          inicial: num(c.inicial) ?? 0,
+          diferencia: num(c.diferencia) ?? 0,
+        })),
+        por_contabilizar: num(d.por_contabilizar) ?? 0,
+        sin_valorizar: num(d.sin_valorizar) ?? 0,
+      } as InventarioValorizado
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+    },
+  })
+}
+
+type ItemCosteado = Pick<ItemInventario, 'tipo' | 'id'>
+const parametrosItem = (item: ItemCosteado) => ({
+  p_insumo_id: item.tipo === 'insumo' ? item.id : null,
+  p_presentacion_id: item.tipo === 'producto' ? item.id : null,
+})
+
+/** Movimientos de un ítem con su valor y el saldo que va quedando. */
+export function useKardexValorizado(item: ItemCosteado | null, desde: string | null = null, hasta: string | null = null) {
+  return useQuery({
+    queryKey: CLAVES_INVENTARIO.kardex(item?.tipo ?? '', item?.id ?? 0, desde, hasta),
+    enabled: item !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('kardex_valorizado', { ...parametrosItem(item!), p_desde: desde, p_hasta: hasta })
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      return ((data ?? []) as any[]).map(
+        (f): FilaKardex => ({
+          ...f,
+          cantidad: num(f.cantidad) ?? 0,
+          valor: num(f.valor) ?? 0,
+          saldo_cantidad: num(f.saldo_cantidad) ?? 0,
+          saldo_valor: num(f.saldo_valor) ?? 0,
+        }),
+      )
+    },
+  })
+}
+
+/** Historial de costo de un ítem: cada entrada con lo que costó, cuánto queda y cuándo se acabó. */
+export function useCapasDeItem(item: ItemCosteado | null, habilitado = true) {
+  return useQuery({
+    queryKey: CLAVES_INVENTARIO.capas(item?.tipo ?? '', item?.id ?? 0),
+    enabled: habilitado && item !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('capas_de_item', parametrosItem(item!))
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      return ((data ?? []) as any[]).map(
+        (c): CapaCosto => ({
+          ...c,
+          cantidad: num(c.cantidad) ?? 0,
+          saldo: num(c.saldo) ?? 0,
+          costo_total: num(c.costo_total) ?? 0,
+          costo_unitario: num(c.costo_unitario),
+        }),
+      )
+    },
+  })
+}
+
+/** Costo real por unidad de cada producto: el de su último lote y el de la capa que se está vendiendo. */
+export function useCostoRealProductos(habilitado = true) {
+  return useQuery({
+    queryKey: CLAVES_INVENTARIO.costoReal,
+    enabled: habilitado,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('costo_real_productos')
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      return ((data ?? []) as any[]).map(
+        (c): CostoRealProducto => ({
+          ...c,
+          ultimo_costo: num(c.ultimo_costo),
+          en_uso_costo: num(c.en_uso_costo),
+          ultimo_estimado: Boolean(c.ultimo_estimado),
+          ultimo_incompleto: Boolean(c.ultimo_incompleto),
+          existencia_valor: num(c.existencia_valor) ?? 0,
+        }),
+      )
+    },
   })
 }

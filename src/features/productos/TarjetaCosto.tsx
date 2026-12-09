@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { margen, TEXTO_FALTA, type CostoReceta, type MotivoFalta } from '@/lib/costos'
-import { formatoCosto, formatoPesos } from '@/lib/formato'
+import { formatoCosto, formatoFecha, formatoPesos } from '@/lib/formato'
+import { useCostoRealProductos } from '@/lib/queries/inventario'
 import { describirRango } from '@/lib/precios'
 import type { Cliente, ReglaPrecio } from '@/lib/tipos'
 
@@ -29,6 +30,7 @@ export function TarjetaCosto({
   alConfirmar: () => void
 }) {
   const [propios, setPropios] = useState(false)
+  const real = useCostoRealProductos().data?.find((c) => c.presentacion_id === presentacionId)
   const hayDelegables = costo.lineas.some((l) => l.delegable)
   const valor = propios ? costo.costoPropio : costo.costoDelegando
   const aprox = costo.estado === 'aproximado' ? '≈ ' : ''
@@ -116,6 +118,38 @@ export function TarjetaCosto({
               </div>
             )}
           </>
+        )}
+
+        {real && (real.ultimo_costo !== null || real.en_uso_costo !== null) && (
+          <div className="rounded-xl border border-border p-3 text-sm">
+            <h3 className="font-semibold">Costo real del último lote</h3>
+            {real.ultimo_costo !== null ? (
+              <>
+                <p className="font-heading text-2xl font-semibold tabular-nums">
+                  {real.ultimo_estimado ? '≈ ' : ''}
+                  {formatoCosto(real.ultimo_costo)}
+                </p>
+                <p className="text-muted-foreground">
+                  Por unidad, con lo que de verdad costaron los insumos del lote del {formatoFecha(real.ultimo_fecha)}.
+                  {valor !== null && ` La receta dice ${aprox}${formatoCosto(valor)}.`}
+                </p>
+                {real.ultimo_incompleto && (
+                  <p className="mt-1 text-warning">Le falta costo: la receta tiene insumos sin cantidad o procesos sin valor.</p>
+                )}
+                {real.ultimo_estimado && !real.ultimo_incompleto && (
+                  <p className="mt-1 text-warning">Es estimado: se hizo con insumos que no tenían compra registrada.</p>
+                )}
+              </>
+            ) : (
+              <p className="text-muted-foreground">Aún no hay producciones con costo.</p>
+            )}
+            {real.en_uso_costo !== null && real.en_uso_costo !== real.ultimo_costo && (
+              <p className="mt-1 text-muted-foreground">
+                Lo que se está vendiendo hoy es del lote del {formatoFecha(real.en_uso_fecha)} y costó {formatoCosto(real.en_uso_costo)} por
+                unidad.
+              </p>
+            )}
+          </div>
         )}
 
         <div>

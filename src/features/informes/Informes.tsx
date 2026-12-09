@@ -8,17 +8,22 @@ import { BarrasRanking } from '@/components/graficas/BarrasRanking'
 import { ColumnasApiladas, type PuntoColumnas } from '@/components/graficas/ColumnasApiladas'
 import { InsigniaCosto } from '@/components/Insignias'
 import { SelectorPeriodo, rangoDe, type PeriodoExtendido } from '@/components/SelectorPeriodo'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { costoPorUnidad, csvInventarioValorizado, resumenValorizado } from '@/lib/costeo'
+import { descargarCSV } from '@/lib/descargas'
 import { costosPorPresentacion } from '@/lib/costos'
-import { formatoCosto, formatoFecha, formatoFechaHora, formatoNumero, formatoPesos } from '@/lib/formato'
-import { margenPorProducto, ranking, resumenVentas, valorInventario, ventasPorPeriodo, type FilaVenta } from '@/lib/informes'
+import { formatoCosto, formatoFecha, formatoFechaHora, formatoNumero, formatoPesos, hoyBogota } from '@/lib/formato'
+import { margenPorProducto, ranking, resumenVentas, ventasPorPeriodo, type FilaVenta } from '@/lib/informes'
 import { formatoCantidad } from '@/lib/inventario'
-import { useCatalogo, useInsumos } from '@/lib/queries/catalogo'
+import { useCatalogo } from '@/lib/queries/catalogo'
 import { usePerfiles } from '@/lib/queries/ajustes'
 import { useBitacora, useInformeVentas, type RegistroBitacora } from '@/lib/queries/informes'
-import { useExistencias } from '@/lib/queries/inventario'
+import { useInventarioValorizado } from '@/lib/queries/inventario'
 import { cn } from '@/lib/utils'
 
 const SERIES = [
@@ -84,7 +89,7 @@ export function Informes() {
             )}
           </TabsContent>
           <TabsContent value="inventario">
-            <InformeInventario catalogo={catalogo.data ?? []} />
+            <InformeInventario />
           </TabsContent>
           <TabsContent value="actividad">
             <InformeActividad />
@@ -243,52 +248,89 @@ function InformeMargen({ filas, catalogo }: { filas: FilaVenta[]; catalogo: Para
   )
 }
 
-function InformeInventario({ catalogo }: { catalogo: Parameters<typeof costosPorPresentacion>[0] }) {
-  const existencias = useExistencias()
-  const insumos = useInsumos()
-  if (existencias.isPending || insumos.isPending) return <ListaCargando />
-  if (existencias.isError) return <ErrorCarga error={existencias.error} alReintentar={() => existencias.refetch()} />
-  const costosProducto = costosPorPresentacion(catalogo)
-  const costoInsumo = new Map((insumos.data ?? []).map((i) => [i.id, i.costo?.costo_unitario ?? null]))
-  const filas = [
-    ...existencias.data.productos.map((p) => ({ ...p, costoUnitario: costosProducto.get(p.id)?.costo ?? null })),
-    ...existencias.data.insumos.filter((i) => i.unidad).map((i) => ({ ...i, costoUnitario: costoInsumo.get(i.id) ?? null })),
-  ]
-  const v = valorInventario(filas)
+function InformeInventario() {
+  const hoy = hoyBogota()
+  const [fecha, setFecha] = useState(hoy)
+  const inv = useInventarioValorizado(fecha === hoy ? null : fecha)
+  if (inv.isPending) return <ListaCargando />
+  if (inv.isError) return <ErrorCarga error={inv.error} alReintentar={() => inv.refetch()} />
+  const r = resumenValorizado(inv.data)
+  const filas = inv.data.items
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Tile etiqueta="Valor estimado" valor={formatoPesos(v.total)} detalle={`${v.valorados} ítems con costo`} />
-        <Tile etiqueta="Con existencia sin costo" valor={formatoNumero(v.sinCosto)} detalle="No suman al valor" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Field className="w-44">
+          <FieldLabel htmlFor="inv-fecha">Inventario al</FieldLabel>
+          <Input id="inv-fecha" type="date" value={fecha} max={hoy} onChange={(e) => setFecha(e.target.value || hoy)} />
+        </Field>
+        <Button
+          variant="outline"
+          disabled={filas.length === 0}
+          onClick={() => descargarCSV(`inventario-valorizado-${inv.data.fecha}.csv`, csvInventarioValorizado(inv.data))}
+        >
+          <Download data-icon="inline-start" />
+          Descargar inventario
+        </Button>
       </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Tile etiqueta="Valor del inventario" valor={formatoPesos(r.total)} detalle="Al costo de lo que entró" />
+        <Tile etiqueta="Insumos y empaques" valor={formatoPesos(r.insumos)} />
+        <Tile etiqueta="Producto terminado" valor={formatoPesos(r.productos)} />
+      </div>
+      {(r.descubiertos > 0 || r.estimados > 0 || inv.data.sin_valorizar > 0) && (
+        <p className="rounded-xl bg-warning-soft/60 px-3 py-2 text-sm">
+          {[
+            r.descubiertos > 0 ? `${contar(r.descubiertos, 'ítem se gastó', 'ítems se gastaron')} más de lo que había entrado` : null,
+            r.estimados > 0 ? `${contar(r.estimados, 'ítem tiene', 'ítems tienen')} costo estimado o incompleto` : null,
+            inv.data.sin_valorizar > 0 ? `${contar(inv.data.sin_valorizar, 'movimiento está', 'movimientos están')} sin costear` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          . El valor es firme cuando todo entra por Compras y Producción.
+        </p>
+      )}
       <Card>
         <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="py-2 font-medium">Ítem</th>
-                <th className="py-2 text-right font-medium">Existencia</th>
-                <th className="py-2 text-right font-medium">Costo unitario</th>
-                <th className="py-2 text-right font-medium">Valor</th>
-              </tr>
-            </thead>
-            <tbody className="tabular-nums">
-              {filas.map((f) => (
-                <tr key={f.clave} className="border-t border-border">
-                  <td className="py-2">
-                    {f.nombre}
-                    {f.tipo === 'producto' && <span className="text-muted-foreground"> · {f.detalle}</span>}
-                  </td>
-                  <td className={cn('py-2 text-right', f.existencia < 0 && 'text-destructive')}>{formatoCantidad(f.existencia, f.unidad)}</td>
-                  <td className="py-2 text-right">{f.costoUnitario === null ? 'Sin costo' : formatoCosto(f.costoUnitario)}</td>
-                  <td className="py-2 text-right">{f.costoUnitario === null || f.existencia <= 0 ? '—' : formatoPesos(f.existencia * f.costoUnitario)}</td>
+          {filas.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No había inventario con costo en esa fecha.</p>
+          ) : (
+            <table className="w-full min-w-[32rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-2 font-medium">Ítem</th>
+                  <th className="py-2 text-right font-medium">Existencia</th>
+                  <th className="py-2 text-right font-medium">Costo por unidad</th>
+                  <th className="py-2 text-right font-medium">Valor</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="tabular-nums">
+                {filas.map((f) => {
+                  const unitario = costoPorUnidad(f.valor, f.cantidad)
+                  return (
+                    <tr key={`${f.tipo}-${f.id}`} className="border-t border-border">
+                      <td className="py-2">
+                        <span className="flex flex-wrap items-center gap-2">
+                          {f.nombre}
+                          {f.descubierto && <Badge variant="warning">Sin existencias</Badge>}
+                          {f.incompleto && <Badge variant="warning">Costo incompleto</Badge>}
+                          {f.estimado && !f.incompleto && <Badge variant="neutral">Estimado</Badge>}
+                        </span>
+                      </td>
+                      <td className={cn('py-2 text-right', f.cantidad < 0 && 'text-destructive')}>{formatoCantidad(f.cantidad, f.unidad)}</td>
+                      <td className="py-2 text-right">{unitario === null || f.valor === 0 ? 'Sin costo' : formatoCosto(unitario)}</td>
+                      <td className="py-2 text-right">{formatoPesos(f.valor)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">Existencias de hoy (no dependen del periodo elegido).</p>
+      <p className="text-xs text-muted-foreground">
+        Sale primero lo más antiguo: cada existencia vale lo que costaron las entradas que aún no se han gastado. No depende del
+        periodo elegido arriba.
+      </p>
     </div>
   )
 }

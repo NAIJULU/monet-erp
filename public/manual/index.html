@@ -659,6 +659,15 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   </table></div>
   <p>Ningún costo se muestra como exacto si falta algo, y lo que está sin confirmar <b>no entra</b> en los márgenes ni en los informes. El costo no incluye la mano de obra de la dueña en la mezcla.</p>
 
+  <h3 id="costo-real">Costo de receta y costo real</h3>
+  <p>La administración y quien lleva la contabilidad ven dos datos más, que salen solos de las compras y las producciones:</p>
+  <ul>
+    <li><b>Costo real del último lote</b> (en el producto, junto al costo de la receta): lo que de verdad costó cada unidad del último lote, con los insumos al precio al que se compraron. Si es distinto del de la receta, es hora de revisar la receta o el precio de venta.</li>
+    <li><b>Historial de costo</b> (en cada insumo y en cada producto): cada entrada con lo que costó, cuánto queda y cuándo se acabó. Como se gasta primero lo más antiguo, ahí se ve desde cuándo el insumo sale más caro.</li>
+  </ul>
+  <div class="capturas"><figure><a href="media/img/historial-costo.webp"><img src="media/img/historial-costo.webp" width="390" height="593" loading="lazy" alt="Formulario del insumo Leche con el historial de costo: una compra a 3 pesos por mililitro que ya se acabó y otra a 3,60 que está en uso."></a><figcaption>El historial de costo de un insumo. Datos de ejemplo.</figcaption></figure></div>
+  <p>«≈» y «Estimado» quieren decir que el lote se hizo con algún insumo que no tenía compra registrada. «Le falta costo» quiere decir que la receta tiene insumos sin cantidad o procesos sin valor.</p>
+
   <h3>Confirma los valores anotados</h3>
   <p>Si la receta tiene valores sin saber si son por unidad o por tanda, verás «N valores sin confirmar» y el botón <span class="ui">Confirmar valores</span>.</p>
   <ol class="pasos">
@@ -917,6 +926,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Merma:</b> el motivo es obligatorio: Se derritió, Vencido, Dañado o roto, Degustación u Otro (con detalle).</li>
     <li><b>Conteo:</b> si lo contado es igual a lo que dice la app, no hay nada que ajustar.</li>
     <li>Siempre confirmas antes de guardar. Si algo queda en negativo, la app lo advierte.</li>
+    <li>Cada producción, merma y conteo queda además con su costo, sin que tengas que escribirlo: lo calcula la app con lo que costaron las compras. Lo ven la administración y quien lleva la contabilidad en <a href="#costo-inventario">Contabilidad</a> e <a href="#informes">Informes</a>.</li>
   </ul>
   <h3>Existencias, alertas y «por producir»</h3>
   <ul>
@@ -1195,11 +1205,11 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <tbody>
       <tr><td><b>Ventas</b></td><td>Ventas, pedidos entregados, ferias y unidades; gráfica por día (o por mes en rangos largos) con <span class="ui">Ver tabla</span>; rankings por producto, cliente y evento.</td><td>Ver qué y a quién vendes más. <span class="ui">Exportar detalle a Excel (CSV)</span>.</td></tr>
       <tr><td><b>Margen</b></td><td>Ventas con costo conocido, costo estimado, margen y tabla por producto.</td><td>Saber qué producto deja más. Avisa qué ventas quedaron fuera por falta de costo.</td></tr>
-      <tr><td><b>Inventario</b></td><td>Valor estimado de lo que tienes hoy y lo que no tiene costo.</td><td>Saber cuánto dinero tienes en existencias.</td></tr>
+      <tr><td><b>Inventario</b></td><td>Cuánto vale lo que tienes, a la fecha que elijas en <span class="ui">Inventario al</span>, con lo que de verdad costó cada compra y cada producción. Marca lo que tiene costo «Estimado» o «Costo incompleto».</td><td>Saber cuánto dinero tienes en existencias. <span class="ui">Descargar inventario</span> lo baja para Excel.</td></tr>
       <tr><td><b>Actividad</b></td><td>Los últimos 100 cambios: quién, qué y cuándo.</td><td>Revisar quién cambió un pedido, un precio o un gasto.</td></tr>
     </tbody>
   </table></div>
-  <p>El periodo (Este mes, Mes anterior, Últimos 7 días o Elegir fechas) cambia Ventas y Margen. Inventario siempre muestra el día de hoy.</p>
+  <p>El periodo (Este mes, Mes anterior, Últimos 7 días o Elegir fechas) cambia Ventas y Margen. Inventario tiene su propia fecha: viene en hoy y puedes poner una anterior.</p>
   <div class="capturas"><figure class="ancha"><a href="media/img/informe-ventas.webp"><img src="media/img/informe-ventas.webp" width="1280" height="1072" loading="lazy" alt="Informe de ventas en el computador: tarjetas de ventas, pedidos entregados, ferias y unidades; gráfica de ventas por día y rankings por producto, cliente y evento."></a><figcaption>Informe de ventas con datos de ejemplo.</figcaption></figure></div>
   <div class="aviso ojo"><strong>Cómo se cuentan las ventas</strong><p>Ventas = pedidos <b>entregados</b> (en la fecha de entrega) + ventas de feria <b>ya sincronizadas</b>. Un pedido reabierto deja de contar. Los pagos de Ingresos y gastos no cambian este informe.</p></div>
 </section>
@@ -1207,7 +1217,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
 <section class="capitulo" id="contabilidad" aria-labelledby="t-contabilidad">
   <span class="etiqueta">Función · Administración, contabilidad y contador(a)</span>
   <h2 id="t-contabilidad">Contabilidad</h2>
-  <p class="entradilla">La contabilidad sale sola de lo que ya registras: cada gasto, pago, compra, entrega y venta de feria arma su comprobante. Tú no escribes débitos ni créditos.</p>
+  <p class="entradilla">La contabilidad sale sola de lo que ya registras: cada gasto, pago, compra, producción, entrega, venta de feria, merma y conteo arma su comprobante. Tú no escribes débitos ni créditos.</p>
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Llevar los libros de la empresa sin digitar dos veces y dejar que la asesora o la contadora los revisen.</p></div>
     <div><b>Cuándo usarla</b><p>Cuando aparezca un número en <span class="ui">Por contabilizar</span> y al cierre de cada mes.</p></div>
@@ -1219,10 +1229,10 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <tbody>
       <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
-      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, y caja y bancos (saldos y movimientos, solo para consultar).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar) e inventario (lo que vale contra lo que dicen los libros).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
       <tr><td><b>Equipos</b></td><td>Los equipos comprados (congelador, máquinas) con su costo y la compra de la que vienen.</td><td>Consultar qué equipos tiene la empresa. El desgaste (depreciación) se llevará más adelante.</td></tr>
-      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, impuestos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto, y a qué cuenta de inventario entra lo comprado; definir los impuestos; cerrar el mes.</td></tr>
+      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, impuestos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto (su venta y su costo), y a qué cuenta de inventario entra lo comprado y lo producido; definir los impuestos; cerrar el mes.</td></tr>
     </tbody>
   </table></div>
 
@@ -1236,6 +1246,28 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>RUT y efectivo:</b> cada cuántos meses pedir un RUT nuevo y desde cuántas UVT avisar un pago en efectivo.</li>
     <li>En <span class="ui">A qué cuenta va cada cosa</span> se elige qué tipo de retención le aplica a cada categoría de gasto y la cuenta de los equipos.</li>
   </ul>
+
+  <h3 id="costo-inventario">El costo del inventario</h3>
+  <p>Nadie tiene que registrar nada nuevo: sale de las compras, las producciones, las entregas, las ventas de feria, las mermas y los conteos que ya se anotan.</p>
+  <ul>
+    <li><b>Cada compra entra con lo que costó.</b> Si compras leche a $3.000 el litro y después a $3.600, la app guarda las dos entradas por separado.</li>
+    <li><b>Se gasta primero lo más antiguo.</b> Al producir, vender, dañarse algo o faltar en un conteo, sale primero la entrada más vieja, a su costo.</li>
+    <li><b>Cada lote producido vale lo que gastó:</b> los insumos que descontó y, si los procesos los hizo otra persona, lo que dice la receta que cuestan.</li>
+    <li><b>Al entregar o vender sale el costo de lo vendido</b>, en un comprobante aparte del de la venta. Si reabres el pedido o borras la venta, ese costo vuelve al inventario.</li>
+    <li><b>Si se gasta más de lo que había entrado, la app no bloquea:</b> le pone a lo que falta el último costo conocido y lo marca «estimado». Cuando registras la compra que faltaba, la diferencia se ajusta sola.</li>
+  </ul>
+  <p>En <span class="ui">Libros → Inventario</span> cada cuenta de inventario dice cuánto vale según lo que entró y salió, y cuánto dicen los libros:</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Estado</th><th scope="col">Qué significa</th><th scope="col">Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Cuadra</b></td><td>El inventario vale lo mismo que dicen los libros.</td><td>Nada.</td></tr>
+      <tr><td><b>Falta el asiento de apertura</b></td><td>La diferencia es el inventario que ya había antes de empezar la contabilidad.</td><td>La contadora lo incluye en su asiento de apertura; la pantalla muestra el valor por cuenta.</td></tr>
+      <tr><td><b>Por revisar</b></td><td>Hay una diferencia sin explicar.</td><td>Mira si hay algo en <span class="ui">Por contabilizar</span>. Si no, avisa a quien lleva la contabilidad.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Debajo aparece la lista <b>«Se gastó más de lo que había entrado»</b> (casi siempre falta registrar una compra) y los <b>movimientos de un ítem, con su valor</b>: eliges un insumo o un producto y ves cada entrada y salida, cuánto queda y cuánto vale. Se descarga para Excel.</p>
+  <div class="capturas"><figure class="ancha"><a href="media/img/libro-inventario.webp"><img src="media/img/libro-inventario.webp" width="1280" height="961" loading="lazy" alt="Contabilidad, Libros, Inventario: tres cuentas de inventario que cuadran con los libros y los movimientos del Envuelto con su valor."></a><figcaption>Lo que vale el inventario contra lo que dicen los libros, y los movimientos de un producto con su valor. Datos de ejemplo.</figcaption></figure></div>
+  <div class="aviso ojo"><strong>El costo de ventas necesita su cuenta</strong><p>Cada producto tiene dos cuentas en <span class="ui">Configuración → A qué cuenta va cada cosa</span>: la de su venta y la de su <b>costo de ventas</b>. Si a un producto nuevo le falta la segunda, la venta se contabiliza igual y el costo queda en <span class="ui">Por contabilizar</span> hasta que la asignes.</p></div>
 
   <h3>Práctica y contabilidad oficial</h3>
   <p>Mientras la empresa se constituye, la contabilidad está <b>en práctica</b>: los comprobantes son de ensayo y sirven para revisar que todo quede bien. Cuando la empresa esté constituida, la administración entra a <span class="ui">Configuración → Arranque y meses</span>, pone la fecha de constitución y toca <span class="ui">Iniciar la contabilidad oficial</span>. Los comprobantes de ensayo se borran, se contabiliza de nuevo desde esa fecha y los consecutivos empiezan en 1. Los pedidos, gastos y ventas no se tocan.</p>
