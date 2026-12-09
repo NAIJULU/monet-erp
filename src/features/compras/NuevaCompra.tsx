@@ -249,7 +249,10 @@ export function NuevaCompra() {
     if (params.has('factura')) setParams({}, { replace: true })
   }
 
-  const cambiarEmpareje = (indice: number, e: Empareje) => setEmparejes((es) => es.map((x, i) => (i === indice ? e : x)))
+  const cambiarEmpareje = (indice: number, e: Empareje) => {
+    setEmparejes((es) => es.map((x, i) => (i === indice ? e : x)))
+    setFalta(null)
+  }
 
   const borrador = (retencionSugerida: number) => ({
     iva: factura ? null : iva,

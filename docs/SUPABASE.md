@@ -42,6 +42,7 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `20261214090000_cont_where.sql` | Arreglo: `guardar_ajustes_tributarios`, `asignar_cuenta` y `reiniciar_contabilidad` cambiaban filas sin `WHERE` y en producción fallaban (extensión `safeupdate`). Mismas funciones, ahora con `WHERE` |
 | `20261215090000_cont_f4_capas.sql` | Contabilidad, fase 4a: inventario valorizado por capas PEPS (`inventario_capas`, `inventario_consumos`, `inventario_regularizaciones`, `inventario_pendientes`). Cada compra y producción entra con su costo; producción, ventas, mermas y conteos gastan la capa más antigua y se contabilizan solos (comprobantes `PR` e `IN`); lo que se gasta sin existencia queda estimado y se ajusta al llegar la compra. Lecturas: `inventario_valorizado`, `kardex_valorizado`, `capas_de_item`, `costo_real_productos`. `registrar_produccion` pasa a costear el lote; «Contar la caja» ya no se bloquea por pendientes ajenos a la caja. Crea, si falta, la cuenta 612099 y exige que existan y estén activas 143005, 429505, 539595, 612095, 710505 y 740505. Termina reconstruyendo las capas desde los movimientos; no toca los libros |
 | `20261216090000_cont_f4b_costos.sql` | Contabilidad, fase 4b: `movimientos_inventario.clase_merma` y hecho `merma_accidente` (cuenta provisional 539599); `categorias_finanzas.tratamiento` y `tasa_por_unidad`, tabla `produccion_indirectos` (lo que absorbió cada lote, fijo al producir) y `fijar_tratamiento()`; el costo de referencia de `insumo_costos` se actualiza solo con la última compra registrada; `precios_activos()` de solo lectura para el aviso de productos que se venden por debajo de lo que cuestan. |
+| `20261217090000_cont_f5_xml.sql` | Contabilidad, fase 5: factura del proveedor por XML. `compras.cufe` (único entre las compras registradas), `xml_path` y a nombre de quién salió; bucket privado `facturas` (solo XML, nadie reemplaza ni borra); tabla `proveedor_items` (qué es cada ítem de la factura de cada proveedor); IVA exacto por renglón en `calcular_impuestos_compra` y `registrar_compra`; aviso `factura_a_otro`; RPC `equivalencias_proveedor`, `compra_por_cufe` y `soportes_comprobante` |
 
 **Opción A: con la CLI** (recomendada)
 
@@ -85,6 +86,8 @@ Las migraciones conceden permisos explícitos solo al rol `authenticated`. El ro
 ## 5. Archivos (Storage)
 
 La migración crea el bucket **`comprobantes`** como privado (10 MB máximo; JPG, PNG, WEBP, HEIC o PDF). Verifica en **Storage** que aparezca como *Private*. Los archivos se descargan solo con enlaces firmados de corta duración.
+
+La migración de la fase 5 de contabilidad crea además el bucket **`facturas`**, también privado (10 MB; solo XML). Guarda el archivo de cada factura electrónica cargada en Compras, en `<usuario>/<CUFE>.xml`. Lo sube quien tiene el permiso Compras, en su propia carpeta; lo leen quienes ven las compras (administración, contabilidad y Compras). **No tiene políticas de actualizar ni de borrar**: un archivo guardado no se reemplaza. Al registrar la compra, la base comprueba que el archivo exista.
 
 ## 6. Función para crear cuentas
 

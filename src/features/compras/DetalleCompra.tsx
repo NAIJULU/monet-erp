@@ -344,7 +344,7 @@ export function DetalleCompra() {
                 <>
                   <p className="text-sm">
                     Factura electrónica{c.numero_soporte ? ` ${c.numero_soporte}` : ''}: su archivo quedó guardado con la compra.
-                    {c.adquirente_nombre ? ` Salió a nombre de ${c.adquirente_nombre}.` : ''}
+                    {c.adquirente_nombre ? ` Salió a nombre de ${c.adquirente_nombre.replace(/\.$/, '')}.` : ''}
                   </p>
                   <BotonArchivo
                     ruta={c.xml_path}

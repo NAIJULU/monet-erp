@@ -105,6 +105,7 @@ export function RenglonesFactura({
                   <FieldLabel>¿Qué es?</FieldLabel>
                   <Pastillas
                     etiqueta={`Qué es el renglón ${i + 1}`}
+                    envuelve
                     opciones={QUE_ES}
                     valor={(e.destino ?? '') as DestinoLinea}
                     alCambiar={(destino) => destino !== e.destino && cambiar({ destino, insumo_id: null, categoria_id: null })}
