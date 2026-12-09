@@ -964,6 +964,14 @@ export async function simularSupabase(contexto) {
       if (fn === 'saldos_tesoreria') {
         return veContabilidad() || puede('finanzas') ? responder(saldosTesoreria()) : sinPermiso('No tienes acceso a caja y bancos.')
       }
+      if (fn === 'aviso_saldo_pago') {
+        // Solo un aviso: quien no ve el saldo recibe el sí o el no, nunca la cifra.
+        const metodo = db.metodos_pago.find((m) => m.id === args.p_metodo_pago_id)
+        const t = metodo?.cuenta_tesoreria_id ? cuentaDeTesoreria(metodo.cuenta_tesoreria_id) : null
+        if (!t || !(args.p_valor > 0) || !(veContabilidad() || puede('finanzas') || puede('compras'))) return responder(null)
+        const saldo = saldoTesoreria(t.id)
+        return responder({ cuenta: t.nombre, queda_negativo: saldo - args.p_valor < 0, saldo: veTesoreria(t.tipo) ? saldo : null })
+      }
       if (fn === 'movimientos_tesoreria') {
         const t = cuentaDeTesoreria(args.p_cuenta_tesoreria_id)
         if (!t) return regla('Esa caja o banco no existe.')

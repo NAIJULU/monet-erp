@@ -21,6 +21,7 @@ import { tienePermiso } from '@/lib/permisos'
 import { useCategorias, useGuardarMovimientoFinanciero, useMetodosPago } from '@/lib/queries/finanzas'
 import { usePedidos } from '@/lib/queries/pedidos'
 import { cn } from '@/lib/utils'
+import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
 
 const NINGUNO = 'ninguno'
 
@@ -272,6 +273,11 @@ export function FormularioFinanciero({
                 )}
               />
             </div>
+            <AvisoSaldoPago
+              metodoId={form.watch('metodo_pago_id') ?? null}
+              valor={form.watch('valor') ?? null}
+              habilitado={abierta && tipo === 'gasto' && !movimiento}
+            />
             <Field data-invalid={Boolean(e.fecha)}>
               <FieldLabel htmlFor="fn-fecha">Fecha</FieldLabel>
               <Input id="fn-fecha" type="date" max={hoyBogota()} {...form.register('fecha')} />

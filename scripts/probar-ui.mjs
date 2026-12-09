@@ -1070,7 +1070,7 @@ try {
       const grafica = p.getByRole('group', { name: 'Ventas por día' })
       await grafica.waitFor()
       await p.getByText('Pedidos', { exact: true }).first().waitFor()
-      const columna = grafica.getByRole('img').filter({ hasText: '' }).nth(new Date().getDate() - 1)
+      const columna = grafica.getByRole('img').filter({ hasText: '' }).nth(Number(haceDias(0).slice(8)) - 1) // el día de hoy en Bogotá, como la app
       await columna.focus()
       const tip = p.getByRole('tooltip')
       await tip.getByText(/^\$\s?174\.000$/).waitFor()
@@ -1802,6 +1802,9 @@ try {
       await hoja.getByText(/Es más de lo que se debe/).waitFor()
       await hoja.getByLabel('¿Cuánto pagaste?').fill('40000')
       await hoja.getByText(/Quedarían por pagar \$\s?60\.000/).waitFor()
+      // Avisa sin bloquear y sin decirle el saldo a quien no lo puede ver.
+      await hoja.getByText('Con este pago, Caja menor (efectivo) queda en negativo según lo registrado.', { exact: false }).waitFor()
+      if (await hoja.getByText(/En Caja menor \(efectivo\) hay/).count()) throw new Error('le muestra el saldo a quien solo tiene Compras')
       await hoja.getByRole('button', { name: 'Guardar pago' }).click()
       await visible(p, /Pago guardado\. Quedan por pagar \$\s?60\.000\./)
       await visible(p, 'Pagada en parte')
@@ -1834,6 +1837,18 @@ try {
       await p.getByRole('link', { name: /Pago de la compra #1/ }).first().click()
       await p.waitForURL(`${BASE}/compras/1`)
       await visible(p, 'CO-1')
+    })
+    await verificar('ui:com-13 avisa cuando un gasto deja la caja en negativo, y el saldo negativo no se parte', async () => {
+      await p.goto(`${BASE}/finanzas`)
+      await p.getByRole('button', { name: 'Gasto', exact: true }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Valor').fill('5000')
+      await hoja.getByLabel('Método de pago').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Efectivo' }).click()
+      await hoja.getByText(/En Caja menor \(efectivo\) hay −\$\s?150\.000 según lo registrado: con este pago queda en negativo\./).waitFor()
+      await p.keyboard.press('Escape')
+      await p.getByRole('tab', { name: 'Caja y bancos' }).click()
+      await p.getByRole('list', { name: 'Movimientos' }).getByText(/Saldo −\$\s?150\.000/).first().waitFor()
     })
     await verificar('ui:com-03 el insumo sugiere el último precio y la administración decide si lo usa', async () => {
       await p.goto(`${BASE}/productos?vista=insumos`)
