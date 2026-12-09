@@ -439,6 +439,8 @@ Común a todas las fases:
 
 **Al publicar la 3b:** aplicar la migración antes de publicar la app. No hay función que redesplegar. Con el régimen y el IVA «por definir», las compras se contabilizan **igual que antes**.
 
+**Arreglo del 2026-12-09 (`20261214090000_cont_where.sql`):** al probar en producción no se pudo guardar el régimen de la empresa. Supabase carga la extensión `safeupdate` en las conexiones de la app y rechaza todo `UPDATE` o `DELETE` sin `WHERE`, también dentro de funciones; el Postgres de las pruebas no la tiene. Fallaban `guardar_ajustes_tributarios` (régimen, IVA, vigencia del RUT, tope de efectivo), `asignar_cuenta` (cuenta general de ingredientes, de empaques y de equipos) y `reiniciar_contabilidad` (reiniciar la práctica e **iniciar la contabilidad oficial**, de las fases 1 y 2). Se les agregó el `WHERE` y `supabase/tests/where.test.sql` revisa todas las funciones vigentes para que no vuelva a pasar.
+
 **Pendiente del negocio (no bloquea):** régimen ordinario o SIMPLE (C-4) y si el IVA de compras se descuenta (A-2); que la contadora confirme la UVT y las tarifas y cargue la UVT de 2027 (A-5); la base mínima de honorarios.
 
 **Al desplegar (3a):** aplicar la migración **antes** de publicar la app (la app ya lee `perm_compras`) y **volver a desplegar la función `gestionar-usuarios`**. Riesgos conocidos: una compra en efectivo hecha en plena feria no entra al cuadre de esa feria; mientras haya algo "Por contabilizar", "Contar la caja" sigue bloqueado; un pago posterior al inicio de la contabilidad oficial de una compra anterior a ese inicio debita 220505 sin que la compra lo haya acreditado (revisarlo con la contadora al arrancar).
