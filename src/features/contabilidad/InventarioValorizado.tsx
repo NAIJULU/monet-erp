@@ -15,6 +15,7 @@ import { formatoCambio, formatoCantidad } from '@/lib/inventario'
 import { useInventarioValorizado, useKardexValorizado } from '@/lib/queries/inventario'
 import { contar } from '@/lib/texto'
 import { cn } from '@/lib/utils'
+import { HistorialCosto } from '@/features/productos/HistorialCosto'
 
 const ESTADO: Record<EstadoCuadre, { texto: string; variante: 'success' | 'warning' | 'danger' }> = {
   cuadra: { texto: 'Cuadra', variante: 'success' },
@@ -132,7 +133,7 @@ export function InventarioValorizado() {
 
       <section aria-labelledby="inv-kardex" className="flex flex-col gap-3">
         <h3 id="inv-kardex" className="font-heading text-lg font-semibold">
-          Movimientos de un ítem, con su valor
+          Historial de costo y movimientos de un ítem
         </h3>
         <Field className="sm:max-w-sm">
           <FieldLabel htmlFor="kardex-item">Insumo o producto</FieldLabel>
@@ -149,7 +150,14 @@ export function InventarioValorizado() {
             </SelectContent>
           </Select>
         </Field>
-        {elegido && <Kardex item={elegido} />}
+        {elegido && (
+          <>
+            <div className="rounded-xl bg-card">
+              <HistorialCosto item={{ tipo: elegido.tipo, id: elegido.id }} unidad={elegido.unidad} />
+            </div>
+            <Kardex item={elegido} />
+          </>
+        )}
       </section>
     </div>
   )
