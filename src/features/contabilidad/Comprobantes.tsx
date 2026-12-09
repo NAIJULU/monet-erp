@@ -139,6 +139,13 @@ export function Comprobantes({ edita }: { edita: boolean }) {
   )
 }
 
+/** Los comprobantes del cierre no salen de un registro que se edite: se deshacen desde Cierre. */
+const COMO_DESHACER: Record<string, string> = {
+  depreciaciones_mes: 'Para deshacerlo, reabre ese mes en Cierre.',
+  cierres_anuales: 'Para deshacerlo, la administración reabre el año en Cierre.',
+  provisiones_renta: 'Para deshacerlo, anula la provisión en Cierre.',
+}
+
 function DetalleComprobante({
   comprobante: c,
   alCerrar,
@@ -209,7 +216,7 @@ function DetalleComprobante({
             ) : (
               nombreOrigen(c.origen_tabla, c.origen_id)
             )}
-            {c.origen_tabla !== null && '. Para corregirlo, cambia o borra ese registro: el comprobante se reversa solo.'}
+            {c.origen_tabla !== null && `. ${COMO_DESHACER[c.origen_tabla] ?? 'Para corregirlo, cambia o borra ese registro: el comprobante se reversa solo.'}`}
           </p>
           {soportes && (soportes.xml_path || soportes.soporte_path) && (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Soportes del comprobante">

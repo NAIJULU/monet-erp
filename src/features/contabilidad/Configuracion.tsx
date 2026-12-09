@@ -1,33 +1,32 @@
-import { CalendarCheck, FlaskConical, Lock, LockOpen } from 'lucide-react'
+import { CalendarCheck, FlaskConical } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/lib/auth'
-import { nombreMes, type PeriodoContable } from '@/lib/contabilidad'
 import { mensajeError } from '@/lib/errores'
-import { formatoFecha, hoyBogota } from '@/lib/formato'
+import { formatoFecha } from '@/lib/formato'
 import { esAdmin } from '@/lib/permisos'
-import { useAjustesContables, useCambiarPeriodo, usePeriodos, useReiniciarContabilidad } from '@/lib/queries/contabilidad'
+import { useAjustesContables, useReiniciarContabilidad } from '@/lib/queries/contabilidad'
 import { CajaYBancos } from './CajaYBancos'
 import { Catalogo } from './Catalogo'
 import { Impuestos } from './Impuestos'
 import { Mapeo } from './Mapeo'
 import { Matriz } from './Matriz'
 import { Pastillas } from './Pastillas'
+import { Renglones } from './Renglones'
 
 const APARTADOS = [
-  ['arranque', 'Arranque y meses'],
+  ['arranque', 'Arranque'],
   ['mapeo', 'A qué cuenta va cada cosa'],
   ['tesoreria', 'Caja y bancos'],
   ['impuestos', 'Impuestos'],
+  ['estados', 'Estados financieros'],
   ['catalogo', 'Catálogo de cuentas'],
   ['matriz', 'Reglas'],
 ] as const
@@ -59,12 +58,19 @@ export function Configuracion({ edita }: { edita: boolean }) {
       {apartado === 'arranque' && (
         <>
           <Arranque />
-          <Periodos edita={edita} />
+          <p className="text-sm text-muted-foreground">
+            Los meses y el año se cierran en{' '}
+            <Link className="font-medium underline underline-offset-4" to="/contabilidad?vista=cierre">
+              Cierre
+            </Link>
+            .
+          </p>
         </>
       )}
       {apartado === 'mapeo' && <Mapeo edita={edita} />}
       {apartado === 'tesoreria' && <CajaYBancos edita={edita} />}
       {apartado === 'impuestos' && <Impuestos edita={edita} />}
+      {apartado === 'estados' && <Renglones edita={edita} />}
       {apartado === 'catalogo' && <Catalogo edita={edita} />}
       {apartado === 'matriz' && <Matriz edita={edita} />}
     </div>
@@ -173,97 +179,6 @@ function Arranque() {
         pendiente={reiniciar.isPending}
         error={reiniciar.isError ? mensajeError(reiniciar.error) : null}
         alConfirmar={ejecutar}
-      />
-    </Card>
-  )
-}
-
-/** Meses con movimiento: cerrarlos impide registrar o corregir con fecha en ellos. */
-function Periodos({ edita }: { edita: boolean }) {
-  const { data: perfil } = usePerfil()
-  const admin = esAdmin(perfil)
-  const periodos = usePeriodos()
-  const cambiar = useCambiarPeriodo()
-  const [confirmar, setConfirmar] = useState<{ periodo: PeriodoContable; cerrar: boolean } | null>(null)
-
-  if (periodos.isPending) return <ListaCargando filas={2} />
-  if (periodos.isError) return <ErrorCarga error={periodos.error} alReintentar={() => periodos.refetch()} />
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Meses</CardTitle>
-        <CardDescription>
-          Un mes se cierra cuando ya se revisó. Cerrado, nadie puede registrar ni corregir nada con fecha de ese mes.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {periodos.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Todavía no hay meses con comprobantes.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {periodos.data.map((p) => {
-              const cerrado = p.estado === 'cerrado'
-              return (
-                <li key={p.id} className="flex items-center gap-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium first-letter:uppercase">{nombreMes(p.anio, p.mes)}</p>
-                    {cerrado && p.cerrado_en && <p className="text-xs text-muted-foreground">Cerrado el {formatoFecha(p.cerrado_en)}</p>}
-                  </div>
-                  <Badge variant={cerrado ? 'neutral' : 'success'}>{cerrado ? 'Cerrado' : 'Abierto'}</Badge>
-                  {!cerrado && edita && (
-                    <Button size="sm" variant="outline" onClick={() => setConfirmar({ periodo: p, cerrar: true })}>
-                      <Lock data-icon="inline-start" />
-                      Cerrar
-                    </Button>
-                  )}
-                  {cerrado && admin && (
-                    <Button size="sm" variant="outline" onClick={() => setConfirmar({ periodo: p, cerrar: false })}>
-                      <LockOpen data-icon="inline-start" />
-                      Reabrir
-                    </Button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {periodos.data.some((p) => p.estado === 'abierto' && `${p.anio}-${String(p.mes).padStart(2, '0')}` < hoyBogota().slice(0, 7)) && (
-          <Alert className="mt-3">
-            <AlertTitle>Hay meses pasados sin cerrar</AlertTitle>
-            <AlertDescription>Ciérralos cuando la asesora o la contadora los haya revisado.</AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-      <ConfirmarAccion
-        abierta={confirmar !== null}
-        alCambiar={(v) => {
-          if (!v) {
-            setConfirmar(null)
-            cambiar.reset()
-          }
-        }}
-        titulo={confirmar ? `¿${confirmar.cerrar ? 'Cerrar' : 'Reabrir'} ${nombreMes(confirmar.periodo.anio, confirmar.periodo.mes)}?` : ''}
-        descripcion={
-          confirmar?.cerrar
-            ? 'Después de cerrar no se podrá registrar, corregir ni borrar nada con fecha de este mes.'
-            : 'Se podrá volver a registrar y corregir con fecha de este mes. Vuelve a cerrarlo al terminar.'
-        }
-        textoConfirmar={confirmar?.cerrar ? 'Cerrar el mes' : 'Reabrir el mes'}
-        pendiente={cambiar.isPending}
-        error={cambiar.isError ? mensajeError(cambiar.error) : null}
-        alConfirmar={() =>
-          confirmar &&
-          cambiar.mutate(
-            { anio: confirmar.periodo.anio, mes: confirmar.periodo.mes, cerrar: confirmar.cerrar },
-            {
-              onSuccess: () => {
-                toast.success(confirmar.cerrar ? 'Mes cerrado.' : 'Mes reabierto.')
-                setConfirmar(null)
-              },
-            },
-          )
-        }
       />
     </Card>
   )

@@ -157,6 +157,8 @@ function ImpuestosDeCompra({ edita }: { edita: boolean }) {
 
       <TarjetaUvt uvt={uvt.data} edita={edita} />
 
+      <TarifaRenta ajustes={a} edita={edita} />
+
       <Card>
         <CardHeader>
           <CardTitle>Retención en la fuente</CardTitle>
@@ -176,6 +178,63 @@ function ImpuestosDeCompra({ edita }: { edita: boolean }) {
 
       <RutYEfectivo ajustes={a} uvt={uvtDelAnio ?? null} edita={edita} />
     </>
+  )
+}
+
+/** La tarifa con la que se estima el impuesto de renta al cerrar el año. Solo se usa confirmada. */
+function TarifaRenta({ ajustes: a, edita }: { ajustes: AjustesTributarios; edita: boolean }) {
+  const guardar = useGuardarAjustesTributarios()
+  const [tarifa, setTarifa] = useState<number | null>(a.tarifa_renta)
+  useEffect(() => setTarifa(a.tarifa_renta), [a.tarifa_renta])
+  const cambiado = tarifa !== a.tarifa_renta
+
+  const enviar = (confirmada: boolean) => {
+    if (!tarifa || tarifa <= 0 || tarifa >= 100) return toast.error('Escribe la tarifa en porcentaje (por ejemplo 35).')
+    guardar.mutate(
+      { tarifa_renta: tarifa, tarifa_renta_confirmada: confirmada },
+      {
+        onSuccess: () => toast.success(confirmada ? 'Tarifa de renta confirmada.' : 'Tarifa de renta sin confirmar.'),
+        onError: (e) => toast.error(mensajeError(e)),
+      },
+    )
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Impuesto de renta</CardTitle>
+        <CardDescription>
+          La tarifa con la que se estima el impuesto de renta al cerrar el año (Contabilidad › Cierre), en el régimen ordinario. Solo se usa
+          cuando quien lleva la contabilidad la confirma.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-wrap items-center gap-3">
+          {edita ? (
+            <div className="w-32">
+              <CampoCantidad valor={tarifa} alCambiar={setTarifa} decimales={2} sufijo="%" aria-label="Tarifa de renta" />
+            </div>
+          ) : (
+            <span className="tabular-nums">{a.tarifa_renta === null ? 'Sin tarifa' : textoPorcentaje(a.tarifa_renta)}</span>
+          )}
+          <Estado confirmado={a.tarifa_renta_confirmada && !cambiado} />
+          {edita && (
+            <span className="ml-auto flex gap-2">
+              {(cambiado || !a.tarifa_renta_confirmada) && (
+                <Button size="sm" disabled={guardar.isPending} onClick={() => enviar(true)} aria-label="Confirmar la tarifa de renta">
+                  Confirmar
+                </Button>
+              )}
+              {a.tarifa_renta_confirmada && !cambiado && (
+                <Button size="sm" variant="outline" disabled={guardar.isPending} onClick={() => enviar(false)}>
+                  Quitar confirmación
+                </Button>
+              )}
+            </span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

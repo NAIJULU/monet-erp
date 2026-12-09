@@ -31,6 +31,9 @@ export interface AjustesTributarios {
   iva_descontable: IvaDescontable
   rut_vigencia_meses: number
   tope_efectivo_uvt: number | null
+  /** Tarifa del impuesto de renta, en porcentaje. Solo se usa después de confirmarla. */
+  tarifa_renta: number | null
+  tarifa_renta_confirmada: boolean
 }
 
 export interface Uvt {
@@ -90,6 +93,17 @@ export interface Equipo {
   compra_id: number | null
   proveedor: string | null
   cuenta: string | null
+  /** Vacía (junto con el uso): por definir, el equipo no se deprecia. */
+  vida_util_meses: number | null
+  uso: 'planta' | 'administracion' | null
+  valor_residual: number
+  /** Nula: se deprecia desde el mes de la compra. */
+  inicio_depreciacion: string | null
+  /** Lo ya desgastado antes de llevarlo en la app. */
+  depreciacion_inicial: number
+  /** Todo lo depreciado hasta hoy (incluye lo inicial). */
+  depreciado: number
+  meses_depreciados: number
 }
 
 /* ----------------------------- Avisos de una compra ----------------------------- */

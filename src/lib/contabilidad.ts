@@ -62,6 +62,8 @@ export interface AjustesContables {
   dias_max_efectivo: number
   /** Plata que siempre se deja en la caja; no cuenta para el aviso. */
   fondo_caja: number
+  /** Grupo 2 o Grupo 3: decide qué estados financieros se presentan. */
+  marco_contable: 'por_definir' | 'grupo3' | 'grupo2'
 }
 
 export interface LineaComprobante {
@@ -222,7 +224,7 @@ export const NOMBRE_ORIGEN_CUENTA: Record<OrigenCuenta, string> = {
   cuenta_del_item: 'La cuenta del equipo, de la retención, del impuesto de la venta o del inventario que se mueve',
 }
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 /** "febrero de 2027" */
 export function nombreMes(anio: number, mes: number): string {
@@ -247,6 +249,9 @@ export function nombreOrigen(tabla: string | null, id: number | null): string {
   if (tabla === 'producciones') return `Producción #${id}`
   if (tabla === 'movimientos_inventario') return `Inventario · movimiento #${id}`
   if (tabla === 'inventario_regularizaciones') return `Inventario · ajuste de costo #${id}`
+  if (tabla === 'depreciaciones_mes') return 'Cierre del mes · depreciación de equipos'
+  if (tabla === 'cierres_anuales') return 'Cierre del año'
+  if (tabla === 'provisiones_renta') return 'Cierre del año · provisión de renta'
   return `${tabla} #${id}`
 }
 
@@ -260,6 +265,7 @@ export function rutaOrigen(tabla: string | null, id: number | null): string | nu
   if (tabla === 'compra_pagos') return '/compras'
   if (tabla === 'producciones' || tabla === 'movimientos_inventario') return '/inventario?vista=movimientos'
   if (tabla === 'inventario_regularizaciones') return '/contabilidad?vista=libros&libro=inventario'
+  if (tabla === 'depreciaciones_mes' || tabla === 'cierres_anuales' || tabla === 'provisiones_renta') return '/contabilidad?vista=cierre'
   return null
 }
 

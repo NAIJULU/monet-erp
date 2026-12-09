@@ -1,11 +1,8 @@
-import { Download } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { descargarCSV } from '@/lib/descargas'
 import { formatoCosto } from '@/lib/formato'
 import {
@@ -19,32 +16,9 @@ import {
   type InformeImpuestos as Informe,
 } from '@/lib/impuestos'
 import { useInformeImpuestos } from '@/lib/queries/impuestos'
+import { Descargar, Renglon } from './Renglon'
 
 const RUTA_IMPUESTOS = '/contabilidad?vista=configuracion&apartado=impuestos'
-
-/** Un renglón «qué es · cuánto». */
-function Renglon({ nombre, valor, fuerte = false, nota }: { nombre: string; valor: ReactNode; fuerte?: boolean; nota?: string }) {
-  return (
-    <div className={`flex items-baseline justify-between gap-3 py-2 ${fuerte ? 'font-semibold' : ''}`}>
-      <span className="min-w-0">
-        {nombre}
-        {nota && <span className="block text-sm font-normal text-muted-foreground">{nota}</span>}
-      </span>
-      <span className="shrink-0 tabular-nums">{valor}</span>
-    </div>
-  )
-}
-
-function Descargar({ nombre, alDescargar }: { nombre: string; alDescargar: () => void }) {
-  return (
-    <CardAction>
-      <Button variant="outline" size="sm" onClick={alDescargar}>
-        <Download data-icon="inline-start" />
-        {nombre}
-      </Button>
-    </CardAction>
-  )
-}
 
 /**
  * Lo que se debe por impuestos en un periodo, tal como está en los libros:
