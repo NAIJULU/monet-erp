@@ -120,6 +120,14 @@ Una cuenta creada sin rol queda **inactiva** y no ve nada hasta que la administr
 
 Aunque crees la cuenta con `app_metadata` desde la API de administración, Supabase la guarda después de crear el perfil, así que el perfil nace inactivo: el `update` de arriba siempre hace falta. La función `gestionar-usuarios` ya lo hace por su cuenta.
 
+### Cuenta de revisión (desde el 2026-12-09)
+
+En producción existe la cuenta **«Revisión (Claude)»** (`revision.claude@monet.invalid`, un correo que no recibe mensajes). La pidió el dueño para que el asistente que desarrolla la app pueda revisar la app real después de cada entrega, sin usar la cuenta de nadie.
+
+- Es de **administración** porque no hay un rol que vea todas las secciones sin poder cambiar nada. Se usa con un candado en el navegador que solo deja pasar el ingreso, las lecturas y las consultas que no escriben; guardar, anular, subir archivos, invitar usuarios o reiniciar la práctica se cortan antes de salir.
+- Se creó por SQL (no por invitación, porque el correo no existe). La contraseña es aleatoria y no está escrita en ninguna parte del repositorio ni de la documentación; si se pierde, se le pone una nueva.
+- **Hay que desactivarla antes de «Iniciar la contabilidad oficial».** La administración puede desactivarla en cualquier momento en Ajustes › Usuarios.
+
 ## 8. Variables del frontend
 
 Crea un archivo `.env` (o configúralas en tu hosting):
