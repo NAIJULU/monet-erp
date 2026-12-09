@@ -1,12 +1,15 @@
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { CampoMoneda } from '@/components/CamposNumericos'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { CuentaContable } from '@/lib/contabilidad'
+import type { CuentaContable, MapaContable } from '@/lib/contabilidad'
 import { mensajeError } from '@/lib/errores'
+import { formatoCosto } from '@/lib/formato'
 import { NOMBRE_CONCEPTO, type ConceptoRetencion } from '@/lib/impuestos'
-import { useAsignarCuenta, useCuentas, useCuentasTesoreria, useMapaContable } from '@/lib/queries/contabilidad'
+import { useAsignarCuenta, useCuentas, useCuentasTesoreria, useFijarTratamiento, useMapaContable } from '@/lib/queries/contabilidad'
 import { useAsignarConceptoRetencion } from '@/lib/queries/impuestos'
 import { contar } from '@/lib/texto'
 import { SelectorCuenta } from './SelectorCuenta'
@@ -26,6 +29,58 @@ function Renglon({ nombre, inactivo, falta, children }: { nombre: string; inacti
       </div>
       <div className="sm:w-80">{children}</div>
     </li>
+  )
+}
+
+/** Si un gasto va al mes o se reparte entre lo producido, y a cuántos pesos por unidad. */
+function Tratamiento({ categoria }: { categoria: MapaContable['categorias'][number] }) {
+  const fijar = useFijarTratamiento()
+  const [tasa, setTasa] = useState(categoria.tasa_por_unidad)
+  useEffect(() => setTasa(categoria.tasa_por_unidad), [categoria.tasa_por_unidad])
+
+  const guardar = (tratamiento: 'gasto' | 'costo_indirecto', cifra: number | null) =>
+    fijar.mutate(
+      { categoriaId: categoria.id, tratamiento, tasa: cifra },
+      {
+        onSuccess: () => toast.success('Guardado.'),
+        onError: (e) => {
+          setTasa(categoria.tasa_por_unidad)
+          toast.error(mensajeError(e))
+        },
+      },
+    )
+
+  return (
+    <>
+      <Select value={categoria.tratamiento} onValueChange={(v) => guardar(v as 'gasto' | 'costo_indirecto', null)}>
+        <SelectTrigger className="w-full" aria-label={`Cómo se lleva ${categoria.nombre}`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="gasto">Gasto del mes</SelectItem>
+          <SelectItem value="costo_indirecto">Costo de lo producido</SelectItem>
+        </SelectContent>
+      </Select>
+      {categoria.tratamiento === 'costo_indirecto' && (
+        <div className="flex flex-col gap-1">
+          <CampoMoneda
+            aria-label={`Pesos por unidad producida de ${categoria.nombre}`}
+            placeholder="Pesos por unidad producida"
+            valor={tasa}
+            alCambiar={setTasa}
+            onBlur={() => {
+              const cifra = tasa !== null && tasa > 0 ? tasa : null
+              if (cifra !== categoria.tasa_por_unidad) guardar('costo_indirecto', cifra)
+            }}
+          />
+          <p className="text-xs text-muted-foreground">
+            {categoria.tasa_por_unidad === null
+              ? 'Sin cifra: todavía no se reparte nada.'
+              : 'Cada unidad que se produzca suma esta cifra a su costo. Los lotes ya producidos no cambian.'}
+          </p>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -111,11 +166,15 @@ export function Mapeo({ edita }: { edita: boolean }) {
                     </SelectContent>
                   </Select>
                 )}
+                {tipo === 'gasto' && c.uso === 'libre' && <Tratamiento categoria={c} />}
               </div>
             ) : (
               <p className="text-sm">
                 {cuentaDe(c.cuenta_id)}
                 {c.concepto_retencion ? ` · Retención por ${NOMBRE_CONCEPTO[c.concepto_retencion].toLowerCase()}` : ''}
+                {c.tratamiento === 'costo_indirecto'
+                  ? ` · Costo de lo producido${c.tasa_por_unidad === null ? ' (sin cifra)' : `: ${formatoCosto(c.tasa_por_unidad)} por unidad`}`
+                  : ''}
               </p>
             )}
           </Renglon>
@@ -135,7 +194,10 @@ export function Mapeo({ edita }: { edita: boolean }) {
           <CardDescription>
             La cuenta que recibe cada gasto registrado en Finanzas o en una compra, y qué retención le aplica cuando se compra a un
             proveedor (los ingredientes, empaques y equipos van siempre por «compras»). Insumos y Empaques ya no se registran como
-            gasto suelto; su cuenta sigue sirviendo para los gastos de feria y los registros anteriores.
+            gasto suelto; su cuenta sigue sirviendo para los gastos de feria y los registros anteriores. Un gasto que hace parte de
+            producir (por ejemplo la energía de la planta) puede llevarse como «Costo de lo producido»: necesita una cuenta de
+            costos de producción (las que empiezan por 7) y una cifra en pesos por unidad producida, que se suma al costo de cada
+            lote. Lo pagado de más o de menos frente a lo repartido queda como saldo de esa cuenta.
           </CardDescription>
         </CardHeader>
         <CardContent>{grupoCategorias('gasto')}</CardContent>

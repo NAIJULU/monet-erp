@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import { productosBajoCosto } from '@/lib/costeo'
 import { margen, TEXTO_FALTA, type CostoReceta, type MotivoFalta } from '@/lib/costos'
 import { formatoCosto, formatoFecha, formatoPesos } from '@/lib/formato'
 import { useCostoRealProductos } from '@/lib/queries/inventario'
@@ -51,6 +52,20 @@ export function TarjetaCosto({
     )
     .sort((a, b) => Number(a.canal !== 'feria') - Number(b.canal !== 'feria') || (b.precio_unitario ?? 0) - (a.precio_unitario ?? 0))
   const nombreCliente = (id: number | null) => clientes.find((c) => c.id === id)?.nombre ?? 'General'
+  // Aviso: el costo real supera el precio activo más bajo.
+  const bajoCosto = real
+    ? productosBajoCosto(
+        [real],
+        precios.map((r) => ({
+          regla_id: r.id,
+          presentacion_id: r.presentacion_id,
+          precio_unitario: r.precio_unitario ?? 0,
+          regla: r.nombre,
+          cliente: r.cliente_id === null ? null : nombreCliente(r.cliente_id),
+          canal: r.canal,
+        })),
+      )[0]
+    : undefined
 
   return (
     <Card>
@@ -125,14 +140,20 @@ export function TarjetaCosto({
             <h3 className="font-semibold">Costo real del último lote</h3>
             {real.ultimo_costo !== null ? (
               <>
-                <p className="font-heading text-2xl font-semibold tabular-nums">
-                  {real.ultimo_estimado ? '≈ ' : ''}
-                  {formatoCosto(real.ultimo_costo)}
-                </p>
-                <p className="text-muted-foreground">
-                  Por unidad, con lo que de verdad costaron los insumos del lote del {formatoFecha(real.ultimo_fecha)}.
-                  {valor !== null && ` La receta dice ${aprox}${formatoCosto(valor)}.`}
-                </p>
+                {real.ultimo_costo > 0 ? (
+                  <>
+                    <p className="font-heading text-2xl font-semibold tabular-nums">
+                      {real.ultimo_estimado ? '≈ ' : ''}
+                      {formatoCosto(real.ultimo_costo)}
+                    </p>
+                    <p className="text-muted-foreground">
+                      Por unidad, con lo que de verdad costaron los insumos del lote del {formatoFecha(real.ultimo_fecha)}.
+                      {valor !== null && ` La receta dice ${aprox}${formatoCosto(valor)}.`}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">Sin costo todavía: el lote del {formatoFecha(real.ultimo_fecha)} no tiene costo.</p>
+                )}
                 {real.ultimo_incompleto && (
                   <p className="mt-1 text-warning">Le falta costo: la receta tiene insumos sin cantidad o procesos sin valor.</p>
                 )}
@@ -147,6 +168,13 @@ export function TarjetaCosto({
               <p className="mt-1 text-muted-foreground">
                 Lo que se está vendiendo hoy es del lote del {formatoFecha(real.en_uso_fecha)} y costó {formatoCosto(real.en_uso_costo)} por
                 unidad.
+              </p>
+            )}
+            {bajoCosto && (
+              <p className="mt-1 font-medium text-destructive">
+                Se vende por debajo de lo que cuesta: a {formatoPesos(bajoCosto.precio.precio_unitario)} (
+                {bajoCosto.precio.canal === 'feria' ? 'Ferias y eventos' : (bajoCosto.precio.cliente ?? 'General')}) se pierden{' '}
+                {formatoCosto(bajoCosto.diferencia)} por unidad.
               </p>
             )}
           </div>

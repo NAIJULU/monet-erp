@@ -145,6 +145,10 @@ export interface MapaContable {
     cuenta_id: number | null
     /** Qué tipo de retención le aplica a lo que se compra en esta categoría. */
     concepto_retencion: 'compras' | 'servicios' | 'honorarios' | null
+    /** «costo_indirecto»: lo pagado se reparte entre lo producido, a tantos pesos por unidad. */
+    tratamiento: 'gasto' | 'costo_indirecto'
+    /** Pesos por unidad producida. Vacía: todavía no se reparte nada. */
+    tasa_por_unidad: number | null
   }[]
   metodos_pago: { id: number; nombre: string; activo: boolean; cuenta_tesoreria_id: number | null }[]
   /** cuenta_id: ingresos por venderlo; cuenta_costo_id: costo de lo vendido. */

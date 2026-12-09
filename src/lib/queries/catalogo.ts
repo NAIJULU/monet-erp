@@ -249,13 +249,15 @@ export interface DatosInsumo {
   nota: string | null
   costo_unitario: number | null
   estado_costo: EstadoDato
+  /** El insumo ya se ha comprado: su costo lo pone la última compra y aquí no se toca. */
+  conservarCosto?: boolean
 }
 
 /** Guarda el insumo y, aparte, su costo (tabla solo para admin). */
 export function useGuardarInsumo() {
   const invalidar = useInvalidarCatalogo()
   return useMutation({
-    mutationFn: async ({ id, costo_unitario, estado_costo, ...d }: DatosInsumo) => {
+    mutationFn: async ({ id, costo_unitario, estado_costo, conservarCosto, ...d }: DatosInsumo) => {
       let insumoId = id
       if (insumoId) {
         const { error } = await supabase.from('insumos').update(d).eq('id', insumoId)
@@ -265,6 +267,7 @@ export function useGuardarInsumo() {
         if (error) throw error
         insumoId = data.id as number
       }
+      if (conservarCosto) return insumoId
       const { error } = await supabase
         .from('insumo_costos')
         .upsert({ insumo_id: insumoId, costo_unitario, estado_dato: estado_costo }, { onConflict: 'insumo_id' })

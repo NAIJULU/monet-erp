@@ -8,11 +8,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { csvKardex, estadoCuadre, nombreTipoKardex, type EstadoCuadre, type ItemValorizado } from '@/lib/costeo'
+import { csvKardex, estadoCuadre, nombreTipoKardex, productosBajoCosto, type EstadoCuadre, type ItemValorizado } from '@/lib/costeo'
 import { descargarCSV } from '@/lib/descargas'
-import { formatoFecha, formatoPesos } from '@/lib/formato'
+import { formatoCosto, formatoFecha, formatoPesos } from '@/lib/formato'
 import { formatoCambio, formatoCantidad } from '@/lib/inventario'
-import { useInventarioValorizado, useKardexValorizado } from '@/lib/queries/inventario'
+import { useCostoRealProductos, useInventarioValorizado, useKardexValorizado, usePreciosActivos } from '@/lib/queries/inventario'
 import { contar } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { HistorialCosto } from '@/features/productos/HistorialCosto'
@@ -131,6 +131,8 @@ export function InventarioValorizado() {
         </section>
       )}
 
+      <BajoCosto items={items} />
+
       <section aria-labelledby="inv-kardex" className="flex flex-col gap-3">
         <h3 id="inv-kardex" className="font-heading text-lg font-semibold">
           Historial de costo y movimientos de un ítem
@@ -160,6 +162,60 @@ export function InventarioValorizado() {
         )}
       </section>
     </div>
+  )
+}
+
+/** Productos cuyo costo real supera su precio activo más bajo. Es un aviso: no mueve la contabilidad. */
+function BajoCosto({ items }: { items: ItemValorizado[] }) {
+  const costos = useCostoRealProductos()
+  const precios = usePreciosActivos()
+  if (!costos.data || !precios.data) return null
+  const lista = productosBajoCosto(costos.data, precios.data)
+  const nombre = (id: number) => items.find((i) => i.tipo === 'producto' && i.id === id)?.nombre ?? `Producto #${id}`
+
+  return (
+    <section aria-labelledby="inv-bajo-costo" className="rounded-2xl border border-border bg-card p-4 text-sm">
+      <h3 id="inv-bajo-costo" className="font-semibold">
+        Se venden por debajo de lo que cuestan
+      </h3>
+      {lista.length === 0 ? (
+        <p className="text-muted-foreground">Ningún producto con costo conocido se vende por debajo de lo que cuesta.</p>
+      ) : (
+        <>
+          <p className="text-muted-foreground">
+            El costo real de estos productos es mayor que su precio activo más bajo. Es un aviso para revisar el precio o la receta:
+            no cambia la contabilidad, y no descuenta lo que cuesta venderlos.
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[32rem]">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-1.5 pr-3 font-medium">Producto</th>
+                  <th className="px-3 py-1.5 text-right font-medium">Cuesta</th>
+                  <th className="px-3 py-1.5 text-right font-medium">Se vende a</th>
+                  <th className="py-1.5 pl-3 text-right font-medium">Pierde por unidad</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {lista.map((b) => (
+                  <tr key={b.presentacion_id}>
+                    <td className="py-1.5 pr-3">{nombre(b.presentacion_id)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{formatoCosto(b.costo)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">
+                      {formatoPesos(b.precio.precio_unitario)}
+                      <span className="block text-xs text-muted-foreground">
+                        {b.precio.canal === 'feria' ? 'Ferias y eventos' : (b.precio.cliente ?? 'General')} · {b.precio.regla}
+                      </span>
+                    </td>
+                    <td className="py-1.5 pl-3 text-right font-medium tabular-nums text-destructive">{formatoCosto(b.diferencia)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 

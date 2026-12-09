@@ -6,10 +6,13 @@ import {
   csvKardex,
   estadoCuadre,
   nombreTipoKardex,
+  productosBajoCosto,
   resumenValorizado,
   textoCapa,
   type CapaCosto,
+  type CostoRealProducto,
   type ItemValorizado,
+  type PrecioActivo,
 } from './costeo'
 
 const capa = (c: Partial<CapaCosto>): CapaCosto => ({
@@ -88,6 +91,71 @@ describe('historial de costo por capas (unit:peps-01)', () => {
     const t = textoCapa(capa({ origen: 'descubierto', cantidad: 0, saldo: -20, costo_total: 0, costo_unitario: null, estimado: true }), 'und')
     expect(t.costo).toBe('Sin costo real todavía')
     expect(t.detalle).toBe('Se gastaron 20 und más de lo que había entrado')
+  })
+})
+
+const real = (c: Partial<CostoRealProducto>): CostoRealProducto => ({
+  presentacion_id: 1,
+  ultimo_costo: 2000,
+  ultimo_fecha: '2026-12-05',
+  ultimo_estimado: false,
+  ultimo_incompleto: false,
+  en_uso_costo: 2000,
+  en_uso_fecha: '2026-12-05',
+  existencia_valor: 20000,
+  ...c,
+})
+
+const precio = (p: Partial<PrecioActivo>): PrecioActivo => ({
+  regla_id: 1,
+  presentacion_id: null,
+  precio_unitario: 3000,
+  regla: 'Mayorista general',
+  cliente: null,
+  canal: 'mayorista',
+  ...p,
+})
+
+describe('productos que se venden por debajo de lo que cuestan (unit:inv-02, CA 4.8)', () => {
+  it('avisa cuando el costo real supera el precio activo más bajo', () => {
+    const r = productosBajoCosto(
+      [real({ en_uso_costo: 2600 })],
+      [precio({}), precio({ regla_id: 2, presentacion_id: 1, precio_unitario: 2500, regla: 'Tienda del barrio', cliente: 'Tienda' })],
+    )
+    expect(r).toEqual([
+      { presentacion_id: 1, costo: 2600, diferencia: 100, precio: expect.objectContaining({ regla_id: 2, precio_unitario: 2500 }) },
+    ])
+  })
+
+  it('no avisa si el precio más bajo cubre el costo, aunque sea justo', () => {
+    expect(productosBajoCosto([real({ en_uso_costo: 2500 })], [precio({ precio_unitario: 2500 })])).toEqual([])
+    expect(productosBajoCosto([real({})], [precio({})])).toEqual([])
+  })
+
+  it('compara con lo que se está vendiendo; sin existencia, con el último lote', () => {
+    const precios = [precio({ precio_unitario: 2200 })]
+    expect(productosBajoCosto([real({ en_uso_costo: 2100, ultimo_costo: 2400 })], precios)).toEqual([])
+    expect(productosBajoCosto([real({ en_uso_costo: null, en_uso_fecha: null, ultimo_costo: 2400 })], precios)[0].costo).toBe(2400)
+  })
+
+  it('un precio de otro producto no cuenta, y uno general sí', () => {
+    const precios = [precio({ regla_id: 5, presentacion_id: 2, precio_unitario: 500 }), precio({ regla_id: 6, precio_unitario: 1800 })]
+    const r = productosBajoCosto([real({})], precios)
+    expect(r.map((x) => [x.precio.regla_id, x.diferencia])).toEqual([[6, 200]])
+  })
+
+  it('sin costo conocido o sin precio activo no se puede juzgar', () => {
+    expect(productosBajoCosto([real({ en_uso_costo: 0, ultimo_costo: 0 })], [precio({ precio_unitario: 100 })])).toEqual([])
+    expect(productosBajoCosto([real({ en_uso_costo: null, ultimo_costo: null })], [precio({ precio_unitario: 100 })])).toEqual([])
+    expect(productosBajoCosto([real({ en_uso_costo: 9000 })], [])).toEqual([])
+  })
+
+  it('ordena primero lo que más pierde por unidad', () => {
+    const r = productosBajoCosto(
+      [real({ presentacion_id: 1, en_uso_costo: 3100 }), real({ presentacion_id: 2, en_uso_costo: 4000 })],
+      [precio({})],
+    )
+    expect(r.map((x) => x.presentacion_id)).toEqual([2, 1])
   })
 })
 

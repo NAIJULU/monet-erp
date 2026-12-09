@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { PieFormulario } from '@/components/PieFormulario'
-import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -74,9 +73,8 @@ export function FormularioInsumo({
   const tipo = form.watch('tipo')
   const unidad = form.watch('unidad_base')
   const e = form.formState.errors
-  // El costo no cambia solo: se muestra lo último que se pagó y la administración decide si lo usa.
+  // Si ya se ha comprado, el costo es el de la última compra y se actualiza solo: aquí no se escribe.
   const ultima = insumo ? precios.data?.find((p) => p.insumo_id === insumo.id) : undefined
-  const costoUltima = ultima ? precioEnUnidad(ultima.costo_unitario, ultima.unidad_base, unidad) : null
   const unidadHablada = ultima?.unidad_base ? unidadDePrecio(ultima.unidad_base) : null
 
   const enviar = form.handleSubmit((d) =>
@@ -91,6 +89,7 @@ export function FormularioInsumo({
         nota: textoONulo(d.nota),
         costo_unitario: d.tipo === 'proceso' ? null : d.costo_unitario,
         estado_costo: d.estado_costo,
+        conservarCosto: Boolean(ultima),
       },
       {
         onSuccess: () => {
@@ -172,54 +171,44 @@ export function FormularioInsumo({
                       <FieldLabel htmlFor="i-costo">
                         Costo por {unidad ? UNIDAD_SINGULAR[unidad] : 'unidad'}
                       </FieldLabel>
-                      <CampoMoneda id="i-costo" valor={field.value} alCambiar={field.onChange} decimales={4} />
+                      <CampoMoneda id="i-costo" valor={field.value} alCambiar={field.onChange} decimales={4} disabled={Boolean(ultima)} />
+                      {!ultima && <FieldDescription>Se actualiza solo con cada compra.</FieldDescription>}
                       <FieldError errors={[e.costo_unitario]} />
                     </Field>
                   )}
                 />
-                <Controller
-                  control={form.control}
-                  name="estado_costo"
-                  render={({ field }) => (
-                    <Field>
-                      <FieldLabel htmlFor="i-estado">Ese costo es</FieldLabel>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="i-estado" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="confirmado">Confirmado</SelectItem>
-                          <SelectItem value="aproximado">Aproximado</SelectItem>
-                          <SelectItem value="pendiente">Por confirmar</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                />
+                {!ultima && (
+                  <Controller
+                    control={form.control}
+                    name="estado_costo"
+                    render={({ field }) => (
+                      <Field>
+                        <FieldLabel htmlFor="i-estado">Ese costo es</FieldLabel>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger id="i-estado" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="confirmado">Confirmado</SelectItem>
+                            <SelectItem value="aproximado">Aproximado</SelectItem>
+                            <SelectItem value="pendiente">Por confirmar</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
+                  />
+                )}
               </div>
-              {ultima && costoUltima !== null && (
-                <div className="-mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-sm">
-                  <span>
-                    Última compra: <strong>{textoPrecio(precioEnUnidad(ultima.costo_unitario, ultima.unidad_base, unidadHablada), unidadHablada)}</strong>
-                    <span className="text-muted-foreground">
-                      {' '}
-                      · {formatoFecha(ultima.fecha)} · {ultima.proveedor}
-                    </span>
+              {ultima && (
+                <p className="-mt-2 rounded-xl bg-secondary/60 px-3 py-2 text-sm">
+                  Es el de la última compra:{' '}
+                  <strong>{textoPrecio(precioEnUnidad(ultima.costo_unitario, ultima.unidad_base, unidadHablada), unidadHablada)}</strong>
+                  <span className="text-muted-foreground">
+                    {' '}
+                    · {formatoFecha(ultima.fecha)} · {ultima.proveedor}
                   </span>
-                  {form.watch('costo_unitario') !== costoUltima && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        form.setValue('costo_unitario', costoUltima, { shouldDirty: true })
-                        form.setValue('estado_costo', 'confirmado', { shouldDirty: true })
-                      }}
-                    >
-                      Usar este costo
-                    </Button>
-                  )}
-                </div>
+                  . Se actualiza solo con cada compra.
+                </p>
               )}
               {insumo && <HistorialCosto item={{ tipo: 'insumo', id: insumo.id }} unidad={insumo.unidad_base} />}
               <Controller
