@@ -664,9 +664,10 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <ul>
     <li><b>Costo real del último lote</b> (en el producto, junto al costo de la receta): lo que de verdad costó cada unidad del último lote, con los insumos al precio al que se compraron. Si es distinto del de la receta, es hora de revisar la receta o el precio de venta.</li>
     <li><b>Historial de costo:</b> cada entrada con lo que costó, cuánto queda y cuándo se acabó. Se ve en tres sitios: al tocar el insumo o el producto en <a href="#inventario">Inventario</a>, al abrir el insumo en la pestaña <span class="ui">Insumos</span> (o la ficha del producto), y en <a href="#costo-inventario">Contabilidad → Libros → Inventario</a> al elegir el ítem. Como se gasta primero lo más antiguo, ahí se ve desde cuándo el insumo sale más caro.</li>
+    <li><b>«Se vende por debajo de lo que cuesta»:</b> aparece en el producto cuando alguno de sus precios activos es menor que su costo real, y dice a qué precio y cuánto se pierde por unidad. La lista completa está en <a href="#costo-inventario">Contabilidad → Libros → Inventario</a>.</li>
   </ul>
-  <div class="capturas"><figure><a href="media/img/historial-costo.webp"><img src="media/img/historial-costo.webp" width="390" height="593" loading="lazy" alt="Formulario del insumo Leche con el historial de costo: una compra a 3 pesos por mililitro que ya se acabó y otra a 3,60 que está en uso."></a><figcaption>El historial de costo de un insumo. Datos de ejemplo.</figcaption></figure></div>
-  <p>«≈» y «Estimado» quieren decir que el lote se hizo con algún insumo que no tenía compra registrada. «Le falta costo» quiere decir que la receta tiene insumos sin cantidad o procesos sin valor.</p>
+  <div class="capturas"><figure><a href="media/img/historial-costo.webp"><img src="media/img/historial-costo.webp" width="390" height="587" loading="lazy" alt="Formulario del insumo Leche: el costo por mililitro, bloqueado, es el de la última compra (5.000 pesos por litro); debajo, el historial de costo con una compra a 5 pesos sin tocar y otra a 4 en uso."></a><figcaption>El costo del insumo sale de su última compra; debajo, su historial de costo. Datos de ejemplo.</figcaption></figure></div>
+  <p>«≈» y «Estimado» quieren decir que el lote se hizo con algún insumo que no tenía compra registrada. «Le falta costo» quiere decir que la receta tiene insumos sin cantidad o procesos sin valor. «Sin costo todavía» quiere decir que el último lote no gastó nada con costo.</p>
 
   <h3>Confirma los valores anotados</h3>
   <p>Si la receta tiene valores sin saber si son por unidad o por tanda, verás «N valores sin confirmar» y el botón <span class="ui">Confirmar valores</span>.</p>
@@ -690,6 +691,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <p>Aquí está todo lo que compras o pagas. Para que un insumo se pueda inventariar y descontar al producir, necesita <b>Unidad de inventario</b> (gramos, kilogramos, mililitros, litros o unidades). La app avisa cuántos insumos no la tienen.</p>
   <ul>
     <li><b>Nuevo insumo:</b> nombre, tipo (Ingrediente, Empaque, Proceso u Otro), unidad, costo de compra por esa unidad (opcional), qué tan seguro es ese costo, existencia mínima para alertas y nota.</li>
+    <li><b>El costo se actualiza solo con cada compra.</b> Cuando registras una <a href="#compras">compra</a> del insumo, su costo pasa a ser el de esa compra y las recetas que lo usan se recalculan. Desde ahí el campo queda bloqueado y dice de qué compra salió (como en la imagen del <a href="#costo-real">historial de costo</a>). Solo se escribe a mano mientras el insumo no se haya comprado nunca; la primera compra reemplaza lo escrito.</li>
     <li>Los <b>procesos</b> (mano de obra) no llevan inventario; su costo va en la receta.</li>
     <li>Un insumo <b>inactivo</b> deja de ofrecerse en las recetas y en el inventario.</li>
   </ul>
@@ -924,10 +926,12 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Elige el producto o insumo: la app muestra la existencia actual. Escribe la cantidad y la unidad; convierte sola (5 kilogramos entran como 5.000 gramos).</li>
     <li>Ves en vivo «Existencia: antes → después».</li>
     <li><b>Merma:</b> el motivo es obligatorio: Se derritió, Vencido, Dañado o roto, Degustación u Otro (con detalle).</li>
+    <li><b>¿Fue algo normal o un accidente?</b> Después del motivo, la app lo pregunta y no guarda sin la respuesta. <b>Normal</b> es lo que se pierde en el día a día; <b>Accidente</b> es algo fuera de lo común: se dañó el congelador, se cayó una caja. En «Degustación» no pregunta. Con eso la contabilidad separa lo uno de lo otro; tú no tienes que saber de cuentas.</li>
     <li><b>Conteo:</b> si lo contado es igual a lo que dice la app, no hay nada que ajustar.</li>
     <li>Siempre confirmas antes de guardar. Si algo queda en negativo, la app lo advierte.</li>
     <li>Cada producción, merma y conteo queda además con su costo, sin que tengas que escribirlo: lo calcula la app con lo que costaron las compras. Lo ven la administración y quien lleva la contabilidad en <a href="#costo-inventario">Contabilidad</a> e <a href="#informes">Informes</a>.</li>
   </ul>
+  <div class="capturas"><figure><a href="media/img/merma-normal-accidente.webp"><img src="media/img/merma-normal-accidente.webp" width="390" height="587" loading="lazy" alt="Registrar merma de 100 mililitros de Leche con el motivo Vencido y, debajo, la pregunta ¿Fue algo normal o un accidente? con los botones Normal y Accidente."></a><figcaption>La merma pregunta si fue normal o un accidente. Datos de ejemplo.</figcaption></figure></div>
   <h3>Existencias, alertas y «por producir»</h3>
   <ul>
     <li><b>Alertas:</b> aparecen cuando algo queda por debajo de su mínimo o en negativo.</li>
@@ -1254,6 +1258,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Se gasta primero lo más antiguo.</b> Al producir, vender, dañarse algo o faltar en un conteo, sale primero la entrada más vieja, a su costo.</li>
     <li><b>Cada lote producido vale lo que gastó:</b> los insumos que descontó y, si los procesos los hizo otra persona, lo que dice la receta que cuestan.</li>
     <li><b>Al entregar o vender sale el costo de lo vendido</b>, en un comprobante aparte del de la venta. Si reabres el pedido o borras la venta, ese costo vuelve al inventario.</li>
+    <li><b>La merma por accidente va aparte.</b> La merma normal va al costo de lo vendido; la que se marcó como accidente va a un gasto distinto («Mermas por accidente»), que la contadora puede cambiar en <span class="ui">Reglas</span>.</li>
     <li><b>Si se gasta más de lo que había entrado, la app no bloquea:</b> le pone a lo que falta el último costo conocido y lo marca «estimado». Cuando registras la compra que faltaba, la diferencia se ajusta sola.</li>
   </ul>
   <p>En <span class="ui">Libros → Inventario</span> cada cuenta de inventario dice cuánto vale según lo que entró y salió, y cuánto dicen los libros:</p>
@@ -1266,7 +1271,18 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </tbody>
   </table></div>
   <p>Debajo aparece la lista <b>«Se gastó más de lo que había entrado»</b> (casi siempre falta registrar una compra) y el <b>historial de costo y los movimientos de un ítem</b>: eliges un insumo o un producto y ves a cuánto entró cada compra o lote, cuál se está gastando, y cada entrada y salida con su valor. Los movimientos se descargan para Excel.</p>
-  <div class="capturas"><figure class="ancha"><a href="media/img/libro-inventario.webp"><img src="media/img/libro-inventario.webp" width="1280" height="1087" loading="lazy" alt="Contabilidad, Libros, Inventario: tres cuentas de inventario que cuadran con los libros, y el historial de costo y los movimientos del Envuelto con su valor."></a><figcaption>Lo que vale el inventario contra lo que dicen los libros, y los movimientos de un producto con su valor. Datos de ejemplo.</figcaption></figure></div>
+  <div class="capturas"><figure class="ancha"><a href="media/img/libro-inventario.webp"><img src="media/img/libro-inventario.webp" width="1280" height="1177" loading="lazy" alt="Contabilidad, Libros, Inventario: tres cuentas de inventario que cuadran con los libros, el bloque Se venden por debajo de lo que cuestan sin productos, y el historial de costo y los movimientos del Envuelto con su valor."></a><figcaption>Lo que vale el inventario contra lo que dicen los libros, y los movimientos de un producto con su valor. Datos de ejemplo.</figcaption></figure></div>
+  <p>En la misma pantalla está <b>«Se venden por debajo de lo que cuestan»</b>: los productos cuyo costo real es mayor que su precio activo más bajo, con ese precio, a quién se le cobra y cuánto se pierde por unidad. Es un aviso para revisar el precio o la receta: no cambia la contabilidad y no descuenta lo que cuesta vender.</p>
+  <div class="capturas"><figure class="ancha"><a href="media/img/bajo-costo.webp"><img src="media/img/bajo-costo.webp" width="1280" height="261" loading="lazy" alt="Lista Se venden por debajo de lo que cuestan: el Envuelto cuesta 860 pesos, se vende a 800 al Restaurante Pargo Rojo y pierde 60 pesos por unidad."></a><figcaption>El Envuelto cuesta más que su precio más bajo. Datos de ejemplo.</figcaption></figure></div>
+  <h4 id="costo-de-lo-producido">Gastos que van al costo de lo producido</h4>
+  <p>Hay gastos que no son de un producto en particular pero sí de producir, como la energía de los congeladores. En <span class="ui">Configuración → A qué cuenta va cada cosa</span>, cada categoría de gasto se lleva de una de dos formas:</p>
+  <ul>
+    <li><b>Gasto del mes</b> (como viene): se resta del resultado del mes en que se paga.</li>
+    <li><b>Costo de lo producido:</b> se reparte entre lo que se produce. Pide una cuenta de costos de producción (las que empiezan por 7) y una cifra en <b>pesos por unidad producida</b>. Cada unidad que se produzca desde ese momento suma esa cifra a su costo; los lotes ya producidos no cambian.</li>
+  </ul>
+  <p>Sin cifra no se reparte nada. La cifra la pone quien lleva la contabilidad y la revisa cada cierto tiempo: el saldo de esa cuenta muestra la diferencia entre lo que se pagó y lo que se repartió.</p>
+  <div class="capturas"><figure class="ancha"><a href="media/img/costo-de-lo-producido.webp"><img src="media/img/costo-de-lo-producido.webp" width="1280" height="340" loading="lazy" alt="Categoría Servicios con la cuenta 730505 Energía de planta, la opción Costo de lo producido y la cifra de 150 pesos por unidad producida."></a><figcaption>«Servicios» llevado al costo de lo producido, a $150 por unidad. Datos de ejemplo.</figcaption></figure></div>
+  <div class="aviso ojo"><strong>No marques «Procesos delegados»</strong><p>Lo que pagas por procesos hechos por otra persona ya entra al costo del lote por la receta. Si además lo llevas al costo de lo producido con una cifra, se cuenta dos veces.</p></div>
   <div class="aviso ojo"><strong>El costo de ventas necesita su cuenta</strong><p>Cada producto tiene dos cuentas en <span class="ui">Configuración → A qué cuenta va cada cosa</span>: la de su venta y la de su <b>costo de ventas</b>. Si a un producto nuevo le falta la segunda, la venta se contabiliza igual y el costo queda en <span class="ui">Por contabilizar</span> hasta que la asignes.</p></div>
 
   <h3>Práctica y contabilidad oficial</h3>
