@@ -114,7 +114,14 @@ export interface EventoContable {
   orden: number
 }
 
-export type OrigenCuenta = 'fija' | 'categoria' | 'tesoreria' | 'producto_ingreso' | 'insumo_inventario' | 'cuenta_del_item'
+export type OrigenCuenta =
+  | 'fija'
+  | 'categoria'
+  | 'tesoreria'
+  | 'producto_ingreso'
+  | 'producto_costo'
+  | 'insumo_inventario'
+  | 'cuenta_del_item'
 
 export interface ReglaContable {
   id: number
@@ -140,11 +147,14 @@ export interface MapaContable {
     concepto_retencion: 'compras' | 'servicios' | 'honorarios' | null
   }[]
   metodos_pago: { id: number; nombre: string; activo: boolean; cuenta_tesoreria_id: number | null }[]
-  productos: { id: number; nombre: string; activo: boolean; cuenta_id: number | null }[]
+  /** cuenta_id: ingresos por venderlo; cuenta_costo_id: costo de lo vendido. */
+  productos: { id: number; nombre: string; activo: boolean; cuenta_id: number | null; cuenta_costo_id: number | null }[]
   /** A qué cuenta de inventario entra lo comprado; un insumo puede tener la suya. */
   inventario: {
     insumos_cuenta_id: number | null
     empaques_cuenta_id: number | null
+    /** A qué cuenta entra el producto terminado al producirlo. */
+    productos_cuenta_id: number | null
     insumos: { id: number; nombre: string; tipo: 'ingrediente' | 'empaque' | 'otro'; activo: boolean; cuenta_id: number | null }[]
   }
   /** A qué cuenta entran los equipos comprados. */
@@ -202,7 +212,8 @@ export const NOMBRE_ORIGEN_CUENTA: Record<OrigenCuenta, string> = {
   tesoreria: 'La caja o banco del método de pago',
   producto_ingreso: 'La cuenta de ingresos del producto',
   insumo_inventario: 'La cuenta de inventario de lo comprado',
-  cuenta_del_item: 'La cuenta del equipo comprado o de la tarifa de retención',
+  producto_costo: 'La cuenta de costo de ventas del producto',
+  cuenta_del_item: 'La cuenta del equipo, de la tarifa de retención o del inventario que se mueve',
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -227,6 +238,9 @@ export function nombreOrigen(tabla: string | null, id: number | null): string {
   if (tabla === 'arqueos_caja') return `Caja y bancos · conteo #${id}`
   if (tabla === 'compras') return `Compra #${id}`
   if (tabla === 'compra_pagos') return `Pago de compra #${id}`
+  if (tabla === 'producciones') return `Producción #${id}`
+  if (tabla === 'movimientos_inventario') return `Inventario · movimiento #${id}`
+  if (tabla === 'inventario_regularizaciones') return `Inventario · ajuste de costo #${id}`
   return `${tabla} #${id}`
 }
 
@@ -238,6 +252,8 @@ export function rutaOrigen(tabla: string | null, id: number | null): string | nu
   if (tabla === 'traslados_tesoreria' || tabla === 'arqueos_caja') return '/finanzas?vista=caja'
   if (tabla === 'compras' && id) return `/compras/${id}`
   if (tabla === 'compra_pagos') return '/compras'
+  if (tabla === 'producciones' || tabla === 'movimientos_inventario') return '/inventario?vista=movimientos'
+  if (tabla === 'inventario_regularizaciones') return '/contabilidad?vista=libros&libro=inventario'
   return null
 }
 

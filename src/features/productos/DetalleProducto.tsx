@@ -18,6 +18,7 @@ import { ConfirmarBases } from './ConfirmarBases'
 import { FormularioLinea } from './FormularioLinea'
 import { FormularioProducto } from './FormularioProducto'
 import { FormularioRendimiento } from './FormularioRendimiento'
+import { HistorialCosto } from './HistorialCosto'
 import { TarjetaCosto } from './TarjetaCosto'
 
 export function DetalleProducto() {
@@ -93,6 +94,9 @@ export function DetalleProducto() {
             clientes={clientes.data ?? []}
             alConfirmar={() => setConfirmando(true)}
           />
+          <div className="mt-4 rounded-2xl bg-card">
+            <HistorialCosto item={{ tipo: 'producto', id: presentacion.id }} unidad="und" />
+          </div>
         </div>
 
         <Card>

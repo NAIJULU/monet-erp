@@ -1,5 +1,6 @@
 import { Download, Scale } from 'lucide-react'
 import { Fragment, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { SelectorPeriodo, type PeriodoExtendido } from '@/components/SelectorPeriodo'
@@ -14,16 +15,18 @@ import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { useAuxiliar, useBalancePrueba, useCuentas, useTerceros } from '@/lib/queries/contabilidad'
 import { cn } from '@/lib/utils'
 import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
+import { InventarioValorizado } from './InventarioValorizado'
 import { Pastillas } from './Pastillas'
 import { SelectorCuenta } from './SelectorCuenta'
 
 const pesos = (n: number | null) => (n ? formatoPesos(n) : '')
 
-/** Balance de prueba y auxiliares (el "mayor" de una cuenta o de un tercero). */
+/** Balance de prueba, auxiliares (el "mayor" de una cuenta o de un tercero), caja e inventario. */
 export function Libros() {
   const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
   const [rango, setRango] = useState(rangoPeriodo('mes'))
-  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja'>('balance')
+  const [params] = useSearchParams()
+  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja' | 'inventario'>(params.get('libro') === 'inventario' ? 'inventario' : 'balance')
   const [cuentaId, setCuentaId] = useState<number | null>(null)
   const [terceroId, setTerceroId] = useState<number | null>(null)
 
@@ -41,11 +44,12 @@ export function Libros() {
           ['balance', 'Balance de prueba'],
           ['auxiliar', 'Auxiliar por cuenta o tercero'],
           ['caja', 'Caja y bancos'],
+          ['inventario', 'Inventario'],
         ]}
         valor={libro}
         alCambiar={setLibro}
       />
-      {libro !== 'caja' && (
+      {libro !== 'caja' && libro !== 'inventario' && (
         <SelectorPeriodo
           opciones={['mes', 'mes_anterior', 'personalizado']}
           periodo={periodo}
@@ -58,6 +62,8 @@ export function Libros() {
       )}
       {libro === 'caja' ? (
         <CajaYBancos soloLectura />
+      ) : libro === 'inventario' ? (
+        <InventarioValorizado />
       ) : libro === 'balance' ? (
         <BalancePrueba desde={rango.desde} hasta={rango.hasta} alAbrirCuenta={abrirCuenta} />
       ) : (

@@ -292,7 +292,16 @@ export function useAsignarCuenta() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
     mutationFn: async (d: {
-      que: 'categoria' | 'producto' | 'metodo_pago' | 'inventario_insumos' | 'inventario_empaques' | 'insumo' | 'activos'
+      que:
+        | 'categoria'
+        | 'producto'
+        | 'producto_costo'
+        | 'metodo_pago'
+        | 'inventario_insumos'
+        | 'inventario_empaques'
+        | 'inventario_productos'
+        | 'insumo'
+        | 'activos'
       id: number
       destino: number | null
     }) => {
