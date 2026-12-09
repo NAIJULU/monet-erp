@@ -12,6 +12,7 @@ import { formatoPesos, hoyBogota } from '@/lib/formato'
 import { useRegistrarPagoCompra } from '@/lib/queries/compras'
 import { useMetodosPago } from '@/lib/queries/finanzas'
 import { textoONulo } from '@/lib/texto'
+import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
 
 /** Pagar (toda o una parte de) una compra que quedó debiendo. */
 export function FormularioPagoCompra({
@@ -103,6 +104,7 @@ export function FormularioPagoCompra({
               <Input id="pago-fecha" type="date" min={compra.fecha} max={hoyBogota()} value={fecha} onChange={(ev) => setFecha(ev.target.value)} />
             </Field>
           </div>
+          <AvisoSaldoPago metodoId={metodoId} valor={valor} habilitado={abierta} />
           <Field>
             <FieldLabel htmlFor="pago-nota">Nota (opcional)</FieldLabel>
             <Input id="pago-nota" value={nota} maxLength={200} onChange={(ev) => setNota(ev.target.value)} />

@@ -17,17 +17,25 @@ const pesosConDecimales = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 2,
 })
 
+/**
+ * El guion de los negativos deja partir el renglón justo después («Saldo -» y
+ * abajo «$ 75.000»). El signo menos de verdad no se separa del número.
+ */
+function conMenos(texto: string): string {
+  return texto.startsWith('-') ? `−${texto.slice(1)}` : texto
+}
+
 /** Precios y totales: sin decimales. "$ 8.000" */
 export function formatoPesos(valor: number | string | null | undefined): string {
   const n = aNumero(valor)
-  return n === null ? '—' : pesos.format(n)
+  return n === null ? '—' : conMenos(pesos.format(n))
 }
 
 /** Costos unitarios: muestra decimales solo si los hay. "$ 166,67" / "$ 325" */
 export function formatoCosto(valor: number | string | null | undefined): string {
   const n = aNumero(valor)
   if (n === null) return '—'
-  return Number.isInteger(Math.round(n * 100) / 100) ? pesos.format(n) : pesosConDecimales.format(n)
+  return conMenos(Number.isInteger(Math.round(n * 100) / 100) ? pesos.format(n) : pesosConDecimales.format(n))
 }
 
 export function formatoNumero(valor: number | string | null | undefined, decimales = 0): string {

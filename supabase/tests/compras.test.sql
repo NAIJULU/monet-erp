@@ -705,4 +705,45 @@ begin
 end $$;
 rollback;
 
+\echo '== db:com-16 Aviso: el pago deja la caja en negativo (sin mostrar el saldo a quien no lo ve)'
+begin;
+select pruebas.ser('00000000-0000-0000-0000-0000000000d7');
+set local role authenticated;
+do $$
+declare
+  v_r jsonb;
+begin
+  -- Libros vacíos: la caja está en cero.
+  v_r := public.aviso_saldo_pago(pruebas.metodo('Efectivo'), 1000);
+  perform pruebas.afirmar((v_r ->> 'queda_negativo')::boolean and v_r ->> 'cuenta' = 'Caja menor (efectivo)',
+    'sin plata registrada en la caja, cualquier pago en efectivo avisa');
+  perform pruebas.afirmar(v_r -> 'saldo' = 'null'::jsonb, 'quien solo tiene Compras no recibe la cifra del saldo');
+  perform pruebas.afirmar(public.aviso_saldo_pago(pruebas.metodo('Efectivo'), 0) is null
+    and public.aviso_saldo_pago(pruebas.metodo('Efectivo'), null) is null
+    and public.aviso_saldo_pago(-1, 1000) is null, 'sin valor o sin método no hay aviso');
+
+  -- Entra plata a la caja: un aporte de la dueña.
+  perform pruebas.ser('00000000-0000-0000-0000-00000000000a');
+  perform public.registrar_aporte_capital(pruebas.proveedor(), 100000, pruebas.caja(),
+    (now() at time zone 'America/Bogota')::date, 'Aporte para compras', gen_random_uuid());
+  v_r := public.aviso_saldo_pago(pruebas.metodo('Efectivo'), 100000);
+  perform pruebas.afirmar(not (v_r ->> 'queda_negativo')::boolean and (v_r ->> 'saldo')::numeric = 100000,
+    'pagar justo lo que hay no avisa, y la administración sí ve el saldo');
+  perform pruebas.afirmar((public.aviso_saldo_pago(pruebas.metodo('Efectivo'), 100001) ->> 'queda_negativo')::boolean,
+    'un peso más de lo que hay sí avisa');
+
+  -- Es solo un aviso: el pago se guarda igual.
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000d7');
+  v_r := pruebas.compra(jsonb_build_array(pruebas.de_insumo('Arequipe', 1, 'kg', 150000)),
+    jsonb_build_object('valor', 150000, 'metodo_pago_id', pruebas.metodo('Efectivo')));
+  perform pruebas.afirmar((v_r ->> 'saldo')::numeric = 0 and pruebas.saldo('110505') = -50000,
+    'no bloquea: la compra se paga aunque la caja quede en negativo');
+
+  -- Sin permisos de plata no hay respuesta.
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000b1');
+  perform pruebas.afirmar(public.aviso_saldo_pago(pruebas.metodo('Efectivo'), 1000) is null,
+    'quien no maneja plata no recibe el aviso');
+end $$;
+rollback;
+
 \echo '== Todas las pruebas de compras pasaron'

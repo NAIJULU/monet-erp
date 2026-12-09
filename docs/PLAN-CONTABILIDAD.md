@@ -405,6 +405,7 @@ Común a todas las fases:
 | Si el insumo no tenía unidad de inventario, la primera compra la fija; después nunca la cambia. | Sin unidad no se puede llevar la existencia. |
 | En el menú, Compras va **después de Finanzas** (en el celular queda dentro de "Más"). | No cambiar la barra de abajo que la operadora ya conoce. |
 | Faltan en la 3a los ítems de tipo **activo** (congelador) y la pantalla Impuestos. | Son de la 3b (CA 3.7). |
+| Aviso (no bloqueo) cuando un gasto o el pago de una compra deja la caja o el banco en negativo: `aviso_saldo_pago` (migración `20261212090000_cont_f3_aviso_saldo.sql`, db:com-16, ui:com-13). Quien no puede ver el saldo recibe solo el sí o el no. | Pedido del dueño tras probar: la caja quedó en negativo porque faltaba registrar la plata que entró. |
 
 **Al desplegar:** aplicar la migración **antes** de publicar la app (la app ya lee `perm_compras`) y **volver a desplegar la función `gestionar-usuarios`**. Riesgos conocidos: una compra en efectivo hecha en plena feria no entra al cuadre de esa feria; mientras haya algo "Por contabilizar", "Contar la caja" sigue bloqueado; un pago posterior al inicio de la contabilidad oficial de una compra anterior a ese inicio debita 220505 sin que la compra lo haya acreditado (revisarlo con la contadora al arrancar).
 

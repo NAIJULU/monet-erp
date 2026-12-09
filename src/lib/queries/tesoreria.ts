@@ -44,6 +44,32 @@ export function useSaldosTesoreria(habilitado = true) {
   })
 }
 
+export interface AvisoSaldoPago {
+  cuenta: string
+  quedaNegativo: boolean
+  /** Solo llega a quien puede ver el saldo de esa caja o banco. */
+  saldo: number | null
+}
+
+/**
+ * Antes de guardar un pago: ¿deja la caja o el banco en negativo? Si la
+ * pregunta falla no se muestra nada; es un aviso, no una validación.
+ */
+export function useAvisoSaldoPago(metodoId: number | null, valor: number | null, habilitado = true) {
+  const activo = habilitado && metodoId !== null && valor !== null && valor > 0
+  return useQuery({
+    queryKey: ['tesoreria', 'aviso-saldo', metodoId, valor] as const,
+    enabled: activo,
+    retry: false,
+    queryFn: async (): Promise<AvisoSaldoPago | null> => {
+      const { data, error } = await supabase.rpc('aviso_saldo_pago', { p_metodo_pago_id: metodoId, p_valor: valor })
+      if (error) throw error
+      if (!data) return null
+      return { cuenta: data.cuenta, quedaNegativo: Boolean(data.queda_negativo), saldo: num(data.saldo) }
+    },
+  })
+}
+
 export function useMovimientosTesoreria(cuentaId: number | null, desde: string, hasta: string) {
   return useQuery({
     queryKey: CLAVES_TESORERIA.movimientos(cuentaId, desde, hasta),

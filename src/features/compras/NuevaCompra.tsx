@@ -48,6 +48,7 @@ import {
 import { useCategorias, useMetodosPago } from '@/lib/queries/finanzas'
 import type { Unidad } from '@/lib/tipos'
 import { NOMBRE_UNIDAD, UNIDADES, convertir } from '@/lib/unidades'
+import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
 import { FormularioInsumoRapido } from './FormularioInsumoRapido'
 import { FormularioProveedor } from './FormularioProveedor'
 
@@ -493,6 +494,11 @@ export function NuevaCompra() {
                   </Field>
                 </div>
               )}
+              <AvisoSaldoPago
+                metodoId={metodoId}
+                valor={comoPago === 'toda' ? total : valorPagado}
+                habilitado={comoPago !== 'nada'}
+              />
               {comoPago === 'nada' ? (
                 <FieldDescription>
                   Queda por pagar {formatoPesos(total)}. Cuando la pagues, abre la compra y toca «Registrar pago».
