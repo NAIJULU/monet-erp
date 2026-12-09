@@ -65,6 +65,8 @@ export interface LineaCompra {
   cantidad_base: number | null
   unidad_base: Unidad | null
   valor: number
+  /** El IVA de este renglón (ya está dentro del valor). */
+  iva: number
   /** Pesos por unidad base del insumo. */
   costo_unitario: number | null
 }
@@ -119,6 +121,12 @@ export interface Compra {
   avisos: string[]
   avisos_resueltos: AvisoResuelto[]
   documento_soporte_numero: string | null
+  /** Solo si la compra salió de la factura electrónica del proveedor. */
+  cufe: string | null
+  xml_path: string | null
+  /** A nombre de quién salió esa factura. */
+  adquirente_documento: string | null
+  adquirente_nombre: string | null
   retenciones: (RetencionCompra & { descontada: boolean })[]
   lineas: LineaCompra[]
   pagos: PagoCompra[]
@@ -181,6 +189,16 @@ export interface ResultadoCompra {
   contabilizada: boolean
 }
 
+/** Cómo llama el proveedor a un ítem en su factura: con esto se reconoce la próxima vez. */
+export interface AliasLinea {
+  clave: string
+  codigo?: string
+  descripcion: string
+  unidad_factura?: string
+  /** Cuánto trae cada unidad facturada, en la unidad de la línea. */
+  contenido?: number
+}
+
 /** Una línea mientras se está escribiendo la compra. */
 export interface LineaBorrador {
   clave: string
@@ -191,6 +209,18 @@ export interface LineaBorrador {
   cantidad: number | null
   unidad: Unidad | null
   valor: number | null
+  /** Solo desde la factura electrónica: el IVA de este renglón, tal como viene. */
+  iva?: number
+  alias?: AliasLinea
+}
+
+/** Lo que identifica la factura electrónica de la que sale una compra. */
+export interface FacturaDeCompra {
+  cufe: string
+  /** Lo que dice la factura que se paga. */
+  total: number
+  emisor: { tipo_documento: string; numero_documento: string; dv: number | null }
+  adquirente: { numero_documento: string | null; nombre: string | null }
 }
 
 const redondear = (n: number, decimales = 2) => {
@@ -252,24 +282,41 @@ export function cambioDePrecio(ahora: number | null, antes: number | null): 'igu
 
 const UNIDAD = z.enum(['g', 'kg', 'ml', 'l', 'und'])
 
+// Solo cuando la compra sale de la factura electrónica del proveedor.
+const DE_FACTURA = {
+  iva: z.number().min(0).optional(),
+  alias: z
+    .object({
+      clave: z.string().min(3).max(200),
+      codigo: z.string().max(120).optional(),
+      descripcion: z.string().max(200),
+      unidad_factura: z.string().max(10).optional(),
+      contenido: z.number().positive().optional(),
+    })
+    .optional(),
+}
+
 const lineaInsumo = z.object({
   destino: z.literal('insumo'),
   insumo_id: z.number({ error: 'Elige qué compraste.' }).int().positive(),
   cantidad: z.number({ error: 'Escribe cuánto compraste.' }).positive('Escribe cuánto compraste.'),
   unidad: UNIDAD,
   valor: z.number({ error: 'Escribe cuánto pagaste.' }).positive('Escribe cuánto pagaste.'),
+  ...DE_FACTURA,
 })
 const lineaGasto = z.object({
   destino: z.literal('gasto'),
   categoria_id: z.number({ error: 'Elige en qué se gastó.' }).int().positive(),
   descripcion: z.string().trim().max(120).optional(),
   valor: z.number({ error: 'Escribe cuánto pagaste.' }).positive('Escribe cuánto pagaste.'),
+  ...DE_FACTURA,
 })
 
 const lineaActivo = z.object({
   destino: z.literal('activo'),
   descripcion: z.string({ error: 'Escribe qué equipo compraste.' }).trim().min(2, 'Escribe qué equipo compraste.').max(120),
   valor: z.number({ error: 'Escribe cuánto pagaste.' }).positive('Escribe cuánto pagaste.'),
+  iva: DE_FACTURA.iva,
 })
 
 export const esquemaCompra = z.object({
@@ -283,6 +330,11 @@ export const esquemaCompra = z.object({
   iva: z.number().positive().optional(),
   /** Si se le descontó la retención al proveedor (solo cuando la hay). */
   retencion_descontada: z.boolean().optional(),
+  /** La factura electrónica de la que sale la compra (la base revisa todo esto). */
+  cufe: z.string().regex(/^[0-9a-f]{96}$/).optional(),
+  total_factura: z.number().positive().optional(),
+  emisor: z.object({ tipo_documento: z.string(), numero_documento: z.string().min(1), dv: z.number().int().min(0).max(9).nullable() }).optional(),
+  adquirente: z.object({ numero_documento: z.string().nullable(), nombre: z.string().nullable() }).optional(),
 })
 export type DatosCompra = z.infer<typeof esquemaCompra>
 
@@ -302,6 +354,8 @@ export interface BorradorCompra {
   retencion?: number
   /** Respuesta a "¿se la descontaste?"; nulo mientras no se responde. */
   retencionDescontada?: boolean | null
+  /** Con factura electrónica: el IVA va por renglón y los valores son los de la factura. */
+  factura?: FacturaDeCompra | null
 }
 
 /** El pago que se envía con la compra. `toda`: la base paga todo lo que se le debe al proveedor. */
@@ -321,8 +375,11 @@ export function validarCompra(
 ): { ok: true; datos: DatosCompra; pago: PagoInicial | null; aPagar: number } | { ok: false; mensaje: string } {
   if (b.fecha > hoy) return { ok: false, mensaje: 'La fecha no puede ser futura.' }
   const total = totalLineas(b.lineas)
-  const iva = b.iva && b.iva > 0 ? redondear(b.iva) : null
+  const f = b.factura ?? null
+  // Con factura el IVA es el de cada renglón: no se manda uno para toda la compra.
+  const iva = !f && b.iva && b.iva > 0 ? redondear(b.iva) : null
   const retencion = b.retencion && b.retencion > 0 ? b.retencion : 0
+  const deFactura = (l: LineaBorrador) => (f ? { iva: l.iva ?? 0, alias: l.alias } : {})
   const r = esquemaCompra.safeParse({
     tercero_id: b.tercero_id ?? undefined,
     fecha: b.fecha,
@@ -331,13 +388,14 @@ export function validarCompra(
     nota: b.nota || undefined,
     lineas: b.lineas.map((l) =>
       l.destino === 'insumo'
-        ? { destino: 'insumo', insumo_id: l.insumo_id ?? undefined, cantidad: l.cantidad ?? undefined, unidad: l.unidad ?? undefined, valor: l.valor ?? undefined }
+        ? { destino: 'insumo', insumo_id: l.insumo_id ?? undefined, cantidad: l.cantidad ?? undefined, unidad: l.unidad ?? undefined, valor: l.valor ?? undefined, ...deFactura(l) }
         : l.destino === 'activo'
-          ? { destino: 'activo', descripcion: l.descripcion, valor: l.valor ?? undefined }
-          : { destino: 'gasto', categoria_id: l.categoria_id ?? undefined, descripcion: l.descripcion || undefined, valor: l.valor ?? undefined },
+          ? { destino: 'activo', descripcion: l.descripcion, valor: l.valor ?? undefined, iva: f ? (l.iva ?? 0) : undefined }
+          : { destino: 'gasto', categoria_id: l.categoria_id ?? undefined, descripcion: l.descripcion || undefined, valor: l.valor ?? undefined, ...deFactura(l) },
     ),
     iva: iva ?? undefined,
     retencion_descontada: retencion > 0 ? (b.retencionDescontada ?? undefined) : undefined,
+    ...(f ? { cufe: f.cufe, total_factura: f.total, emisor: f.emisor, adquirente: f.adquirente } : {}),
   })
   if (!r.success) {
     const problema = r.error.issues[0]
@@ -356,6 +414,9 @@ export function validarCompra(
     return { ok: false, mensaje: enLinea ? `Ítem ${(problema.path[1] as number) + 1}: ${mensaje}` : mensaje }
   }
   if (iva !== null && iva >= total) return { ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.' }
+  if (f && Math.round(total * 100) !== Math.round(f.total * 100)) {
+    return { ok: false, mensaje: `Los valores no suman el total de la factura (${formatoPesos(f.total)}). Quita la factura y regístrala a mano.` }
+  }
   if (retencion > 0 && (b.retencionDescontada === null || b.retencionDescontada === undefined)) {
     return { ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.' }
   }

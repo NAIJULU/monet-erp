@@ -10,6 +10,7 @@ import type {
   SaldoProveedor,
   UltimoPrecio,
 } from '@/lib/compras'
+import type { Equivalencia } from '@/lib/factura'
 import type { DatosTributarios, ImpuestosCompra } from '@/lib/impuestos'
 import { supabase } from '@/lib/supabase'
 import type { TipoInsumo, Unidad } from '@/lib/tipos'
@@ -27,6 +28,9 @@ export const CLAVES_COMPRAS = {
   pagos: (desde: string, hasta: string) => ['compras', 'pagos', desde, hasta] as const,
   proveedores: ['compras', 'proveedores'] as const,
   insumos: ['compras', 'insumos'] as const,
+  equivalencias: (terceroId: number | null) => ['compras', 'equivalencias', terceroId] as const,
+  porCufe: (cufe: string | null, terceroId: number | null, numero: string | null) => ['compras', 'cufe', cufe, terceroId, numero] as const,
+  soportes: (comprobanteId: number | null) => ['compras', 'soportes', comprobanteId] as const,
 }
 
 /** Un periodo, las que tienen saldo o las que tienen algún aviso por resolver. */
@@ -108,6 +112,10 @@ export function useCompra(id: number | null) {
         avisos: textos(c.avisos),
         avisos_resueltos: Array.isArray(c.avisos_resueltos) ? c.avisos_resueltos : [],
         documento_soporte_numero: c.documento_soporte_numero ?? null,
+        cufe: c.cufe ?? null,
+        xml_path: c.xml_path ?? null,
+        adquirente_documento: c.adquirente_documento ?? null,
+        adquirente_nombre: c.adquirente_nombre ?? null,
         /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
         retenciones: ((c.retenciones ?? []) as any[]).map((x) => ({
           concepto: x.concepto,
@@ -122,6 +130,7 @@ export function useCompra(id: number | null) {
           cantidad: num(l.cantidad),
           cantidad_base: num(l.cantidad_base),
           valor: num(l.valor) ?? 0,
+          iva: num(l.iva) ?? 0,
           costo_unitario: num(l.costo_unitario),
         })),
         /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -302,21 +311,39 @@ async function adjuntarSoporte(id: number, archivo: File) {
   if (error) throw error
 }
 
+/**
+ * Guarda el XML de la factura en la carpeta de quien la carga, con el CUFE por
+ * nombre. No avisa si falla (p. ej. porque ya estaba de un intento anterior):
+ * al registrar, la base comprueba que el archivo esté; si no está, no registra.
+ */
+async function guardarXmlFactura(cufe: string, xml: Uint8Array) {
+  const { data: usuario } = await supabase.auth.getUser()
+  if (!usuario.user) throw new Error('Inicia sesión de nuevo.')
+  await supabase.storage
+    .from('facturas')
+    .upload(`${usuario.user.id}/${cufe}.xml`, new Blob([xml as BlobPart], { type: 'application/xml' }), { contentType: 'application/xml', upsert: false })
+    .catch(() => null)
+}
+
 export interface EnvioCompra {
   datos: DatosCompra
   pago: PagoInicial | null
   clientUuid: string
   archivo: File | null
+  /** El XML de la factura electrónica, cuando la compra sale de ella. */
+  xml?: Uint8Array | null
 }
 
 /**
  * Registra la compra (con su pago, si lo hubo) y después sube la foto del
  * soporte. Si lo segundo falla, la compra sigue guardada y se avisa aparte.
+ * Con factura electrónica, primero se guarda su XML: sin él no se registra.
  */
 export function useRegistrarCompra() {
   const invalidar = useInvalidarCompras()
   return useMutation({
     mutationFn: async (d: EnvioCompra): Promise<ResultadoCompra & { soporteFallido: boolean }> => {
+      if (d.datos.cufe && d.xml) await guardarXmlFactura(d.datos.cufe, d.xml)
       const { data, error } = await supabase.rpc('registrar_compra', {
         p_datos: { ...d.datos, pago: d.pago },
         p_client_uuid: d.clientUuid,
@@ -448,6 +475,69 @@ export function useResolverAvisoCompra() {
       if (error) throw error
     },
     onSuccess: invalidar,
+  })
+}
+
+/** Lo que ya se sabe de los ítems de las facturas de un proveedor. */
+export function useEquivalencias(terceroId: number | null) {
+  return useQuery({
+    queryKey: CLAVES_COMPRAS.equivalencias(terceroId),
+    enabled: terceroId !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('equivalencias_proveedor', { p_tercero_id: terceroId })
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      return ((data ?? []) as any[]).map((e): Equivalencia => ({ ...e, contenido: num(e.contenido) }))
+    },
+  })
+}
+
+/** Una compra que ya existe y se parece a la factura que se está cargando. */
+export interface CompraParecida {
+  id: number
+  fecha: string
+  proveedor: string
+  total: number
+}
+
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+const aParecida = (c: any): CompraParecida | null => (c ? { id: Number(c.id), fecha: c.fecha, proveedor: c.proveedor, total: num(c.total) ?? 0 } : null)
+
+/**
+ * ¿Esa factura ya está registrada? ¿Hay una compra a mano del mismo proveedor
+ * con el mismo número? Lo primero no deja guardar; lo segundo solo avisa.
+ */
+export function useCompraPorCufe(cufe: string | null, terceroId: number | null, numero: string | null) {
+  return useQuery({
+    queryKey: CLAVES_COMPRAS.porCufe(cufe, terceroId, numero),
+    enabled: cufe !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('compra_por_cufe', { p_cufe: cufe, p_tercero_id: terceroId, p_numero: numero })
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const r = (data ?? {}) as any
+      return { registrada: aParecida(r.registrada), parecida: aParecida(r.parecida) }
+    },
+  })
+}
+
+/** Los archivos de la compra de la que salió un comprobante (o su pago). */
+export interface SoportesComprobante {
+  compra_id: number
+  numero_soporte: string | null
+  xml_path: string | null
+  soporte_path: string | null
+}
+
+export function useSoportesComprobante(comprobanteId: number | null, habilitado = true) {
+  return useQuery({
+    queryKey: CLAVES_COMPRAS.soportes(comprobanteId),
+    enabled: habilitado && comprobanteId !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('soportes_comprobante', { p_id: comprobanteId })
+      if (error) throw error
+      return (data ?? null) as SoportesComprobante | null
+    },
   })
 }
 

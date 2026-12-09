@@ -53,7 +53,7 @@ const CUENTAS = [
 // Lo que la operadora responde del proveedor; nulo = no se sabe.
 const SIN_DATOS_TRIBUTARIOS = { tipo_persona: null, regimen: null, declarante: null, responsable_iva: null, facturador_electronico: null, rut_path: null, rut_fecha: null }
 const AVISOS_SOPORTE = ['falta_rut', 'pendiente_documento_soporte', 'datos_proveedor_pendientes']
-const AVISOS_PENDIENTES = [...AVISOS_SOPORTE, 'retencion_por_revisar', 'falta_uvt']
+const AVISOS_PENDIENTES = [...AVISOS_SOPORTE, 'retencion_por_revisar', 'falta_uvt', 'factura_a_otro']
 const CUENTA_DE_CATEGORIA = {
   'Otros ingresos': '429505', Insumos: '140505', Empaques: '145505', 'Procesos delegados (cucuruchos, envoltura)': '740505',
   'Ferias y eventos (stand, inscripción)': '523595', 'Transporte y domicilios': '523550', Servicios: '513595', 'Otros gastos': '519595',
@@ -243,6 +243,9 @@ function datosIniciales() {
     comprobante_lineas: [],
     cola_contable: [],
     archivos: [],
+    // Bucket «facturas»: el XML de cada factura cargada, <usuario>/<cufe>.xml.
+    facturas: [],
+    proveedor_items: [],
     estados_pedido: [
       ['recibido', 'Recibido', 10, 'info'], ['confirmado', 'Confirmado', 20, 'primary'], ['en_produccion', 'En producción', 30, 'warning'],
       ['listo', 'Listo', 40, 'success'], ['entregado', 'Entregado', 50, 'neutral'], ['cancelado', 'Cancelado', 60, 'danger'],
@@ -550,9 +553,22 @@ export async function simularSupabase(contexto) {
     const fecha = d.fecha ?? hoy()
     const lineas = Array.isArray(d.lineas) ? d.lineas : []
     const total = lineas.reduce((s, l) => s + (Number(l.valor) || 0), 0)
-    const iva = Number(d.iva ?? 0)
+    let iva = Number(d.iva ?? 0)
+    // Con la factura cargada, el IVA es el de cada renglón.
+    const exacto = lineas.some((l) => l.iva != null)
+    if (exacto) {
+      if (lineas.some((l) => Number(l.iva ?? 0) < 0 || Number(l.iva ?? 0) >= Number(l.valor))) throw new Error('El IVA de un renglón no puede ser igual ni mayor que su valor.')
+      const suma = Math.round(lineas.reduce((s, l) => s + Number(l.iva ?? 0), 0) * 100) / 100
+      if (d.iva != null && iva !== suma) throw new Error('El IVA de la factura no es la suma del IVA de sus renglones.')
+      iva = suma
+    }
     if (iva < 0 || (total > 0 && iva >= total)) throw new Error('El IVA no puede ser igual ni mayor que lo que pagaste.')
     const avisos = t ? avisosSoporte(t.id, d.tipo_soporte || 'otro') : []
+    if (d.cufe != null) {
+      const adquirente = String(d.adquirente?.numero_documento ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+      const nit = String(db.ajustes_negocio[0]?.nit ?? '').replace(/[^0-9]/g, '')
+      if (adquirente === '222222222222' || (adquirente && nit && adquirente !== nit && adquirente !== nit.slice(0, -1))) avisos.push('factura_a_otro')
+    }
     const retenciones = []
     if (a.regimen_empresa === 'ordinario' && total > 0 && t && t.regimen !== 'simple') {
       const uvt = uvtConfirmada(fecha)
@@ -561,13 +577,15 @@ export async function simularSupabase(contexto) {
       } else {
         let revisar = false
         const brutos = new Map()
+        const ivas = new Map()
         for (const l of lineas) {
           const concepto = l.destino === 'gasto' ? (db.categorias_finanzas.find((k) => k.id === l.categoria_id)?.concepto_retencion ?? null) : 'compras'
           if (concepto) brutos.set(concepto, (brutos.get(concepto) ?? 0) + (Number(l.valor) || 0))
+          if (concepto) ivas.set(concepto, (ivas.get(concepto) ?? 0) + Number(l.iva ?? 0))
         }
         for (const [concepto, bruto] of [...brutos].sort((x, y) => x[0].localeCompare(y[0]))) {
           // La base es lo comprado sin IVA.
-          const base = Math.round((bruto - (iva * bruto) / total) * 100) / 100
+          const base = Math.round((exacto ? bruto - ivas.get(concepto) : bruto - (iva * bruto) / total) * 100) / 100
           const condicion = concepto === 'honorarios' ? t.tipo_persona : t.declarante === true ? 'declarante' : t.declarante === false ? 'no_declarante' : null
           const tarifas = db.tarifas_retencion.filter((r) => r.concepto === concepto)
           if (condicion == null) {
@@ -590,7 +608,7 @@ export async function simularSupabase(contexto) {
       const pagado = d.pago.toda ? total - (d.retencion_descontada ? retencion : 0) : Number(d.pago.valor ?? 0)
       if (pagado > 0 && superaTopeEfectivo(d.pago.metodo_pago_id, pagado, d.pago.fecha ?? fecha)) avisos.push('efectivo_sobre_tope')
     }
-    return { total, iva, iva_descontable: a.iva_descontable === 'si' && iva > 0, retenciones, retencion, a_pagar: total - retencion, avisos,
+    return { total, iva, iva_descontable: a.iva_descontable === 'si' && iva > 0, iva_exacto: exacto, retenciones, retencion, a_pagar: total - retencion, avisos,
       regimen_empresa: a.regimen_empresa }
   }
   // Igual que el trigger refrescar_avisos_soporte: al completar el proveedor, sus compras se revisan solas.
@@ -642,6 +660,7 @@ export async function simularSupabase(contexto) {
       registrada_por: Object.values(cuentas).find((u) => u.id === c.creado_por)?.perfil.nombre ?? null,
       iva: c.iva, iva_descontable: c.iva_descontable, retenido: c.retenido, avisos: c.avisos,
       avisos_resueltos: c.avisos_resueltos.map(({ aviso, nota, en }) => ({ aviso, nota, en })), documento_soporte_numero: c.documento_soporte_numero,
+      cufe: c.cufe ?? null, xml_path: c.xml_path ?? null, adquirente_documento: c.adquirente_documento ?? null, adquirente_nombre: c.adquirente_nombre ?? null,
       retenciones: db.compra_retenciones.filter((r) => r.compra_id === c.id)
         .map(({ concepto, base, tarifa, valor, descontada }) => ({ concepto, base, tarifa, valor, descontada })),
       pagado, saldo: c.estado === 'anulada' ? 0 : c.total - c.retenido - pagado, ...comprobante('compras', c.id),
@@ -651,7 +670,7 @@ export async function simularSupabase(contexto) {
         nombre: l.destino === 'insumo' ? db.insumos.find((i) => i.id === l.insumo_id)?.nombre
           : l.destino === 'activo' ? l.descripcion : db.categorias_finanzas.find((k) => k.id === l.categoria_id)?.nombre,
         descripcion: l.descripcion, cantidad: l.cantidad, unidad: l.unidad, cantidad_base: l.cantidad_base,
-        unidad_base: l.insumo_id ? db.insumos.find((i) => i.id === l.insumo_id)?.unidad_base : null, valor: l.valor, costo_unitario: l.costo_unitario,
+        unidad_base: l.insumo_id ? db.insumos.find((i) => i.id === l.insumo_id)?.unidad_base : null, valor: l.valor, iva: l.iva ?? 0, costo_unitario: l.costo_unitario,
       })),
       pagos: db.compra_pagos.filter((x) => x.compra_id === c.id).map((x) => ({
         id: x.id, fecha: x.fecha, valor: x.valor, metodo_pago_id: x.metodo_pago_id, metodo: db.metodos_pago.find((m) => m.id === x.metodo_pago_id)?.nombre,
@@ -1305,10 +1324,28 @@ export async function simularSupabase(contexto) {
     // --- Storage --------------------------------------------------------
     if (url.pathname.startsWith('/storage/v1/object/sign/')) {
       if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'text/html', headers: cors, body: '<p>Comprobante</p>' })
+      if (url.pathname.startsWith('/storage/v1/object/sign/facturas/')) {
+        // Igual que la política «facturas: ver»: quien ve las compras.
+        const xml = decodeURIComponent(url.pathname.replace('/storage/v1/object/sign/facturas/', ''))
+        if (!db.facturas.includes(xml) || !veCompras()) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
+        return responder({ signedURL: `/object/sign/facturas/${xml}?token=firmado` })
+      }
       const ruta = decodeURIComponent(url.pathname.replace('/storage/v1/object/sign/comprobantes/', ''))
       const propio = ruta.startsWith(`${cuentas[correoActual].id}/`)
       if (!db.archivos.includes(ruta) || !(propio || perfilActual().rol === 'admin' || veContabilidad() || (veCompras() && (db.compras.some((c) => c.soporte_path === ruta) || db.terceros.some((t) => t.rut_path === ruta))))) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
       return responder({ signedURL: `/object/sign/comprobantes/${ruta}?token=firmado` })
+    }
+    if (url.pathname.startsWith('/storage/v1/object/facturas/')) {
+      // Igual que la política «facturas: subir»: en la carpeta propia, con el CUFE por nombre y con permiso de Compras. Nadie reemplaza.
+      const ruta = decodeURIComponent(url.pathname.replace('/storage/v1/object/facturas/', ''))
+      escrituras.push({ metodo: 'UPLOAD', tabla: 'storage', cuerpo: { ruta, bucket: 'facturas' } })
+      if (control.fallarSubidas) return route.abort('connectionreset')
+      if (!ruta.startsWith(`${cuentas[correoActual].id}/`) || !/^[^/]+\/[0-9a-f]{96}\.xml$/.test(ruta) || !puede('compras')) {
+        return responder({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, 400)
+      }
+      if (db.facturas.includes(ruta)) return responder({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, 400)
+      db.facturas.push(ruta)
+      return responder({ Id: ruta, Key: `facturas/${ruta}` })
     }
     if (url.pathname.startsWith('/storage/v1/object/comprobantes/')) {
       const ruta = decodeURIComponent(url.pathname.replace('/storage/v1/object/comprobantes/', ''))
@@ -1610,7 +1647,7 @@ export async function simularSupabase(contexto) {
               : args.p_por_pagar ? c.estado === 'registrada' && c.total - c.retenido - pagado > 0 : c.fecha >= args.p_desde && c.fecha <= args.p_hasta))
             .sort((a, b) => b.c.fecha.localeCompare(a.c.fecha) || b.c.id - a.c.id)
             .map(({ c, pagado }) => ({ id: c.id, fecha: c.fecha, tercero_id: c.tercero_id, proveedor: proveedorDe(c), tipo_soporte: c.tipo_soporte,
-              numero_soporte: c.numero_soporte, tiene_soporte: c.soporte_path !== null, total: c.total, pagado, saldo: c.total - c.retenido - pagado, estado: c.estado,
+              numero_soporte: c.numero_soporte, tiene_soporte: c.soporte_path !== null || c.xml_path != null, total: c.total, pagado, saldo: c.total - c.retenido - pagado, estado: c.estado,
               resumen: resumenCompra(c.id), retenido: c.retenido, iva: c.iva, avisos: c.avisos })))
         }
         if (fn === 'detalle_compra') {
@@ -1658,6 +1695,36 @@ export async function simularSupabase(contexto) {
                 metodo: db.metodos_pago.find((m) => m.id === x.metodo_pago_id)?.nombre, proveedor: proveedorDe(c), resumen: resumenCompra(c.id) }
             }))
         }
+      }
+      // --- Factura del proveedor por XML ---
+      if (fn === 'equivalencias_proveedor') {
+        if (!puede('compras')) return sinPermiso('No tienes permiso para registrar compras.')
+        return responder(db.proveedor_items
+          .filter((e) => e.tercero_id === args.p_tercero_id && (e.destino === 'insumo'
+            ? db.insumos.some((i) => i.id === e.insumo_id && i.activo && i.tipo !== 'proceso')
+            : db.categorias_finanzas.some((k) => k.id === e.categoria_id && k.activo && k.tipo === 'gasto' && k.uso === 'libre')))
+          .map(({ clave, codigo, descripcion, unidad_factura, destino, insumo_id, categoria_id, unidad, contenido }) =>
+            ({ clave, codigo, descripcion, unidad_factura, destino, insumo_id, categoria_id, unidad, contenido })))
+      }
+      if (fn === 'compra_por_cufe') {
+        if (!puede('compras')) return sinPermiso('No tienes permiso para registrar compras.')
+        const breve = (c) => (c ? { id: c.id, fecha: c.fecha, proveedor: db.terceros.find((t) => t.id === c.tercero_id)?.nombre, total: c.total } : null)
+        const limpio = (t) => String(t ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+        const vivas = db.compras.filter((c) => c.estado === 'registrada')
+        return responder({
+          registrada: breve(vivas.find((c) => c.cufe === String(args.p_cufe ?? '').trim().toLowerCase())),
+          parecida: breve(args.p_tercero_id != null && limpio(args.p_numero)
+            ? vivas.filter((c) => c.tercero_id === args.p_tercero_id && c.cufe == null && limpio(c.numero_soporte) === limpio(args.p_numero)).at(-1)
+            : null),
+        })
+      }
+      if (fn === 'soportes_comprobante') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        const k = db.comprobantes.find((x) => x.id === args.p_id)
+        const compraId = k?.origen_tabla === 'compras' ? k.origen_id
+          : k?.origen_tabla === 'compra_pagos' ? db.compra_pagos.find((x) => x.id === k.origen_id)?.compra_id : null
+        const c = db.compras.find((x) => x.id === compraId)
+        return responder(c ? { compra_id: c.id, numero_soporte: c.numero_soporte, xml_path: c.xml_path ?? null, soporte_path: c.soporte_path } : null)
       }
       const CAMPOS_TRIBUTARIOS = ['tipo_persona', 'regimen', 'declarante', 'responsable_iva', 'facturador_electronico']
       const tributariosValidos = (d) => (d.tipo_persona == null || ['natural', 'juridica'].includes(d.tipo_persona)) && (d.regimen == null || ['ordinario', 'simple'].includes(d.regimen))
@@ -1807,6 +1874,36 @@ export async function simularSupabase(contexto) {
         if (db.periodos_contables.some((x) => x.anio === anio && x.mes === mes && x.estado === 'cerrado')) {
           return regla(`El mes de ${MESES[mes - 1]} de ${anio} está cerrado en contabilidad. Usa una fecha de un mes abierto.`)
         }
+        // La compra sale de una factura electrónica: nada de lo que manda la app se cree sin revisar.
+        const cufe = d.cufe ? String(d.cufe).trim().toLowerCase() : null
+        const proveedorCompra = db.terceros.find((t) => t.id === d.tercero_id)
+        let xmlPath = null
+        let dv = null
+        if (cufe) {
+          if (!/^[0-9a-f]{96}$/.test(cufe)) return regla('El código de la factura (CUFE) no es válido.')
+          if ((d.tipo_soporte ?? 'otro') !== 'factura_electronica') return regla('Una compra cargada desde su archivo es una factura electrónica.')
+          if (!d.numero_soporte?.trim()) return regla('Falta el número de la factura.')
+          if (d.lineas.some((l) => l.iva == null)) return regla('Falta el IVA de cada renglón de la factura.')
+          const suma = Math.round(d.lineas.reduce((t, l) => t + Number(l.valor), 0) * 100)
+          if (Math.round(Number(d.total_factura) * 100) !== suma) return regla('Los valores no suman el total de la factura.')
+          const otra = db.compras.find((c) => c.cufe === cufe && c.estado === 'registrada')
+          if (otra) {
+            const [a, m, dia] = otra.fecha.split('-')
+            return regla(`Esta factura ya está registrada: compra del ${dia}/${m}/${a} a ${db.terceros.find((t) => t.id === otra.tercero_id)?.nombre}.`)
+          }
+          const doc = String(d.emisor?.numero_documento ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+          dv = /^[0-9]$/.test(String(d.emisor?.dv ?? '')) ? Number(d.emisor.dv) : null
+          if (!doc) return regla('Falta quién expidió la factura.')
+          const esDe = (t) => t.numero_documento != null && [doc, dv === null ? doc : `${doc}${dv}`].includes(String(t.numero_documento).toUpperCase())
+          if (proveedorCompra.numero_documento == null) {
+            const dueno = db.terceros.find((t) => t.id !== proveedorCompra.id && esDe(t))
+            if (dueno) return regla(`El documento de esta factura es de otro proveedor que ya existe: «${dueno.nombre}». Elígelo a él.`)
+          } else if (!esDe(proveedorCompra)) {
+            return regla(`Esta factura la expidió otro (documento ${doc}), no «${proveedorCompra.nombre}». Elige el proveedor correcto.`)
+          }
+          xmlPath = `${cuentas[correoActual].id}/${cufe}.xml`
+          if (!db.facturas.includes(xmlPath)) return regla('No se pudo guardar el archivo de la factura. Vuelve a intentarlo.')
+        }
         const lineas = []
         for (const [k, l] of d.lineas.entries()) {
           if (!(l.valor > 0)) return regla(`Ítem ${k + 1}: escribe cuánto pagaste.`)
@@ -1818,17 +1915,17 @@ export async function simularSupabase(contexto) {
             const base = convertir(l.cantidad, l.unidad, insumo.unidad_base)
             if (base === null) return regla(`«${insumo.nombre}» se lleva en ${insumo.unidad_base}; no se puede comprar en ${l.unidad}.`)
             lineas.push({ destino: 'insumo', insumo_id: insumo.id, categoria_id: null, descripcion: null, cantidad: l.cantidad, unidad: l.unidad, cantidad_base: base,
-              valor: l.valor, costo_unitario: Math.round((l.valor / base) * 10000) / 10000 })
+              valor: l.valor, costo_unitario: Math.round((l.valor / base) * 10000) / 10000, ivaFactura: l.iva, alias: l.alias })
           } else if (l.destino === 'activo') {
             const descripcion = (l.descripcion ?? '').replace(/\s+/g, ' ').trim()
             if (!descripcion) return regla('Escribe qué equipo compraste.')
             lineas.push({ destino: 'activo', insumo_id: null, categoria_id: null, descripcion, cantidad: null, unidad: null, cantidad_base: null,
-              valor: l.valor, costo_unitario: null })
+              valor: l.valor, costo_unitario: null, ivaFactura: l.iva })
           } else {
             const cat = db.categorias_finanzas.find((c) => c.id === l.categoria_id && c.tipo === 'gasto' && c.activo && c.uso === 'libre')
             if (!cat) return regla(`Ítem ${k + 1}: elige en qué se gastó.`)
             lineas.push({ destino: 'gasto', insumo_id: null, categoria_id: cat.id, descripcion: l.descripcion?.trim() || null, cantidad: null, unidad: null,
-              cantidad_base: null, valor: l.valor, costo_unitario: null })
+              cantidad_base: null, valor: l.valor, costo_unitario: null, ivaFactura: l.iva, alias: l.alias })
           }
         }
         // La base calcula; del cliente solo se toma si la retención se descontó.
@@ -1844,19 +1941,41 @@ export async function simularSupabase(contexto) {
           soporte_path: null, nota: d.nota?.trim() || null, total, estado: 'registrada', anulada_en: null,
           motivo_anulacion: null, client_uuid: args.p_client_uuid, creado_por: cuentas[correoActual].id, creado_en: ahora(),
           iva: imp.iva, iva_descontable: imp.iva_descontable, retenido: descontada ? imp.retencion : 0,
-          avisos: [...imp.avisos, ...(imp.retencion > 0 && !descontada ? ['retencion_no_descontada'] : [])], avisos_resueltos: [], documento_soporte_numero: null }
+          avisos: [...imp.avisos, ...(imp.retencion > 0 && !descontada ? ['retencion_no_descontada'] : [])], avisos_resueltos: [], documento_soporte_numero: null,
+          cufe, xml_path: xmlPath, adquirente_documento: cufe ? (d.adquirente?.numero_documento ?? null) : null,
+          adquirente_nombre: cufe ? (d.adquirente?.nombre ?? null) : null }
         const pagar = d.pago ? (d.pago.toda ? c.total - c.retenido : d.pago.valor) : 0
         if (pagar > c.total - c.retenido) return regla('Pagaste más de lo que se le debe al proveedor. Revisa el valor.')
         db.compras.push(c)
-        db.terceros.find((t) => t.id === c.tercero_id).es_proveedor = true
+        proveedorCompra.es_proveedor = true
+        if (cufe) {
+          // Lo que la factura deja saber del proveedor, si no se sabía.
+          if (proveedorCompra.numero_documento == null) {
+            Object.assign(proveedorCompra, { tipo_documento: ['NIT', 'CC', 'CE', 'PAS'].includes(d.emisor.tipo_documento) ? d.emisor.tipo_documento : 'OTRO',
+              numero_documento: String(d.emisor.numero_documento).replace(/[^0-9A-Za-z]/g, '').toUpperCase() })
+          }
+          proveedorCompra.digito_verificacion = proveedorCompra.digito_verificacion ?? dv
+          proveedorCompra.facturador_electronico = proveedorCompra.facturador_electronico ?? true
+          refrescarAvisosSoporte(proveedorCompra.id)
+        }
         for (const r of imp.retenciones) db.compra_retenciones.push({ id: sigId('compra_retenciones'), compra_id: c.id, ...r, descontada })
         // El IVA de la factura se reparte en proporción; el último renglón lleva el resto.
         let ivaResto = c.iva
-        lineas.forEach((l, k) => {
-          const ivaLinea = k === lineas.length - 1 ? ivaResto : Math.round((c.iva * l.valor) / total)
+        lineas.forEach(({ ivaFactura, alias, ...l }, k) => {
+          // Con la factura cargada, el IVA del renglón es el que trae; a mano, se reparte.
+          const ivaLinea = imp.iva_exacto ? Number(ivaFactura ?? 0) : k === lineas.length - 1 ? ivaResto : Math.round((c.iva * l.valor) / total)
           ivaResto -= ivaLinea
           const fila = { id: sigId('compra_lineas'), compra_id: c.id, orden: k + 1, ...l, iva: ivaLinea, costo: l.valor - (c.iva_descontable ? ivaLinea : 0),
             movimiento_inventario_id: null }
+          // Lo aprendido: qué es este ítem de la factura de este proveedor (se reemplaza al volver a emparejar).
+          if (cufe && alias && /^[cd]:./.test(alias.clave ?? '') && l.destino !== 'activo' && (l.destino === 'gasto' || alias.contenido > 0)) {
+            const sabido = { tercero_id: c.tercero_id, clave: alias.clave, codigo: alias.codigo ?? null, descripcion: alias.descripcion ?? alias.clave,
+              unidad_factura: alias.unidad_factura ?? null, destino: l.destino, insumo_id: l.insumo_id, categoria_id: l.categoria_id,
+              unidad: l.destino === 'insumo' ? l.unidad : null, contenido: l.destino === 'insumo' ? alias.contenido : null }
+            const previo = db.proveedor_items.find((e) => e.tercero_id === c.tercero_id && e.clave === alias.clave)
+            if (previo) Object.assign(previo, sabido)
+            else db.proveedor_items.push({ id: sigId('proveedor_items'), ...sabido })
+          }
           if (l.destino === 'insumo') {
             fila.movimiento_inventario_id = movimiento({ fecha, tipo: 'entrada', insumo_id: l.insumo_id, cantidad: l.cantidad_base, compra_id: c.id, motivo: `Compra #${c.id}` }).id
           }

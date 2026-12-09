@@ -224,9 +224,12 @@ export function useEliminarMovimientoFinanciero() {
   })
 }
 
-/** Enlace temporal (60 s) para ver un comprobante privado. */
-export async function enlaceComprobante(ruta: string): Promise<string> {
-  const { data, error } = await supabase.storage.from('comprobantes').createSignedUrl(ruta, 60)
+/**
+ * Enlace temporal (60 s) para ver un archivo privado: un comprobante o el XML
+ * de una factura. Con `descargarComo`, el enlace lo descarga con ese nombre.
+ */
+export async function enlaceComprobante(ruta: string, bucket: 'comprobantes' | 'facturas' = 'comprobantes', descargarComo?: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(ruta, 60, descargarComo ? { download: descargarComo } : undefined)
   if (error) throw error
   return data.signedUrl
 }

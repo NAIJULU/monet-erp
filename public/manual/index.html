@@ -954,7 +954,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="ficha">
     <div><b>Para qué sirve</b><p>No anotar dos veces (el gasto y la entrada) y saber siempre a quién le debes y a cómo te salió cada cosa.</p></div>
     <div><b>Cuándo usarla</b><p>Cada vez que compras ingredientes, empaques u otra cosa a un proveedor, la pagues ya o después.</p></div>
-    <div><b>Dónde está</b><p><span class="ui">Compras</span> (en el celular, dentro de <span class="ui">Más</span>). Botón <span class="ui">Registrar compra</span>.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Compras</span> (en el celular, dentro de <span class="ui">Más</span>). Botones <span class="ui">Registrar compra</span> y <span class="ui">Cargar factura</span>.</p></div>
   </div>
 
   <h3>Cómo empezar: registra una compra</h3>
@@ -982,6 +982,33 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </div>
   </div>
 
+  <h3 id="cargar-factura">Carga la factura del proveedor</h3>
+  <p>Si el proveedor te mandó la <b>factura electrónica</b> por correo, no hay que escribirla: cargas el archivo y la compra llega llena. El archivo queda guardado con la compra.</p>
+  <ol class="pasos">
+    <li>En el correo del proveedor, descarga el archivo <b>XML</b> o el <b>ZIP</b> (no el PDF solo).</li>
+    <li>En Compras toca <span class="ui">Cargar factura</span> y elige ese archivo.</li>
+    <li>Revisa el resumen: proveedor, número, fecha, total y a nombre de quién salió. Si el proveedor es nuevo, la app pregunta <b>¿Es alguno de estos?</b> o te deja crearlo con lo que trae la factura.</li>
+    <li>En cada renglón responde <b>¿Qué es?</b>: <span class="ui">Ingrediente o empaque</span>, <span class="ui">Otro gasto</span> o <span class="ui">Un equipo</span>.</li>
+    <li>Si es un ingrediente o un empaque, elige cuál y escribe <b>¿Cuánto trae cada uno?</b>. Ejemplo: la factura dice 3 cajas y cada caja trae 5 kg; escribes 5 y eliges kg. La app muestra «3 × 5 kg = entran 15 kg». Si se compra por unidad, escribe 1.</li>
+    <li>Responde <b>¿Ya la pagaste?</b>, toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar compra y factura</span>.</li>
+  </ol>
+  <div class="resultado"><b>Resultado:</b> la compra queda registrada con los valores exactos de la factura y su archivo. <b>La próxima factura de ese proveedor llega respondida:</b> solo la revisas y la guardas.</div>
+  <div class="capturas">
+    <figure><a href="media/img/cargar-factura.webp"><img src="media/img/cargar-factura.webp" width="390" height="512" loading="lazy" alt="Pantalla Registrar compra con la tarjeta Carga la factura del proveedor, el botón Cargar factura (XML o ZIP) y la opción No tengo el archivo: registrarla a mano."></a><figcaption>Eliges el XML o el ZIP del correo.</figcaption></figure>
+    <figure><a href="media/img/factura-renglon.webp"><img src="media/img/factura-renglon.webp" width="390" height="577" loading="lazy" alt="Renglón 1 de la factura, Arequipe caja por 5 kg, 178.500 pesos con IVA de 28.500. Respuestas: Ingrediente o empaque, Arequipe, cada uno trae 5 kg. Debajo dice 3 por 5 kg igual entran 15 kg, a 11.900 pesos por kg."></a><figcaption>La primera vez dices qué es cada renglón y cuánto trae. Datos de ejemplo.</figcaption></figure>
+    <figure><a href="media/img/factura-ya-respondida.webp"><img src="media/img/factura-ya-respondida.webp" width="390" height="768" loading="lazy" alt="Segunda factura del mismo proveedor: los tres renglones llegan respondidos con una marca de verificación, Arequipe, Leche y Transporte y domicilios, cada uno con el botón Cambiar, y el mensaje Todos los renglones están respondidos."></a><figcaption>La siguiente factura llega respondida. Datos de ejemplo.</figcaption></figure>
+  </div>
+  <div class="aviso ojo"><strong>Bueno saber de la factura cargada</strong><ul>
+    <li>El proveedor, la fecha, el número, los valores y el IVA son los de la factura y <b>no se pueden cambiar</b>. Si algo está mal, toca <span class="ui">Quitar la factura</span>: lo cargado queda como una compra a mano que sí puedes corregir.</li>
+    <li>Si un renglón quedó mal respondido la vez pasada, toca <span class="ui">Cambiar</span>. La app recuerda la respuesta nueva.</li>
+    <li><b>La misma factura no se registra dos veces.</b> Si ya está, la app lo dice y te lleva a esa compra.</li>
+    <li>Si la factura salió a nombre de otra persona o de «consumidor final», la compra se guarda igual y queda el aviso <b>La factura no salió a nombre del negocio</b>. Pídele al proveedor que la expida con el NIT de la empresa.</li>
+    <li>Si el ZIP trae el PDF, queda como soporte sin que hagas nada.</li>
+    <li>Lo que la factura trae sin costo (un obsequio) no se carga: la app lo avisa.</li>
+    <li>Si la app dice que no puede leer el archivo o que los valores no cuadran, <b>registra la compra a mano</b> y adjunta la foto o el PDF. Pasa también con notas crédito, facturas en otra moneda o con anticipo.</li>
+    <li>Quien lleva la contabilidad abre el archivo con <span class="ui">Ver factura (XML)</span>, desde la compra o desde su comprobante.</li>
+  </ul></div>
+
   <h3>Compras a crédito y pagos</h3>
   <ul>
     <li>Una compra que no pagaste completa queda con la etiqueta <b>Por pagar</b> y suma en la tarjeta <b>«Le debes a…»</b> y en el Inicio (<b>Por pagar a proveedores</b>).</li>
@@ -1005,6 +1032,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td><b>Falta el documento soporte</b></td><td>El proveedor no da factura electrónica: la empresa debe hacer el documento soporte.</td><td>Cuando esté hecho, la administración toca <span class="ui">Ya se hizo el documento soporte</span> y escribe su número.</td></tr>
       <tr><td><b>Faltan datos del proveedor</b></td><td>No se sabe si da factura electrónica.</td><td>Complétalo en sus datos.</td></tr>
       <tr><td><b>Retención por revisar</b> · <b>Falta la UVT del año</b></td><td>La compra podría llevar retención, pero falta un dato o confirmar una cifra.</td><td>Lo revisa quien lleva la contabilidad y toca <span class="ui">Dar por revisado</span>.</td></tr>
+      <tr><td><b>La factura no salió a nombre del negocio</b></td><td>La factura electrónica que cargaste está a nombre de otra persona o de «consumidor final».</td><td>Pide al proveedor que la corrija. Quien lleva la contabilidad toca <span class="ui">Dar por revisado</span>.</td></tr>
       <tr><td><b>No se descontó la retención</b> · <b>Efectivo por encima del tope</b></td><td>Marcas que se quedan en la compra para la contadora.</td><td>No hay que hacer nada.</td></tr>
     </tbody>
   </table></div>
@@ -1030,7 +1058,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="aviso ojo"><strong>Bueno saber</strong><ul>
     <li>El valor de cada cosa es <b>lo que pagaste, con IVA incluido</b>. El IVA de la factura se anota aparte solo para saber cuánto fue.</li>
     <li>Si pagas en <b>efectivo</b> más del tope que fija la ley, la app avisa antes de guardar y la compra queda marcada. No lo impide.</li>
-    <li>La compra <b>no cambia sola el costo</b> del insumo. En <a href="#productos">Productos y recetas → Insumos</a>, la administración ve «Última compra: $X por kg» y decide con <span class="ui">Usar este costo</span>.</li>
+    <li>El costo del insumo <b>se actualiza solo</b> con cada compra (mira <a href="#productos">Productos y recetas → Insumos</a>).</li>
     <li>Si un insumo no tenía unidad de inventario, queda con la unidad en que lo compraste la primera vez.</li>
     <li>Si un pago deja la caja o el banco <b>en negativo</b>, la app avisa antes de guardar. No lo impide: casi siempre falta registrar plata que entró. Lo mismo pasa al registrar un gasto.</li>
     <li>Quien tiene el permiso Compras ve <b>todas</b> las compras, no solo las suyas.</li>

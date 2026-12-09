@@ -556,6 +556,40 @@ Común a todas las fases:
 | 5.3 | Dado un XML cuyos totales no cuadran con sus líneas, cuando se carga, entonces no se puede confirmar. | unit:ubl-02 |
 | 5.4 (N26) | Dada una compra creada desde XML, cuando se consulta su comprobante, entonces enlaza al XML guardado. | db:xml-02 |
 
+**Decisiones del dueño (2026-12-09).** Si la factura salió a nombre de otro, **se avisa sin bloquear**. Lo que trae el archivo (proveedor, fecha, número, valores e IVA) **queda bloqueado**: si está mal, «Quitar la factura» y se registra a mano. La factura real de ejemplo se usó solo para probar el lector; **no está en el repositorio** y las pruebas guardadas usan datos inventados.
+
+**Estado: ejecutada el 2026-12-09** (CA 5.1 a 5.4). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `src/lib/ubl.test.ts` (unit:ubl-01 y 02 y los rechazos), `src/lib/factura.test.ts`, `supabase/tests/xml.test.sql` (db:xml-01 y 02) y `scripts/probar-ui.mjs` (ui:xml-01). Migración: `20261217090000_cont_f5_xml.sql`.
+
+**Qué quedó.** En Compras hay un botón «Cargar factura». Se elige el XML o el ZIP que manda el proveedor y la compra llega llena. La primera vez se responde, por cada renglón, **qué es** (ingrediente o empaque, otro gasto o un equipo) y, si es ingrediente, **cuánto trae cada uno**; la siguiente factura de ese proveedor llega respondida. El archivo queda guardado con la compra y se abre desde la compra y desde su comprobante. Registrar a mano sigue igual y siempre está a un toque.
+
+- **Lector** (`src/lib/ubl.ts`, se descarga solo al elegir un archivo): acepta la factura suelta (`Invoice`), envuelta (`AttachedDocument`) o en ZIP con su PDF. Rechaza con una frase llana el PDF elegido por error, notas crédito o débito, facturas de prueba, otra moneda, sin CUFE, con anticipo, ZIP sin factura o con varias, y más de 10 MB.
+- **Valores.** Cada renglón vale lo facturado más sus impuestos. El IVA (esquema 01) se toma **exacto por renglón**; el impoconsumo y los demás van al costo. Descuentos y cargos globales (fletes) se reparten en proporción. Lo que viene sin costo no entra y se avisa.
+- **Proveedor.** Se reconoce por su documento, con o sin dígito de verificación. Si no existe, primero se ofrecen los de nombre parecido y, si no es ninguno, se crea con lo que trae la factura. A quien ya existía se le completan el dígito de verificación y «da factura electrónica».
+- **Duplicados.** El CUFE es único entre las compras registradas; si la compra se anula, la factura se puede volver a cargar. Además avisa, sin bloquear, si ya hay una compra a mano del mismo proveedor con el mismo número.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El comprobante no tiene `soporte_path`: muestra «Ver factura (XML)» y «Ver soporte» leyéndolos de su compra (`soportes_comprobante`). | El comprobante es inmutable y el soporte puede adjuntarse después; una copia de la ruta quedaría vieja. |
+| El cuadre de totales es **exacto al centavo**, sin tolerancia. | No se pudo confirmar una tolerancia en el anexo técnico de la DIAN y no se inventa ninguna. Una factura que no cuadra se registra a mano. |
+| No se deduce del XML si el proveedor es responsable de IVA, declarante o del régimen SIMPLE. | Los códigos de responsabilidad no se pudieron confirmar contra el anexo técnico. Esos datos siguen saliendo del RUT y de las preguntas del proveedor. |
+| Una factura con anticipo no se carga. | La fórmula del anticipo frente al total a pagar no se pudo confirmar. Se registra a mano. |
+| Las equivalencias viven en una tabla propia, `proveedor_items`, y solo se escriben al registrar la compra. | Lo aprendido debe corresponder a una compra que sí quedó registrada, no a un borrador. |
+| El archivo se guarda en un bucket aparte, `facturas`, con el CUFE por nombre. | Así nadie lo reemplaza ni lo borra (N28) y una misma factura no se guarda dos veces. La base comprueba que el archivo exista antes de registrar. |
+| El aviso «a nombre de otro» aparece aunque el negocio no tenga NIT en Ajustes, cuando la factura salió a «consumidor final». | Es el caso de la factura real de ejemplo. Con el NIT escrito en Ajustes se compara también contra él. |
+
+**Riesgos conocidos:**
+
+- El lector se probó con una sola factura real (persona natural, impoconsumo, a nombre de consumidor final) y con facturas inventadas. Los proveedores tecnológicos varían en detalles: una factura que no se deje leer no bloquea, se registra a mano y conviene guardarla para ajustar el lector.
+- Anular una compra **no borra lo aprendido** de sus renglones. Si se emparejó mal, se corrige con «Cambiar» en la siguiente factura.
+- No se valida el CUFE contra la DIAN ni se registran los eventos de aceptación (RADIAN): sigue fuera de alcance (§11).
+- Sin el NIT del negocio en Ajustes solo se avisa cuando la factura salió a «consumidor final».
+
+**Al publicar:** aplicar la migración antes de publicar la app (crea el bucket `facturas` y sus políticas). No hay función que redesplegar.
+
+**Queda para la fase 11:** `db:xml-03`, `ui:xml-02` y `unit:ubl-03` (lectura automática del correo). **Fuera de esta entrega:** notas crédito y débito, cargar varias facturas a la vez y deshacer lo aprendido al anular.
+
 ### Fase 6 — Impuestos e informes (R12, R13, R14)
 
 **Alcance.** Impuesto de venta por producto con vigencia (IVA, impuesto a ultraprocesados o "sin definir"); ICA por municipio; informes mensuales de retenciones por pagar, IVA generado menos descontable e ICA.

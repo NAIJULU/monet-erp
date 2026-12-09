@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { archivoXml, archivoZip, cufeDePrueba, xmlFactura } from './factura-de-prueba.mjs'
 import { CLAVE, simularSupabase } from './supabase-simulado.mjs'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -1732,7 +1733,7 @@ try {
       await p.getByLabel('Valor pagado (con IVA)').last().fill('20000')
       await visible(p, /Sale a \$\s?200 por unidad/)
       await p.getByLabel('Total de la compra').getByText(/\$\s?110\.000/).waitFor()
-      await p.locator('input[type=file]').setInputFiles(foto)
+      await p.locator('form input[type=file]').setInputFiles(foto)
       await visible(p, 'factura-lacteos.pdf')
       await p.screenshot({ path: `${CAPTURAS}/37-registrar-compra-movil.png`, fullPage: true })
       await p.getByRole('button', { name: 'Revisar' }).click()
@@ -2571,6 +2572,269 @@ try {
       await p.goto(`${BASE}/productos/1`)
       await visible(p, /Se vende por debajo de lo que cuesta: a \$\s?800 \(Restaurante Pargo Rojo\) se pierden \$\s?60 por unidad\./)
       if (db.comprobantes.length !== comprobantes) throw new Error('el aviso generó comprobantes')
+      cuadra()
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Contabilidad, fase 5: la factura del proveedor por XML
+  // =========================================================================
+  {
+    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, movil)
+    db.insumos.find((i) => i.nombre === 'Arequipe').unidad_base = 'g'
+    db.insumos.find((i) => i.nombre === 'Leche').unidad_base = 'ml'
+    const UID = '00000000-0000-0000-0000-0000000000d7'
+    const existenciaDe = (nombre) => {
+      const id = db.insumos.find((i) => i.nombre === nombre).id
+      return db.movimientos_inventario.filter((m) => m.insumo_id === id).reduce((t, m) => t + m.cantidad, 0)
+    }
+    const cuadra = () => {
+      const d = db.comprobante_lineas.reduce((t, l) => t + l.debito, 0)
+      const c = db.comprobante_lineas.reduce((t, l) => t + l.credito, 0)
+      if (Math.round(d * 100) !== Math.round(c * 100)) throw new Error(`débitos ${d} ≠ créditos ${c}`)
+    }
+    // Tres facturas inventadas del mismo proveedor: los mismos ítems, con otras cantidades.
+    const renglones = (cajas, litros) => [
+      { descripcion: 'AREQUIPE CAJA X 5 KG', codigo: 'AR-5K', cantidad: cajas, unidad: 'NIU', base: cajas * 50000, iva: cajas * 9500 },
+      { descripcion: 'LECHE ENTERA BOLSA 1 L', codigo: 'LE-01', cantidad: litros, unidad: 'LTR', base: litros * 3000 },
+      { descripcion: 'Servicio de transporte', cantidad: 1, unidad: '94', base: 12000 },
+    ]
+    const primera = xmlFactura({ cufe: cufeDePrueba(1), numero: 'FE-1042', fecha: haceDias(3), renglones: renglones(3, 24) })
+    const segunda = xmlFactura({ cufe: cufeDePrueba(2), numero: 'FE-1050', fecha: haceDias(1), renglones: renglones(2, 12) })
+    const tercera = xmlFactura({
+      cufe: cufeDePrueba(3), numero: 'FE-1061', fecha: haceDias(1), renglones: renglones(1, 6),
+      cliente: { numero: '222222222222', nombre: 'Consumidor final' },
+    })
+    const cargar = (archivo) => p.getByLabel('Archivo de la factura (XML o ZIP)').setInputFiles(archivo)
+    const cargada = p.getByLabel('Factura cargada')
+    const renglon = (k) => p.getByRole('listitem', { name: `Renglón ${k}`, exact: true })
+    const porResponder = p.getByRole('status', { name: 'Renglones por responder' })
+
+    await ingresar(p, 'compras@monet.test')
+    await p.getByRole('heading', { name: /Camila/ }).waitFor({ timeout: 5000 })
+
+    await verificar('ui:xml-01 «Cargar factura» pide primero el archivo y deja registrar a mano', async () => {
+      await p.goto(`${BASE}/compras`)
+      await p.getByRole('link', { name: 'Cargar factura' }).first().click()
+      await p.waitForURL(`${BASE}/compras/nueva?factura=1`)
+      await visible(p, 'Carga la factura del proveedor')
+      await p.getByRole('button', { name: 'Cargar factura (XML o ZIP)' }).waitFor()
+      await noVisible(p, '¿A quién le compraste?')
+      await p.screenshot({ path: `${CAPTURAS}/59-cargar-factura-movil.png` })
+      await p.getByRole('button', { name: 'No tengo el archivo: registrarla a mano' }).click()
+      await visible(p, '¿A quién le compraste?')
+      await visible(p, '¿Te mandaron la factura electrónica?')
+    })
+    await verificar('unit:ubl-02 en pantalla: una factura que no cuadra o el PDF por error no se cargan, y se dice por qué', async () => {
+      await p.goto(`${BASE}/compras/nueva?factura=1`)
+      await cargar(archivoXml('fe-mala.xml', xmlFactura({ cufe: cufeDePrueba(9), numero: 'FE-9', fecha: haceDias(1), renglones: renglones(1, 1), aPagar: 99000 })))
+      await visible(p, 'Los valores de la factura no cuadran entre sí: regístrala a mano y adjunta la foto.')
+      await cargar({ name: 'fe-1042.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 factura') })
+      await visible(p, 'Ese es el PDF. Necesito el XML o el ZIP del mismo correo.')
+      await noVisible(p, '¿A quién le compraste?')
+      if (escrituras.some((e) => e.tabla === 'storage')) throw new Error('subió un archivo sin registrar nada')
+    })
+    await verificar('ui:xml-01 la factura llega llena: proveedor, fecha, número y valores, sin poder cambiarlos', async () => {
+      await cargar(archivoXml('fe-1042.xml', primera))
+      await cargada.getByText('Factura FE-1042').waitFor()
+      await cargada.getByText(/Lácteos La Pradera S\.A\.S\. · NIT 900123456-7/).waitFor()
+      await cargada.getByText(/^\$\s?262\.500$/).waitFor()
+      await cargada.getByText(/^\$\s?28\.500$/).waitFor()
+      await cargada.getByText(/Alimentos de Prueba S\.A\.S\. · 901234567/).waitFor()
+      // El proveedor no existía: se crea con lo que trae la factura.
+      const quien = p.getByLabel('Proveedor de la factura')
+      await quien.getByText(/todavía no está entre\s+tus proveedores/).waitFor()
+      await quien.getByRole('button', { name: 'Crear a Lácteos La Pradera S.A.S.' }).click()
+      const hoja = p.getByRole('dialog')
+      if ((await hoja.getByLabel('Número').inputValue()) !== '900123456') throw new Error('el documento no llegó escrito')
+      if ((await hoja.getByLabel('Nombre').inputValue()) !== 'Lácteos La Pradera S.A.S.') throw new Error('el nombre no llegó escrito')
+      await hoja.getByRole('button', { name: 'Guardar proveedor' }).click()
+      await visible(p, 'Proveedor guardado: Lácteos La Pradera S.A.S..')
+      await quien.getByText('Lácteos La Pradera S.A.S.', { exact: true }).waitFor()
+      const enviado = escrituras.find((e) => e.tabla === 'crear_proveedor').cuerpo.p_datos
+      if (enviado.tipo_documento !== 'NIT' || enviado.numero_documento !== '900123456' || enviado.tipo_persona !== 'juridica' || enviado.facturador_electronico !== true) {
+        throw new Error(JSON.stringify(enviado))
+      }
+      for (const campo of ['#compra-fecha', '#compra-numero', '#compra-soporte']) {
+        if (!(await p.locator(campo).isDisabled())) throw new Error(`se puede cambiar: ${campo}`)
+      }
+      if ((await p.locator('#compra-numero').inputValue()) !== 'FE-1042') throw new Error('número')
+      if ((await p.locator('#compra-fecha').inputValue()) !== haceDias(3)) throw new Error('fecha')
+      await p.getByLabel('Total de la compra').getByText(/\$\s?262\.500/).waitFor()
+      await visible(p, /De ese total, \$\s?28\.500 son IVA/)
+      if (await p.getByLabel('IVA de la factura (opcional)').count()) throw new Error('deja escribir el IVA')
+      if (await p.getByLabel('Valor pagado (con IVA)').filter({ visible: true }).count()) throw new Error('deja cambiar los valores')
+    })
+    await verificar('ui:xml-01 la primera vez se responde qué es cada renglón y cuánto trae', async () => {
+      await porResponder.getByText('Faltan 3 renglones por responder.').waitFor()
+      // Sin responder no deja seguir, y dice cuál falta.
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Renglón 1 («AREQUIPE CAJA X 5 KG»): falta decir qué es.')
+      // 1. Cajas de 5 kilos: la factura trae 3 cajas.
+      await renglon(1).getByText(/En la factura: 3 · código AR-5K/).waitFor()
+      await renglon(1).getByText(/^IVA \$\s?28\.500$/).waitFor()
+      await renglon(1).getByRole('button', { name: 'Ingrediente o empaque' }).click()
+      await renglon(1).getByLabel('¿Cuál?').click()
+      await p.getByPlaceholder('Buscar ingrediente o empaque').fill('Arequipe')
+      await p.getByRole('option', { name: 'Arequipe' }).click()
+      await renglon(1).getByLabel('¿Cuánto trae cada uno?').fill('5')
+      await renglon(1).getByText(/3 × 5 kg = entran 15 kg, a \$\s?11\.900 por kg\./).waitFor()
+      await porResponder.getByText('Faltan 2 renglones por responder.').waitFor()
+      // 2. La factura ya viene en litros: se propone sola.
+      await renglon(2).getByRole('button', { name: 'Ingrediente o empaque' }).click()
+      await renglon(2).getByLabel('¿Cuál?').click()
+      await p.getByPlaceholder('Buscar ingrediente o empaque').fill('Leche')
+      await p.getByRole('option', { name: 'Leche', exact: true }).click()
+      await renglon(2).getByText(/Entran 24 l, a \$\s?3\.000 por litro\./).waitFor()
+      await porResponder.getByText('Falta 1 renglón por responder.').waitFor()
+      // 3. El transporte no es inventario: es un gasto.
+      await renglon(3).getByRole('button', { name: 'Otro gasto' }).click()
+      await renglon(3).getByLabel('¿En qué se gastó?').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Transporte y domicilios' }).click()
+      await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
+      await noVisible(p, /falta decir qué es/)
+      await p.getByText('Proveedor guardado: Lácteos La Pradera S.A.S..').waitFor({ state: 'hidden', timeout: 8000 })
+      await p.getByRole('button', { name: 'Revisar' }).scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/60-factura-cargada-movil.png`, fullPage: true })
+    })
+    await verificar('ui:xml-01 se guarda con su archivo: entra al inventario y el IVA es el de la factura', async () => {
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      const resumen = p.getByRole('alertdialog')
+      await resumen.getByText('FE-1042 · electrónica, con su archivo').waitFor()
+      await resumen.getByText('Arequipe, Leche, Transporte y domicilios').waitFor()
+      await resumen.getByText(/\$\s?262\.500 · Efectivo/).waitFor()
+      await resumen.getByText(/^\$\s?28\.500$/).waitFor()
+      await resumen.getByRole('button', { name: 'Guardar compra y factura' }).click()
+      await visible(p, /Compra guardada y pagada: \$\s?262\.500\./)
+      await p.waitForURL(`${BASE}/compras/1`)
+      await visible(p, /Factura electrónica FE-1042: su archivo quedó guardado con la compra\./)
+      await p.getByRole('button', { name: 'Ver factura (XML)' }).waitFor()
+      const c = db.compras[0]
+      if (c.cufe !== cufeDePrueba(1) || c.xml_path !== `${UID}/${cufeDePrueba(1)}.xml` || c.iva !== 28500 || c.total !== 262500 || c.tipo_soporte !== 'factura_electronica') {
+        throw new Error(JSON.stringify(c))
+      }
+      if (!db.facturas.includes(c.xml_path)) throw new Error('el archivo no quedó guardado')
+      if (c.avisos.includes('factura_a_otro')) throw new Error('avisó «a nombre de otro» sin serlo')
+      if (existenciaDe('Arequipe') !== 15000 || existenciaDe('Leche') !== 24000) throw new Error(`existencias ${existenciaDe('Arequipe')} / ${existenciaDe('Leche')}`)
+      const ivas = db.compra_lineas.filter((l) => l.compra_id === 1).map((l) => l.iva).join()
+      if (ivas !== '28500,0,0') throw new Error(`IVA por renglón ${ivas}`)
+      const proveedor = db.terceros.find((t) => t.nombre === 'Lácteos La Pradera S.A.S.')
+      if (proveedor.digito_verificacion !== 7 || proveedor.facturador_electronico !== true) throw new Error(JSON.stringify(proveedor))
+      const sabido = db.proveedor_items.map((e) => `${e.clave}>${e.destino}:${e.contenido ?? ''}${e.unidad ?? ''}`).join(' | ')
+      if (sabido !== 'c:ar-5k>insumo:5kg | c:le-01>insumo:1l | d:servicio de transporte>gasto:') throw new Error(sabido)
+      // Primero sube el XML y después registra: una sola captura.
+      const orden = escrituras.filter((e) => e.tabla === 'registrar_compra' || (e.tabla === 'storage' && e.cuerpo.bucket === 'facturas')).map((e) => e.tabla).join()
+      if (orden !== 'storage,registrar_compra') throw new Error(orden)
+      cuadra()
+    })
+    await p.getByText(/Compra guardada y pagada/).first().waitFor({ state: 'hidden', timeout: 8000 })
+    await p.getByRole('button', { name: 'Ver factura (XML)' }).scrollIntoViewIfNeeded()
+    await p.waitForTimeout(300)
+    await p.screenshot({ path: `${CAPTURAS}/61-compra-con-factura-movil.png`, fullPage: true })
+
+    await verificar('ui:xml-01 la segunda factura del mismo proveedor llega respondida: solo se revisa y se guarda', async () => {
+      await p.goto(`${BASE}/compras/nueva?factura=1`)
+      await cargar(archivoXml('fe-1050.xml', segunda))
+      await cargada.getByText('Factura FE-1050').waitFor()
+      // El proveedor se reconoce por su documento: no se pregunta nada.
+      await p.getByLabel('Proveedor de la factura').getByText('Lácteos La Pradera S.A.S.', { exact: true }).waitFor()
+      await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
+      await renglon(1).getByText('Arequipe', { exact: true }).waitFor()
+      await renglon(1).getByText(/2 × 5 kg = entran 10 kg, a \$\s?11\.900 por kg\./).waitFor()
+      await renglon(2).getByText(/Entran 12 l, a \$\s?3\.000 por litro\./).waitFor()
+      await renglon(3).getByText('Transporte y domicilios', { exact: true }).waitFor()
+      for (const k of [1, 2, 3]) await p.getByRole('button', { name: `Cambiar renglón ${k}` }).waitFor()
+      if (await p.getByRole('group', { name: /Qué es el renglón/ }).count()) throw new Error('vuelve a preguntar qué es')
+      await p.getByRole('button', { name: 'Revisar' }).scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/62-segunda-factura-ya-respondida-movil.png`, fullPage: true })
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra y factura' }).click()
+      await visible(p, /Compra guardada y pagada: \$\s?167\.000\./)
+      await p.waitForURL(`${BASE}/compras/2`)
+      if (existenciaDe('Arequipe') !== 25000 || existenciaDe('Leche') !== 36000) throw new Error(`existencias ${existenciaDe('Arequipe')} / ${existenciaDe('Leche')}`)
+      if (db.proveedor_items.length !== 3) throw new Error(`aprendió de más: ${db.proveedor_items.length}`)
+      cuadra()
+    })
+    await verificar('db:xml-01 en pantalla: la misma factura no se registra dos veces', async () => {
+      await p.goto(`${BASE}/compras/nueva?factura=1`)
+      await cargar(archivoXml('fe-1042.xml', primera))
+      await visible(p, /Esta factura ya está registrada: compra del .+ a Lácteos La Pradera S\.A\.S\., por \$\s?262\.500\./)
+      if (!(await p.getByRole('button', { name: 'Revisar' }).isDisabled())) throw new Error('deja seguir con una factura repetida')
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/63-factura-repetida-movil.png` })
+      await p.getByRole('link', { name: 'Ver la compra' }).click()
+      await p.waitForURL(`${BASE}/compras/1`)
+      if (db.compras.length !== 2) throw new Error('registró la repetida')
+    })
+    await verificar('ui:xml-01 el ZIP del correo trae el PDF como soporte, y avisa si la factura salió a nombre de otro', async () => {
+      await p.goto(`${BASE}/compras/nueva?factura=1`)
+      await cargar(archivoZip('fe-1061.zip', tercera, Buffer.from('%PDF-1.4 factura')))
+      await cargada.getByText('Factura FE-1061').waitFor()
+      await cargada.getByText('El PDF que venía en el ZIP queda como soporte.').waitFor()
+      await visible(p, 'fe-1061.pdf')
+      await visible(p, 'La factura no salió a nombre del negocio')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      const resumen = p.getByRole('alertdialog')
+      await resumen.getByText(/La factura no salió a nombre del negocio/).waitFor()
+      await resumen.getByRole('button', { name: 'Guardar compra y factura' }).click()
+      await visible(p, /Compra guardada y pagada: \$\s?89\.500\./)
+      await p.waitForURL(`${BASE}/compras/3`)
+      await visible(p, /Salió a nombre de Consumidor final/)
+      await p.getByRole('button', { name: 'Ver factura (XML)' }).waitFor()
+      await p.getByRole('button', { name: 'Ver soporte' }).waitFor()
+      const c = db.compras[2]
+      if (!c.soporte_path?.startsWith(`${UID}/`) || !c.avisos.includes('factura_a_otro')) throw new Error(JSON.stringify(c))
+    })
+    await verificar('ui:xml-01 «Quitar la factura» deja lo cargado para corregirlo y registrarlo a mano', async () => {
+      await p.goto(`${BASE}/compras/nueva?factura=1`)
+      await cargar(archivoXml('fe-1070.xml', xmlFactura({ cufe: cufeDePrueba(4), numero: 'FE-1070', fecha: haceDias(1), renglones: renglones(1, 2) })))
+      await cargada.getByText('Factura FE-1070').waitFor()
+      await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
+      await cargada.getByRole('button', { name: 'Quitar la factura' }).click()
+      await p.waitForURL(`${BASE}/compras/nueva`)
+      await visible(p, '¿Te mandaron la factura electrónica?')
+      await p.getByRole('combobox', { name: 'Proveedor' }).filter({ hasText: 'Lácteos La Pradera S.A.S.' }).waitFor()
+      const numero = p.getByLabel('Número (opcional)')
+      if ((await numero.inputValue()) !== 'FE-1070' || (await numero.isDisabled())) throw new Error('el número no quedó editable')
+      const valores = p.getByLabel('Valor pagado (con IVA)')
+      if ((await valores.count()) !== 3) throw new Error(`líneas ${await valores.count()}`)
+      if (!/^59\.500$/.test(await valores.first().inputValue())) throw new Error(`valor ${await valores.first().inputValue()}`)
+      if (!/^9\.500$/.test(await p.getByLabel('IVA de la factura (opcional)').inputValue())) throw new Error('IVA')
+      await p.getByRole('combobox', { name: 'Qué' }).filter({ hasText: 'Arequipe' }).waitFor()
+      // Ya es una compra a mano: se guarda sin archivo.
+      await valores.first().fill('60000')
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra', exact: true }).click()
+      await p.waitForURL(`${BASE}/compras/4`)
+      if (db.compras[3].cufe != null || db.compras[3].total !== 78000 || db.facturas.length !== 3) throw new Error(JSON.stringify(db.compras[3]))
+    })
+
+    // La contadora llega del comprobante a la factura.
+    await p.goto(`${BASE}/cuenta`)
+    await p.getByRole('button', { name: /Cerrar sesión en este dispositivo/ }).click()
+    await p.waitForURL(/\/ingresar/)
+    await ingresar(p, 'contadora@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('db:xml-02 en pantalla: el comprobante de la compra lleva a la factura (XML) y a su soporte', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=comprobantes`)
+      await p.getByRole('button', { name: /CO-3/ }).first().click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('Comprobante CO-3').waitFor()
+      const soportes = hoja.getByRole('group', { name: 'Soportes del comprobante' })
+      await soportes.getByRole('button', { name: 'Ver factura (XML)' }).waitFor()
+      await soportes.getByRole('button', { name: 'Ver soporte' }).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/64-comprobante-con-factura-movil.png` })
+      await p.keyboard.press('Escape')
+      // Una compra a mano y sin foto no muestra soportes.
+      await p.getByRole('button', { name: /CO-4/ }).first().click()
+      await hoja.getByText('Comprobante CO-4').waitFor()
+      await hoja.getByText('Sumas iguales').waitFor()
+      if (await hoja.getByRole('group', { name: 'Soportes del comprobante' }).count()) throw new Error('muestra soportes que no hay')
+      await p.keyboard.press('Escape')
       cuadra()
     })
     await contexto.close()
