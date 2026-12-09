@@ -1841,4 +1841,7 @@ create policy "inventario_pendientes: ver" on public.inventario_pendientes for s
 -- -----------------------------------------------------------------------------
 -- Se valoriza todo el libro de movimientos. No toca los libros contables: en
 -- práctica se rehacen con "Reiniciar la práctica".
-select privado.reconstruir_capas();
+do $$
+begin
+  perform privado.reconstruir_capas();
+end $$;
