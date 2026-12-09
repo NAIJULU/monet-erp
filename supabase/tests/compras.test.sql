@@ -208,8 +208,12 @@ begin
   perform pruebas.afirmar(pruebas.vigente('compras', v_id) is null and pruebas.vigente('compra_pagos', v_pago) is null
     and (select count(*) = 2 from public.comprobantes where reversa_de is not null),
     'los dos comprobantes quedan reversados');
-  perform pruebas.afirmar(pruebas.saldo('220505') = 0 and pruebas.saldo('110505') = 0 and pruebas.saldo('140505') = 0 and pruebas.saldo('145505') = 0,
+  perform pruebas.afirmar(pruebas.saldo('220505') = 0 and pruebas.saldo('110505') = 0 and pruebas.saldo('140505') = 0,
     'y los saldos vuelven a cero');
+  -- Desde la fase 4 la merma tiene costo: las 150 hojas que se mojaron (a $150)
+  -- siguen en el costo y el inventario las queda debiendo.
+  perform pruebas.afirmar(pruebas.saldo('145505') = -22500 and pruebas.saldo('612095') = 22500,
+    'menos las 150 hojas que ya se habían gastado, que quedan a su costo');
   perform pruebas.afirmar((select count(*) = 2 and bool_and(motivo = 'Compra #' || v_id || ' anulada: Se registró dos veces')
     from public.movimientos_inventario where compra_id = v_id and tipo = 'ajuste'),
     'lo comprado sale del inventario con un ajuste que dice por qué');
@@ -480,8 +484,12 @@ begin
   perform public.reiniciar_contabilidad(privado.hoy_bogota() - 80, false);
   perform pruebas.afirmar((select count(*) = 2 from public.comprobantes where tipo = 'CO'),
     'al reiniciar la práctica se vuelven a asentar las compras vigentes (también la que antes era anterior al inicio); la anulada, no');
+  -- Solo lo que entró por compras: desde la fase 4 el inventario también se mueve por producción y conteos.
   perform pruebas.afirmar((select count(*) = 0 from public.comprobantes where reversa_de is not null)
-    and pruebas.saldo('140505') = 40000, 'sin reversas y con los mismos valores');
+    and (select sum(l.debito) = 40000 from public.comprobante_lineas l
+         join public.comprobantes c on c.id = l.comprobante_id
+         where c.tipo = 'CO' and l.cuenta_id = pruebas.cuenta('140505')),
+    'sin reversas y con los mismos valores');
   perform pruebas.afirmar((
     select co.id < ce.id from public.comprobantes co, public.comprobantes ce
     where co.tipo = 'CO' and co.fecha = privado.hoy_bogota() and ce.origen_tabla = 'compra_pagos'),
