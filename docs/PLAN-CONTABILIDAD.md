@@ -458,12 +458,12 @@ Común a todas las fases:
 | 4.3 (N18) | Dada una venta, cuando se entrega o se cobra en feria, entonces el costo de ventas sale por PEPS; y cuando el pedido se reabre o la venta se anula, entonces se reversa y la capa se repone. | db:inv-03 |
 | 4.4 (R8, T-18) | Dada una fecha, cuando se pide el inventario valorizado, entonces su total coincide con el saldo de las cuentas de inventario. | db:inv-04 |
 | 4.5 (D9) | Dado un consumo sin capa disponible, cuando se registra, entonces se valora como estimado; y cuando llega la compra, entonces se genera el ajuste. | db:inv-05 |
-| 4.6 (N16, N19) | Dados una merma o un conteo físico, cuando se registran, entonces se valorizan por PEPS y van a la cuenta de merma, faltante o sobrante. | db:inv-06 |
-| 4.7 (T1, R2) | Dada la categoría energía con tratamiento "costo indirecto", cuando se produce, entonces se absorbe en el lote; con tratamiento "gasto", entonces no. | db:inv-07 |
-| 4.8 (N13) | Dado un producto cuyo costo supera su precio de venta menos costos de venta, cuando se consulta el informe, entonces aparece como candidato a deterioro. | unit:inv-01 |
+| 4.6 (N16, N19) | Dados una merma o un conteo físico, cuando se registran, entonces se valorizan por PEPS y van a la cuenta de merma, faltante o sobrante. | db:inv-06 · db:inv-12 · ui:inv-04 |
+| 4.7 (T1, R2) | Dada la categoría energía con tratamiento "costo indirecto", cuando se produce, entonces se absorbe en el lote; con tratamiento "gasto", entonces no. | db:inv-13 · ui:inv-05 |
+| 4.8 (N13) | Dado un producto cuyo costo supera su precio de venta menos costos de venta, cuando se consulta el informe, entonces aparece como candidato a deterioro. | unit:inv-02 · ui:inv-07 |
 | 4.9 (R23, N22) — condicional | Dado un pedido marcado "en consignación", cuando se entrega, entonces no se reconoce ingreso hasta la liquidación. Solo se construye si se confirma que hay consignación. | db:inv-09 |
 
-**Decisiones del dueño (2026-12-09).** La fase se entrega en dos partes (4a y 4b). **No hay consignación:** el CA 4.9 no se construye. **Energía y trabajo de quien produce siguen como gasto;** el interruptor por categoría (CA 4.7) llega en la 4b. **La merma la clasifica la operadora** («normal» o «accidente»), pregunta que también llega en la 4b.
+**Decisiones del dueño (2026-12-09).** La fase se entrega en dos partes (4a y 4b). **No hay consignación:** el CA 4.9 no se construye. **Energía y trabajo de quien produce siguen como gasto;** el interruptor por categoría (CA 4.7) llega en la 4b. **La merma la clasifica la operadora** («normal» o «accidente»), pregunta que también llega en la 4b. Para la 4b: **la compra reemplaza el costo escrito a mano** del insumo; el aviso de bajo costo compara contra **el precio activo más bajo**; la pregunta de la merma es **obligatoria y sin nada marcado**; los indirectos se reparten con **una cifra por unidad producida por categoría**, apagada hasta que la contadora la ponga.
 
 **Estado: entrega 4a ejecutada el 2026-12-09** (capas PEPS, costo de producción y de ventas, mermas y conteos valorizados, costo estimado y su ajuste, inventario valorizado contra los libros: CA 4.1 a 4.5 y la parte contable del 4.6). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/inventario_valorizado.test.sql` (db:inv-01 a 11), `src/lib/costeo.test.ts` (unit:peps-01 y unit:inv-01) y `scripts/probar-ui.mjs` (ui:inv-01 a 03). Migración: `20261215090000_cont_f4_capas.sql`.
 
@@ -508,7 +508,40 @@ Común a todas las fases:
 
 **Pendiente del negocio (no bloquea):** que la contadora apruebe PEPS y el costo de ventas en comprobante aparte (C-3); cómo y a qué valor entra el inventario inicial de la SAS (C-5); la diferencia entre lo pagado por procesos delegados y lo aplicado a los lotes queda en 740505 para revisar al cierre (C-8).
 
-**Falta (entrega 4b):** pregunta «¿normal o accidente?» en la merma (CA 4.6), tratamiento por categoría e indirectos (CA 4.7), costo de referencia que se actualiza solo y aviso de productos que se venden por debajo del costo (CA 4.8).
+**Estado: entrega 4b ejecutada el 2026-12-09** (pregunta «¿normal o accidente?» en la merma, tratamiento por categoría e indirectos, costo de referencia automático y aviso de bajo costo: CA 4.6, 4.7 y 4.8, y la decisión D8). Con esto la Fase 4 queda completa, salvo el CA 4.9, que no se construye. `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/inventario_valorizado.test.sql` (db:inv-12 a 14), `src/lib/costeo.test.ts` (unit:inv-02) y `scripts/probar-ui.mjs` (ui:inv-04 a 07). Migración: `20261216090000_cont_f4b_costos.sql`.
+
+**Qué quedó en la 4b.**
+
+- **Merma normal o accidente.** Al registrar una merma, la operadora elige entre «Normal» (lo que se pierde en el día a día) y «Accidente» (algo fuera de lo común); sin elegir no guarda. En «Degustación» no se pregunta. La normal sigue a 612095; el accidente va a un gasto aparte (539599), en comprobante `IN` y al mismo costo PEPS (`movimientos_inventario.clase_merma`, hecho `merma_accidente`). Vacío cuenta como normal: así llegan los registros anteriores y los guardados sin conexión por una versión vieja de la app.
+- **Costo de lo producido (indirectos).** En Contabilidad › «A qué cuenta va cada cosa», cada categoría de gasto se lleva como «Gasto del mes» o «Costo de lo producido», con una cifra en pesos por unidad producida (`categorias_finanzas.tratamiento` y `tasa_por_unidad`). Sin cifra no se reparte nada. La categoría debe apuntar a una cuenta de costos de producción (clase 7): lo pagado entra por el débito y lo repartido a los lotes sale por el crédito, de modo que el saldo de esa cuenta es la diferencia que la contadora revisa (C-8).
+- **Lo que absorbió cada lote queda fijo** en `produccion_indirectos` al momento de producir: cambiar la cifra después o «Reiniciar la práctica» no altera lotes pasados.
+- **Costo de referencia del insumo (D8).** El costo que usan las recetas es el de la última compra registrada y se actualiza solo al comprar; al anular una compra vuelve al de la anterior. En la ficha del insumo el campo queda de solo lectura cuando ya hay compras; se escribe a mano únicamente mientras el insumo no se haya comprado.
+- **Se venden por debajo de lo que cuestan.** Contabilidad › Libros › Inventario lista los productos cuyo costo real (el de lo que hay en existencia; si no hay, el del último lote) supera el precio activo más bajo, con la regla de precio que lo causa; la ficha del producto muestra el mismo aviso. Es informativo: no genera asientos; el deterioro lo decide la contadora en el cierre (Fase 7).
+
+**Cambios frente al plan en la 4b (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El aviso de bajo costo sí tocó la base: función de solo lectura `precios_activos()`. | Las reglas de precio solo las lee la administración; sin esa función la contadora no vería el aviso. Exige el mismo permiso que ver costos. |
+| El aviso compara contra el precio más bajo **sin descontar lo que cuesta vender** (la norma habla de precio menos costos de venta). | No hay una cifra de costos de venta por producto y no se inventa ninguna. La pantalla lo dice. |
+| Los indirectos se fijan con un disparador **al insertar la producción**, no dentro de la valorización. | La valorización se rehace al reiniciar la práctica; fijarlos aparte es lo que impide que un cambio de cifra altere lotes pasados (db:inv-13). |
+| Lo repartido sale de **la misma cuenta de clase 7 de la categoría**, no de una cuenta puente única. | El saldo de cada cuenta muestra por separado cuánto se pagó de más o de menos frente a lo repartido. |
+| En la ficha del insumo el costo queda de **solo lectura** cuando ya hay compras, y desaparece «Usar este costo». | La compra reemplaza lo escrito a mano: dejarlo editable permitiría un valor que la siguiente compra borra sin aviso. |
+| El costo de referencia toma lo que **entró al inventario** por unidad (sin el IVA descontable); el renglón «última compra» de la ficha muestra lo pagado. | Es el mismo valor con el que se crea la capa; así receta y costo real hablan de lo mismo. |
+| Un lote con costo cero se muestra como «Sin costo todavía», y no entra al aviso de bajo costo. | Un «$ 0» se leía como dato cierto. |
+| Una cuenta nueva provisional: 539599 Mermas por accidente. | Por confirmar con la contadora; se cambia en Contabilidad › Reglas sin tocar código. |
+
+**Riesgos conocidos de la 4b:**
+
+- «Procesos delegados» ya entra al lote por la receta: si esa categoría se marca como «Costo de lo producido» con cifra, se contaría dos veces.
+- El costo de receta no incluye los indirectos; el costo real del lote sí. Con una cifra puesta, los dos se separan por ese valor.
+- Una compra con fecha anterior a otra ya registrada no cambia el costo de referencia: manda la de fecha más reciente.
+- «Degustación» se contabiliza como merma normal (612095).
+- El saldo de las cuentas de clase 7 con indirectos no se lleva solo al costo de ventas: es del cierre (Fase 7).
+
+**Al publicar la 4b:** aplicar la migración antes de publicar la app. No hay función que redesplegar. La migración rellena el costo de referencia de los insumos que ya tienen compras.
+
+**Pendiente del negocio en la 4b (no bloquea):** que la contadora confirme el código de la cuenta de mermas por accidente (539599 es provisional); si «Degustación» debe ir a gasto de ventas en vez de merma; qué categorías van al costo de lo producido y con qué cifra por unidad (C-8).
 
 ### Fase 5 — Factura de proveedor por XML (R6-escalón 2)
 

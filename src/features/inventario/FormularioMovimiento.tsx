@@ -27,6 +27,13 @@ const TITULO: Record<ModoMovimiento, string> = {
 }
 const AVISO: Record<ModoMovimiento, string> = { entrada: 'Entrada guardada', merma: 'Merma guardada', conteo: 'Ajuste guardado' }
 const MOTIVOS_MERMA = ['Se derritió', 'Vencido', 'Dañado o roto', 'Degustación', 'Otro']
+// Lo que se regala para probar no es una pérdida: no se pregunta si fue un accidente.
+const SIN_CLASE = 'Degustación'
+type ClaseMerma = 'normal' | 'accidente'
+const CLASES_MERMA: { valor: ClaseMerma; nombre: string; ayuda: string }[] = [
+  { valor: 'normal', nombre: 'Normal', ayuda: 'Lo que se pierde en el día a día.' },
+  { valor: 'accidente', nombre: 'Accidente', ayuda: 'Algo fuera de lo común: se dañó el congelador, se cayó una caja.' },
+]
 
 export function FormularioMovimiento({
   abierta,
@@ -47,6 +54,7 @@ export function FormularioMovimiento({
   const [unidad, setUnidad] = useState<Unidad | null>(null)
   const [motivo, setMotivo] = useState('')
   const [tipoMerma, setTipoMerma] = useState<string | null>(null)
+  const [clase, setClase] = useState<ClaseMerma | null>(null)
   const [fecha, setFecha] = useState(hoyBogota())
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [confirmando, setConfirmando] = useState(false)
@@ -60,6 +68,7 @@ export function FormularioMovimiento({
     setCantidad(null)
     setMotivo('')
     setTipoMerma(null)
+    setClase(null)
     setFecha(hoyBogota())
     setErrores({})
     setUuid(crypto.randomUUID())
@@ -78,6 +87,8 @@ export function FormularioMovimiento({
       : modo === 'conteo'
         ? `Conteo físico${motivo.trim() ? `: ${motivo.trim()}` : ''}`
         : motivo.trim() || null
+  const preguntaClase = modo === 'merma' && tipoMerma !== SIN_CLASE
+  const claseFinal: ClaseMerma | null = modo !== 'merma' ? null : preguntaClase ? clase : 'normal'
 
   const revisar = (ev: React.FormEvent) => {
     ev.preventDefault()
@@ -88,6 +99,7 @@ export function FormularioMovimiento({
     }
     if (modo === 'merma' && !tipoMerma) e.motivo = 'Elige el motivo de la merma.'
     if (modo === 'merma' && tipoMerma === 'Otro' && !motivo.trim()) e.motivo = 'Describe el motivo.'
+    if (preguntaClase && !clase) e.clase = 'Elige si fue normal o un accidente.'
     if (modo === 'conteo' && cambio === 0) e.cantidad = 'La cantidad contada es igual a la existencia: no hay nada que ajustar.'
     setErrores(e)
     if (Object.keys(e).length === 0) setConfirmando(true)
@@ -100,6 +112,7 @@ export function FormularioMovimiento({
         item: item!,
         cantidad: cambio!,
         motivo: motivoFinal || null,
+        claseMerma: claseFinal,
         fecha,
         clientUuid: uuid,
       },
@@ -180,6 +193,28 @@ export function FormularioMovimiento({
                 {errores.motivo && <FieldError>{errores.motivo}</FieldError>}
               </Field>
             )}
+            {preguntaClase && (
+              <Field data-invalid={Boolean(errores.clase)}>
+                <FieldLabel>¿Fue algo normal o un accidente?</FieldLabel>
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="¿Fue algo normal o un accidente?">
+                  {CLASES_MERMA.map((c) => (
+                    <Button
+                      key={c.valor}
+                      type="button"
+                      role="radio"
+                      aria-checked={clase === c.valor}
+                      variant={clase === c.valor ? 'default' : 'outline'}
+                      className="h-auto flex-col items-start justify-start gap-0.5 py-2 text-left whitespace-normal"
+                      onClick={() => setClase(c.valor)}
+                    >
+                      <span className="font-medium">{c.nombre}</span>
+                      <span className="text-xs font-normal opacity-80">{c.ayuda}</span>
+                    </Button>
+                  ))}
+                </div>
+                {errores.clase && <FieldError>{errores.clase}</FieldError>}
+              </Field>
+            )}
             <Field>
               <FieldLabel htmlFor="mv-motivo">
                 {modo === 'entrada' ? 'Detalle (opcional)' : modo === 'merma' ? 'Detalle' : 'Comentario (opcional)'}
@@ -231,6 +266,7 @@ export function FormularioMovimiento({
                 Existencia: {formatoCantidad(item.existencia, item.unidad)} → <strong>{formatoCantidad(item.existencia + cambio, item.unidad)}</strong>
               </p>
               {motivoFinal && <p>Motivo: {motivoFinal}</p>}
+              {preguntaClase && clase && <p>{clase === 'accidente' ? 'Fue un accidente.' : 'Fue algo normal.'}</p>}
               {item.existencia + cambio < 0 && (
                 <p className="text-destructive">La existencia quedará negativa. Revisa si falta registrar producción o entradas.</p>
               )}

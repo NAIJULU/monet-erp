@@ -287,6 +287,22 @@ export function useProcesarCola() {
   })
 }
 
+/** Cómo se lleva una categoría de gasto: al gasto del mes o repartida entre lo producido. */
+export function useFijarTratamiento() {
+  const invalidar = useInvalidarContabilidad()
+  return useMutation({
+    mutationFn: async (d: { categoriaId: number; tratamiento: 'gasto' | 'costo_indirecto'; tasa: number | null }) => {
+      const { error } = await supabase.rpc('fijar_tratamiento', {
+        p_categoria_id: d.categoriaId,
+        p_tratamiento: d.tratamiento,
+        p_tasa: d.tasa,
+      })
+      if (error) throw error
+    },
+    onSettled: invalidar,
+  })
+}
+
 /** Asigna la cuenta de una categoría o producto, o la caja/banco de un método de pago. */
 export function useAsignarCuenta() {
   const invalidar = useInvalidarContabilidad()

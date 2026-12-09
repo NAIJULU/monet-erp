@@ -88,7 +88,47 @@ export interface CostoRealProducto {
   existencia_valor: number
 }
 
+/** Un precio activo de venta. presentacion_id nulo: vale para todos los productos. */
+export interface PrecioActivo {
+  regla_id: number
+  presentacion_id: number | null
+  precio_unitario: number
+  regla: string
+  cliente: string | null
+  canal: 'mayorista' | 'feria'
+}
+
+export interface ProductoBajoCosto {
+  presentacion_id: number
+  /** Costo real por unidad: el de lo que se está vendiendo; si no hay existencia, el del último lote. */
+  costo: number
+  /** El precio activo más bajo al que se vende. */
+  precio: PrecioActivo
+  /** Lo que se pierde por unidad a ese precio. */
+  diferencia: number
+}
+
 const redondear = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * Productos cuyo costo real supera el precio activo más bajo al que se venden.
+ * Es un aviso: no descuenta lo que cuesta venderlos ni cambia la contabilidad.
+ * Un producto sin costo conocido o sin precio activo no se puede juzgar y no aparece.
+ */
+export function productosBajoCosto(costos: CostoRealProducto[], precios: PrecioActivo[]): ProductoBajoCosto[] {
+  const vendibles = precios.filter((p) => p.precio_unitario > 0)
+  return costos
+    .flatMap((c): ProductoBajoCosto[] => {
+      const costo = c.en_uso_costo !== null && c.en_uso_costo > 0 ? c.en_uso_costo : c.ultimo_costo
+      if (costo === null || costo <= 0) return []
+      const precio = vendibles
+        .filter((p) => p.presentacion_id === null || p.presentacion_id === c.presentacion_id)
+        .sort((a, b) => a.precio_unitario - b.precio_unitario || a.regla_id - b.regla_id)[0]
+      if (!precio || costo <= precio.precio_unitario) return []
+      return [{ presentacion_id: c.presentacion_id, costo, precio, diferencia: redondear(costo - precio.precio_unitario) }]
+    })
+    .sort((a, b) => b.diferencia - a.diferencia || a.presentacion_id - b.presentacion_id)
+}
 
 /** Totales del informe: cuánto vale el inventario y qué tan firme es ese número. */
 export function resumenValorizado(inv: Pick<InventarioValorizado, 'items'>) {

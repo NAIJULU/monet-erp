@@ -1,5 +1,5 @@
 -- =============================================================================
--- Pruebas del inventario valorizado por capas (docs/PLAN-CONTABILIDAD.md, fase 4a).
+-- Pruebas del inventario valorizado por capas (docs/PLAN-CONTABILIDAD.md, fases 4a y 4b).
 -- Corre después de rls, contabilidad, tesorería y compras, que dejan el esquema
 -- "pruebas", los usuarios y los atajos (ser, afirmar, cuenta, vigente, linea,
 -- saldo, compra, de_insumo, insumo, feria, metodo, caja).
@@ -108,6 +108,10 @@ language sql as $$ select public.crear_pedido(1, p_lineas); $$;
 create function pruebas.estado_cola(p_tabla text, p_id bigint) returns text
 language sql stable security definer as $$
   select q.estado from public.cola_contable q where q.origen_tabla = p_tabla and q.origen_id = p_id order by q.id desc limit 1;
+$$;
+create function pruebas.reglas_activas() returns setof bigint
+language sql stable security definer as $$
+  select r.id from public.reglas_precio r where r.estado = 'activa' and r.precio_unitario is not null;
 $$;
 grant execute on all functions in schema pruebas to authenticated;
 
@@ -779,6 +783,10 @@ begin
     and (select count(*) > 0 from public.kardex_valorizado(null, pruebas.paleta()))
     and (select count(*) > 0 from public.costo_real_productos()),
     'y los cuatro informes de costo');
+  perform pruebas.afirmar((select count(*) > 0 and bool_and(precio_unitario > 0) from public.precios_activos())
+    and (select count(*) from public.precios_activos()) =
+        (select count(*) from pruebas.reglas_activas()),
+    'y los precios activos, para compararlos con el costo, aunque no vea las reglas de precio');
   begin
     perform * from public.kardex_valorizado();
     raise exception 'FALLO: el kardex corrió sin decir de qué';
@@ -786,6 +794,214 @@ begin
     if sqlerrm like 'FALLO%' then raise; end if;
     raise notice 'ok  el kardex pide un insumo o un producto';
   end;
+end $$;
+select pruebas.ser('00000000-0000-0000-0000-0000000000b1');
+do $$
+begin
+  perform * from public.precios_activos();
+  raise exception 'FALLO: la bodega leyó los precios';
+exception when insufficient_privilege then raise notice 'ok  quien no ve costos tampoco lee los precios por aquí';
+end $$;
+rollback;
+
+-- =============================================================================
+-- Fase 4b: merma por accidente, costos indirectos y costo de referencia
+-- =============================================================================
+\echo '== db:inv-12 La merma por accidente no va al costo de lo vendido (CA 4.6, N16)'
+begin;
+select pruebas.ser('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+do $$
+declare
+  v_m bigint;
+  v_c bigint;
+begin
+  perform pruebas.afirmar((select count(*) = 2 and count(*) filter (where lado = 'debito') = 1
+    from public.reglas_contables where evento = 'merma_accidente' and activo),
+    'la merma por accidente tiene su regla de débito y de crédito');
+  perform pruebas.comprar('Vaso de prueba', 100, 30000);
+
+  insert into public.movimientos_inventario (tipo, insumo_id, cantidad, motivo, clase_merma)
+  values ('merma', pruebas.insumo('Vaso de prueba'), -10, 'Vencido', 'normal') returning id into v_m;
+  v_c := pruebas.vigente('movimientos_inventario', v_m);
+  perform pruebas.afirmar(pruebas.linea(v_c, '612095', 'debito', 3000) and pruebas.linea(v_c, '145505', 'credito', 3000),
+    'la merma normal sigue yendo al costo');
+
+  insert into public.movimientos_inventario (tipo, insumo_id, cantidad, motivo, clase_merma)
+  values ('merma', pruebas.insumo('Vaso de prueba'), -4, 'Dañado o roto: se cayó la caja', 'accidente') returning id into v_m;
+  v_c := pruebas.vigente('movimientos_inventario', v_m);
+  perform pruebas.afirmar((select tipo = 'IN' from public.comprobantes where id = v_c)
+    and pruebas.linea(v_c, '539599', 'debito', 1200) and pruebas.linea(v_c, '145505', 'credito', 1200)
+    and not exists (select 1 from public.comprobante_lineas l where l.comprobante_id = v_c and l.cuenta_id = pruebas.cuenta('612095')),
+    'la merma por accidente va a su gasto aparte, por lo que costaron los vasos');
+  perform pruebas.afirmar(pruebas.saldo('612095') = 3000 and pruebas.saldo('539599') = 1200 and pruebas.cuadra(),
+    'cada una en su cuenta, y capas y libros cuadran');
+
+  begin
+    insert into public.movimientos_inventario (tipo, insumo_id, cantidad, motivo, clase_merma)
+    values ('ajuste', pruebas.insumo('Vaso de prueba'), -1, 'Conteo', 'accidente');
+    raise exception 'FALLO: un conteo quedó clasificado como merma';
+  exception when check_violation then raise notice 'ok  solo la merma se clasifica como normal o accidente';
+  end;
+  begin
+    insert into public.movimientos_inventario (tipo, insumo_id, cantidad, motivo, clase_merma)
+    values ('merma', pruebas.insumo('Vaso de prueba'), -1, 'Vencido', 'robo');
+    raise exception 'FALLO: aceptó una clase de merma que no existe';
+  exception when check_violation then raise notice 'ok  y solo con esas dos respuestas';
+  end;
+end $$;
+rollback;
+
+\echo '== db:inv-13 Costos indirectos: el lote absorbe la cifra por unidad (CA 4.7, T1)'
+begin;
+select pruebas.ser('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+do $$
+declare
+  v_cat bigint := (select id from public.categorias_finanzas where nombre = 'Servicios');
+  v_p bigint;
+  v_g bigint;
+  v_c bigint;
+begin
+  perform pruebas.surtir();
+
+  -- Como gasto (lo de siempre): el lote cuesta solo lo de la receta.
+  v_p := pruebas.producir(10);
+  perform pruebas.afirmar((select costo_total = 13000 from public.inventario_capas where produccion_id = v_p)
+    and not exists (select 1 from public.produccion_indirectos where produccion_id = v_p),
+    'con la categoría como gasto, el lote no absorbe nada');
+
+  begin
+    perform public.fijar_tratamiento(v_cat, 'costo_indirecto', 150);
+    raise exception 'FALLO: llevó al costo una categoría con cuenta de gasto';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  para repartirla hay que darle primero una cuenta de costos de producción';
+  end;
+  begin
+    update public.categorias_finanzas set tratamiento = 'costo_indirecto' where id = v_cat;
+    raise exception 'FALLO: lo aceptó escribiendo la tabla a mano';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  tampoco escribiendo la tabla a mano';
+  end;
+
+  perform public.asignar_cuenta_contable('categoria', v_cat, pruebas.cuenta('730505'));
+  perform public.fijar_tratamiento(v_cat, 'costo_indirecto', null);
+  v_p := pruebas.producir(5);
+  perform pruebas.afirmar((select costo_total = 6500 from public.inventario_capas where produccion_id = v_p)
+    and not exists (select 1 from public.produccion_indirectos where produccion_id = v_p),
+    'sin cifra todavía no se reparte nada');
+
+  perform public.fijar_tratamiento(v_cat, 'costo_indirecto', 150);
+  perform pruebas.afirmar((select (c ->> 'tratamiento') = 'costo_indirecto' and (c ->> 'tasa_por_unidad')::numeric = 150
+    from jsonb_array_elements(public.mapa_contable() -> 'categorias') c where (c ->> 'id')::bigint = v_cat),
+    'el mapa muestra el tratamiento y la cifra');
+
+  insert into public.movimientos_financieros (tipo, categoria_id, concepto, valor, metodo_pago_id)
+  values ('gasto', v_cat, 'Recibo de energía', 180000, pruebas.metodo('Efectivo')) returning id into v_g;
+  perform pruebas.afirmar(pruebas.linea(pruebas.vigente('movimientos_financieros', v_g), '730505', 'debito', 180000),
+    'lo pagado entra a la cuenta de costos de producción');
+
+  -- 5 paletas con la hechura por fuera: 5.000 de crema, 1.500 de vasos, 1.000 de hechura y 750 de energía.
+  v_p := pruebas.producir(5, 'delegados');
+  v_c := pruebas.vigente('producciones', v_p);
+  perform pruebas.afirmar((select costo_total = 8250 and not incompleto from public.inventario_capas where produccion_id = v_p)
+    and (select tasa = 150 and unidades = 5 and valor = 750 and cuenta_id = pruebas.cuenta('730505')
+         from public.produccion_indirectos where produccion_id = v_p),
+    'con cifra, el lote absorbe la cifra por cada unidad producida');
+  perform pruebas.afirmar(pruebas.linea(v_c, '143005', 'debito', 8250) and pruebas.linea(v_c, '730505', 'credito', 750)
+    and pruebas.linea(v_c, '740505', 'credito', 1000) and pruebas.linea(v_c, '710505', 'credito', 6500),
+    'y el comprobante lo saca de la cuenta de costos, aparte de los insumos y de la hechura');
+  perform pruebas.afirmar(pruebas.saldo('730505') = 179250, 'el saldo de la cuenta es lo pagado menos lo repartido');
+
+  begin
+    perform public.asignar_cuenta_contable('categoria', v_cat, pruebas.cuenta('513595'));
+    raise exception 'FALLO: dejó una categoría de costo indirecto con cuenta de gasto';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  mientras se reparta, su cuenta no puede volver a ser de gasto';
+  end;
+
+  -- Cambiar la cifra es de aquí en adelante.
+  perform public.fijar_tratamiento(v_cat, 'costo_indirecto', 400);
+  perform pruebas.afirmar((select valor = 750 from public.produccion_indirectos where produccion_id = v_p)
+    and (select costo_total = 8250 from public.inventario_capas where produccion_id = v_p),
+    'cambiar la cifra no cambia los lotes ya producidos');
+  perform pruebas.afirmar(pruebas.cuadra(), 'capas y libros cuadran');
+end $$;
+set constraints all immediate;
+set constraints all deferred;
+do $$
+begin
+  perform public.reiniciar_contabilidad(pruebas.hoy(), false);
+  perform pruebas.afirmar((select array_agg(c.costo_total order by c.id) from pruebas.capas() c) = array[13000, 6500, 8250]::numeric[]
+    and pruebas.saldo('143005') = 27750 and pruebas.valor_capas('143005') = 27750
+    and (select sum(l.credito) = 750 from public.comprobante_lineas l where l.cuenta_id = pruebas.cuenta('730505')),
+    'reiniciar la práctica rehace los lotes con lo que cada uno absorbió, no con la cifra de hoy');
+  perform pruebas.afirmar(not exists (select 1 from public.inventario_pendientes) and not exists (
+      select 1 from public.cola_contable q where q.estado in ('error', 'pendiente')
+        and q.origen_tabla in ('compras', 'producciones', 'movimientos_inventario', 'inventario_regularizaciones')),
+    'y no deja nada sin valorizar ni errores en producción o inventario');
+end $$;
+set constraints all immediate;
+set constraints all deferred;
+do $$
+declare
+  v_cat bigint := (select id from public.categorias_finanzas where nombre = 'Servicios');
+begin
+  perform public.fijar_tratamiento(v_cat, 'gasto', 400);
+  perform pruebas.afirmar((select tratamiento = 'gasto' and tasa_por_unidad is null from public.categorias_finanzas where id = v_cat),
+    'al volver a gasto se quita la cifra');
+  begin
+    perform public.fijar_tratamiento(pruebas.categoria('Ventas mayoristas'), 'costo_indirecto', 10);
+    raise exception 'FALLO: llevó al costo una categoría de ingreso';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    raise notice 'ok  solo las categorías de gasto';
+  end;
+end $$;
+select pruebas.ser('00000000-0000-0000-0000-0000000000b1');
+do $$
+begin
+  perform public.fijar_tratamiento((select id from public.categorias_finanzas where nombre = 'Servicios'), 'gasto', null);
+  raise exception 'FALLO: la bodega cambió el tratamiento de una categoría';
+exception when insufficient_privilege then raise notice 'ok  solo quien lleva la contabilidad cambia el tratamiento';
+end $$;
+rollback;
+
+\echo '== db:inv-14 El costo de referencia del insumo es el de su última compra (D8)'
+begin;
+select pruebas.ser('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+create function pg_temp.referencia(p_insumo text) returns text
+language sql stable as $$
+  select k.costo_unitario::float8 || ' ' || k.estado_dato from public.insumo_costos k where k.insumo_id = pruebas.insumo(p_insumo);
+$$;
+do $$
+declare
+  v_a bigint;
+begin
+  perform pruebas.comprar('Crema de prueba', 1000, 10000, pruebas.hoy() - 2);
+  perform pruebas.afirmar(pg_temp.referencia('Crema de prueba') = '10 confirmado', 'la primera compra deja su costo como referencia');
+  perform pruebas.comprar('Crema de prueba', 1000, 14000);
+  perform pruebas.afirmar(pg_temp.referencia('Crema de prueba') = '14 confirmado', 'una compra nueva lo reemplaza');
+  perform pruebas.comprar('Crema de prueba', 500, 4000, pruebas.hoy() - 10);
+  perform pruebas.afirmar(pg_temp.referencia('Crema de prueba') = '14 confirmado', 'una compra con fecha anterior no manda sobre la más reciente');
+
+  update public.insumo_costos set costo_unitario = 99, estado_dato = 'aproximado' where insumo_id = pruebas.insumo('Crema de prueba');
+  v_a := pruebas.comprar('Crema de prueba', 1000, 12000);
+  perform pruebas.afirmar(pg_temp.referencia('Crema de prueba') = '12 confirmado', 'la compra reemplaza el costo escrito a mano');
+
+  perform public.anular_compra(v_a, 'Se registró dos veces');
+  perform pruebas.afirmar(pg_temp.referencia('Crema de prueba') = '14 confirmado', 'al anular la compra vuelve al costo de la anterior');
+
+  v_a := pruebas.comprar('Vaso de prueba', 100, 30000);
+  perform public.anular_compra(v_a, 'El proveedor no entregó');
+  perform pruebas.afirmar(pg_temp.referencia('Vaso de prueba') = '300 confirmado', 'si no queda ninguna compra, se queda con el último que tenía');
+  perform pruebas.afirmar(not exists (select 1 from public.inventario_pendientes)
+    and not exists (select 1 from public.cola_contable where estado in ('pendiente', 'error')),
+    'y nada queda sin valorizar ni sin contabilizar');
 end $$;
 rollback;
 

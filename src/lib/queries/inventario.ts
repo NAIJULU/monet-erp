@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CapaCosto, CostoRealProducto, FilaKardex, InventarioValorizado } from '@/lib/costeo'
+import type { CapaCosto, CostoRealProducto, FilaKardex, InventarioValorizado, PrecioActivo } from '@/lib/costeo'
 import type { LineaPlan, TipoMovimiento } from '@/lib/inventario'
 import { supabase } from '@/lib/supabase'
 import type { Unidad } from '@/lib/tipos'
@@ -14,6 +14,8 @@ export const CLAVES_INVENTARIO = {
   kardex: (tipo: string, id: number, desde: string | null, hasta: string | null) => ['inventario', 'kardex', tipo, id, desde, hasta] as const,
   capas: (tipo: string, id: number) => ['inventario', 'capas', tipo, id] as const,
   costoReal: ['inventario', 'costo-real'] as const,
+  // Cuelga de las reglas de precio para refrescarse cuando alguna cambia.
+  preciosActivos: ['reglas-precio', 'activos'] as const,
 }
 
 export interface ItemInventario {
@@ -84,6 +86,8 @@ export interface Movimiento {
   pedido_id: number | null
   /** La compra que originó la entrada (o el ajuste, si se anuló). */
   compra_id: number | null
+  /** Solo en mermas. Las anteriores a la pregunta no la tienen. */
+  clase_merma: 'normal' | 'accidente' | null
   creado_en: string
 }
 
@@ -94,7 +98,7 @@ export function useMovimientos() {
       const { data, error } = await supabase
         .from('movimientos_inventario')
         .select(
-          'id, fecha, tipo, insumo_id, presentacion_id, cantidad, motivo, produccion_id, pedido_id, compra_id, creado_en, insumos(nombre, unidad_base), presentaciones(nombre, productos(nombre))',
+          'id, fecha, tipo, insumo_id, presentacion_id, cantidad, motivo, clase_merma, produccion_id, pedido_id, compra_id, creado_en, insumos(nombre, unidad_base), presentaciones(nombre, productos(nombre))',
         )
         .order('creado_en', { ascending: false })
         .limit(200)
@@ -116,6 +120,7 @@ export function useMovimientos() {
           produccion_id: m.produccion_id,
           pedido_id: m.pedido_id,
           compra_id: m.compra_id ?? null,
+          clase_merma: m.clase_merma ?? null,
           creado_en: m.creado_en,
         }
       })
@@ -186,6 +191,8 @@ export function useRegistrarMovimiento() {
       item: Pick<ItemInventario, 'tipo' | 'id'>
       cantidad: number
       motivo: string | null
+      /** Solo en la merma: «normal» o «accidente». */
+      claseMerma?: 'normal' | 'accidente' | null
       fecha: string | null
       clientUuid: string
     }) => {
@@ -195,6 +202,7 @@ export function useRegistrarMovimiento() {
         presentacion_id: d.item.tipo === 'producto' ? d.item.id : null,
         cantidad: d.cantidad,
         motivo: d.motivo,
+        ...(d.tipo === 'merma' && d.claseMerma ? { clase_merma: d.claseMerma } : {}),
         ...(d.fecha ? { fecha: d.fecha } : {}),
         client_uuid: d.clientUuid,
       })
@@ -307,6 +315,20 @@ export function useCostoRealProductos(habilitado = true) {
           existencia_valor: num(c.existencia_valor) ?? 0,
         }),
       )
+    },
+  })
+}
+
+/** Precios de venta activos, para compararlos con el costo real. Solo para quien ve costos. */
+export function usePreciosActivos(habilitado = true) {
+  return useQuery({
+    queryKey: CLAVES_INVENTARIO.preciosActivos,
+    enabled: habilitado,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('precios_activos')
+      if (error) throw error
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      return ((data ?? []) as any[]).map((p): PrecioActivo => ({ ...p, precio_unitario: num(p.precio_unitario) ?? 0 }))
     },
   })
 }

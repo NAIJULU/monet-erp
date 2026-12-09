@@ -608,11 +608,14 @@ try {
       await visible(p, 'Elige el motivo de la merma.')
       await p.getByRole('radio', { name: 'Se derritió' }).click()
       await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Elige si fue normal o un accidente.')
+      await p.getByRole('radio', { name: /^Normal/ }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
       await p.getByRole('alertdialog').getByText(/20 und → 18 und/).waitFor()
       await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
       await visible(p, 'Merma guardada: Envuelto −2 und.')
       const merma = escrituras.findLast((e) => e.tabla === 'movimientos_inventario')
-      if (merma.cuerpo.cantidad !== -2 || merma.cuerpo.motivo !== 'Se derritió') throw new Error(JSON.stringify(merma.cuerpo))
+      if (merma.cuerpo.cantidad !== -2 || merma.cuerpo.motivo !== 'Se derritió' || merma.cuerpo.clase_merma !== 'normal') throw new Error(JSON.stringify(merma.cuerpo))
     })
     await verificar('ajuste por conteo guarda solo la diferencia', async () => {
       await p.getByRole('button', { name: 'Ajustar por conteo' }).first().click()
@@ -1854,19 +1857,20 @@ try {
       await p.getByRole('tab', { name: 'Caja y bancos' }).click()
       await p.getByRole('list', { name: 'Movimientos' }).getByText(/Saldo −\$\s?150\.000/).first().waitFor()
     })
-    await verificar('ui:com-03 el insumo sugiere el último precio y la administración decide si lo usa', async () => {
+    await verificar('ui:com-03 el insumo queda con el costo de su última compra, sin que nadie lo escriba', async () => {
       await p.goto(`${BASE}/productos?vista=insumos`)
       await p.getByRole('button', { name: /^Arequipe/ }).click()
-      await visible(p, /Última compra: \$\s?20\.000 por kg/)
-      await p.getByRole('button', { name: 'Usar este costo' }).click()
-      // El campo se llena un instante después del toque: se espera el valor antes de juzgarlo.
+      await visible(p, /Es el de la última compra: \$\s?20\.000 por kg/)
+      await visible(p, /Se actualiza solo con cada compra\./)
+      // El campo se llena un instante después de abrir: se espera el valor antes de juzgarlo.
       let costo = ''
       for (let k = 0; k < 30 && !/^20(,0+)?$/.test(costo); k++) {
         costo = await p.getByLabel('Costo por gramo').inputValue()
         if (!/^20(,0+)?$/.test(costo)) await p.waitForTimeout(100)
       }
       if (!/^20(,0+)?$/.test(costo)) throw new Error(costo)
-      if (await p.getByRole('button', { name: 'Usar este costo' }).count()) throw new Error('sigue ofreciendo el mismo costo')
+      if (!(await p.getByLabel('Costo por gramo').isDisabled())) throw new Error('el costo de un insumo ya comprado se puede escribir a mano')
+      if (await p.getByRole('button', { name: 'Usar este costo' }).count()) throw new Error('sigue pidiendo decidir el costo')
       await p.keyboard.press('Escape')
     })
     await verificar('ui:com-12 anular pide el motivo, saca el inventario y reversa los comprobantes', async () => {
@@ -2167,7 +2171,7 @@ try {
   }
 
   // =========================================================================
-  // Contabilidad, fase 4a: inventario valorizado por capas y costos
+  // Contabilidad, fases 4a y 4b: inventario valorizado por capas y costos
   // =========================================================================
   {
     const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
@@ -2400,6 +2404,174 @@ try {
       await p.getByText(/Ajuste de costo de Leche/).first().click()
       await visible(p, /Inventario · ajuste de costo #1/)
       await visible(p, '612099 Ajustes de costo de inventario')
+    })
+
+    // -----------------------------------------------------------------------
+    // Fase 4b: merma normal o por accidente, indirectos, costo de referencia y aviso de bajo costo
+    // -----------------------------------------------------------------------
+    const mermar = async (boton, cantidad, motivo, detalle = null) => {
+      await p.goto(`${BASE}/inventario`)
+      await p.getByRole('button', { name: boton }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Merma' }).click()
+      await p.getByLabel('Cantidad perdida').fill(String(cantidad))
+      await p.getByRole('radio', { name: motivo }).click()
+      if (detalle) await p.getByLabel('Detalle').fill(detalle)
+    }
+    const guardarMerma = async () => {
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Merma guardada/)
+    }
+    const pregunta = () => p.getByRole('radiogroup', { name: '¿Fue algo normal o un accidente?' })
+
+    await verificar('ui:inv-04 la merma pregunta si fue normal o un accidente, y sin respuesta no guarda', async () => {
+      const antes = saldoDe('612095')
+      await mermar(/^Leche(?! condensada)/, 100, 'Vencido')
+      await pregunta().waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/55-merma-normal-o-accidente-escritorio.png` })
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await visible(p, 'Elige si fue normal o un accidente.')
+      if (await p.getByRole('alertdialog').count()) throw new Error('dejó revisar sin responder')
+      await pregunta().getByRole('radio', { name: /^Normal/ }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText('Fue algo normal.').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Merma guardada/)
+      const m = db.movimientos_inventario.at(-1)
+      if (m.clase_merma !== 'normal' || m.cantidad !== -100) throw new Error(JSON.stringify(m))
+      // 100 ml de la leche de $ 4: va al costo, como siempre.
+      if (saldoDe('612095') - antes !== 400) throw new Error(`612095 subió ${saldoDe('612095') - antes}`)
+      cuadra()
+    })
+    await verificar('ui:inv-04 la merma por accidente va a un gasto aparte, no al costo', async () => {
+      const antes = saldoDe('612095')
+      await mermar(/^Leche(?! condensada)/, 50, 'Dañado o roto', 'Se cayó la jarra')
+      await pregunta().getByRole('radio', { name: /^Accidente/ }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByText('Fue un accidente.').waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Merma guardada/)
+      const m = db.movimientos_inventario.at(-1)
+      if (m.clase_merma !== 'accidente') throw new Error(JSON.stringify(m))
+      if (saldoDe('539599') !== 200 || saldoDe('612095') !== antes) throw new Error(`saldos ${saldoDe('539599')} ${saldoDe('612095')}`)
+      if (!db.comprobantes.some((c) => c.evento === 'merma_accidente' && c.origen_id === m.id)) throw new Error('falta el comprobante de la merma por accidente')
+      cuadra()
+      await p.goto(`${BASE}/inventario?vista=movimientos`)
+      await visible(p, 'Dañado o roto: Se cayó la jarra · Accidente')
+      await p.goto(`${BASE}/contabilidad?vista=comprobantes`)
+      await p.getByText(/Dañado o roto: Se cayó la jarra · Leche/).first().click()
+      await visible(p, '539599 Mermas por accidente')
+    })
+    await verificar('ui:inv-04 la degustación no pregunta: no es una pérdida por accidente', async () => {
+      await mermar(/Envuelto · Unidad/, 1, 'Degustación')
+      if (await pregunta().count()) throw new Error('pregunta por una degustación')
+      await guardarMerma()
+      const m = db.movimientos_inventario.at(-1)
+      if (m.clase_merma !== 'normal' || m.motivo !== 'Degustación') throw new Error(JSON.stringify(m))
+      cuadra()
+    })
+
+    const categoria = (nombre) => db.categorias_finanzas.find((c) => c.nombre === nombre)
+    await verificar('ui:inv-05 un gasto se lleva al costo de lo producido solo con cuenta de producción y cifra', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'A qué cuenta va cada cosa' }).click()
+      // Con cuenta de gasto no se deja.
+      await p.getByRole('combobox', { name: 'Cómo se lleva Servicios' }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Costo de lo producido' }).click()
+      await visible(p, 'Primero asígnale a «Servicios» una cuenta de costos de producción (las que empiezan por 7).')
+      if (categoria('Servicios').tratamiento !== 'gasto') throw new Error('lo aceptó con cuenta de gasto')
+      await p.getByRole('combobox', { name: 'Cuenta de Servicios' }).click()
+      await p.getByRole('listbox').getByRole('option', { name: '730505 · Energía de planta' }).click()
+      await esperar(() => categoria('Servicios').cuenta_id === db.cuentas_contables.find((c) => c.codigo === '730505').id)
+      await p.getByRole('combobox', { name: 'Cómo se lleva Servicios' }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Costo de lo producido' }).click()
+      await esperar(() => categoria('Servicios').tratamiento === 'costo_indirecto')
+      await visible(p, 'Sin cifra: todavía no se reparte nada.')
+      const cifra = p.getByLabel('Pesos por unidad producida de Servicios')
+      await cifra.fill('150')
+      await cifra.press('Tab')
+      await esperar(() => categoria('Servicios').tasa_por_unidad === 150)
+      await visible(p, 'Cada unidad que se produzca suma esta cifra a su costo. Los lotes ya producidos no cambian.')
+      await p.waitForTimeout(300)
+      await cifra.scrollIntoViewIfNeeded()
+      await p.screenshot({ path: `${CAPTURAS}/56-costo-de-lo-producido-escritorio.png` })
+    })
+    await verificar('ui:inv-05 desde ahí cada lote absorbe la cifra por unidad, y los anteriores no cambian', async () => {
+      const anteriores = db.inventario_capas.filter((c) => c.origen === 'produccion').map((c) => c.costo_total)
+      await comprar([['Leche', 1, 4000], ['Hojas', 20, 800]])
+      await producir(10, /La dueña/)
+      // 1.000 ml de leche de $ 4, 10 hojas de $ 40 y $ 150 de servicios por cada uno de los 10.
+      const lotes = db.inventario_capas.filter((c) => c.origen === 'produccion')
+      const lote = lotes.at(-1)
+      if (lote.costo_total !== 5900 || lote.estimado || lote.incompleto) throw new Error(JSON.stringify(lote))
+      if (JSON.stringify(lotes.slice(0, -1).map((c) => c.costo_total)) !== JSON.stringify(anteriores)) throw new Error('cambió un lote anterior')
+      const absorbido = db.produccion_indirectos.at(-1)
+      if (db.produccion_indirectos.length !== 1 || absorbido.valor !== 1500 || absorbido.tasa !== 150) throw new Error(JSON.stringify(db.produccion_indirectos))
+      // Lo repartido sale por el crédito de la cuenta de costos de producción.
+      if (saldoDe('730505') !== -1500) throw new Error(`730505: ${saldoDe('730505')}`)
+      cuadra()
+      await p.goto(`${BASE}/productos/1`)
+      await visible(p, 'Costo real del último lote')
+      await p.getByText(/^\$\s?590$/).first().waitFor()
+    })
+
+    await verificar('ui:inv-06 el costo del insumo se actualiza solo con cada compra y la receta lo usa', async () => {
+      const referencia = () => db.insumo_costos.find((k) => k.insumo_id === insumo('Leche').id)
+      if (referencia()?.costo_unitario !== 4 || referencia().estado_dato !== 'confirmado') throw new Error(JSON.stringify(referencia()))
+      await comprar([['Leche', 1, 5000]])
+      if (referencia().costo_unitario !== 5) throw new Error(JSON.stringify(referencia()))
+      await p.goto(`${BASE}/productos?vista=insumos`)
+      await p.getByRole('button', { name: /^Leche(?! condensada)/ }).getByText(/^\$\s?5 \/ mililitro$/).waitFor()
+      await p.getByRole('button', { name: /^Leche(?! condensada)/ }).click()
+      await visible(p, /Es el de la última compra: \$\s?5\.000 por litro/)
+      await visible(p, /Se actualiza solo con cada compra\./)
+      const campo = p.getByLabel('Costo por mililitro')
+      let costo = ''
+      for (let k = 0; k < 30 && !/^5(,0+)?$/.test(costo); k++) {
+        costo = await campo.inputValue()
+        if (!/^5(,0+)?$/.test(costo)) await p.waitForTimeout(100)
+      }
+      if (!/^5(,0+)?$/.test(costo) || !(await campo.isDisabled())) throw new Error(`costo "${costo}"`)
+      if (await p.getByRole('button', { name: 'Usar este costo' }).count()) throw new Error('sigue pidiendo decidir el costo')
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/57-costo-insumo-automatico-escritorio.png` })
+      await p.keyboard.press('Escape')
+      // La receta del Envuelto, ya con sus valores confirmados: 100 ml de leche a $ 5, una hoja de $ 40 y la hechura de $ 500.
+      for (const l of db.receta_lineas.filter((x) => x.receta_id === 1 && x.cantidad != null)) l.base_valor = 'desde_insumo'
+      await p.goto(`${BASE}/productos/1`)
+      await p.getByText(/^(≈\s?)?\$\s?1\.040$/).first().waitFor()
+    })
+    await verificar('ui:inv-06 un insumo que nunca se ha comprado sí deja escribir su costo', async () => {
+      await p.goto(`${BASE}/productos?vista=insumos`)
+      await p.getByRole('button', { name: /^Cream Cheese/ }).click()
+      const campo = p.getByLabel(/^Costo por /)
+      if (await campo.isDisabled()) throw new Error('no deja escribir el costo de un insumo sin compras')
+      await visible(p, 'Se actualiza solo con cada compra.')
+      await p.keyboard.press('Escape')
+    })
+
+    await verificar('ui:inv-07 avisa de lo que se vende por debajo de lo que cuesta, sin tocar la contabilidad', async () => {
+      await libroInventario()
+      const aviso = p.getByRole('region', { name: 'Se venden por debajo de lo que cuestan' })
+      await aviso.getByText('Ningún producto con costo conocido se vende por debajo de lo que cuesta.').waitFor()
+      // Lo que se está vendiendo es del lote de $ 860. Si un cliente lo paga a $ 800, se pierden $ 60 por unidad.
+      const comprobantes = db.comprobantes.length
+      db.reglas_precio.find((x) => x.id === 2).precio_unitario = 800
+      await libroInventario()
+      await aviso.getByText(/Envuelto/).waitFor()
+      await aviso.getByText(/^\$\s?860$/).waitFor()
+      await aviso.getByText(/^\$\s?800/).waitFor()
+      await aviso.getByText(/Restaurante Pargo Rojo · Pargo Rojo · cualquier cantidad/).waitFor()
+      await aviso.getByText(/^\$\s?60$/).waitFor()
+      await aviso.scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/58-se-vende-bajo-costo-escritorio.png` })
+      await p.goto(`${BASE}/productos/1`)
+      await visible(p, /Se vende por debajo de lo que cuesta: a \$\s?800 \(Restaurante Pargo Rojo\) se pierden \$\s?60 por unidad\./)
+      if (db.comprobantes.length !== comprobantes) throw new Error('el aviso generó comprobantes')
+      cuadra()
     })
     await contexto.close()
   }

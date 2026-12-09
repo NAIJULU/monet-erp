@@ -85,7 +85,12 @@ export function ListaMovimientos() {
                       ` · Compra #${m.compra_id}`
                     ))}
                 </p>
-                {m.motivo && <p className="text-sm text-muted-foreground">{m.motivo}</p>}
+                {m.motivo && (
+                  <p className="text-sm text-muted-foreground">
+                    {m.motivo}
+                    {m.clase_merma === 'accidente' && ' · Accidente'}
+                  </p>
+                )}
               </div>
               <span className={cn('shrink-0 font-semibold tabular-nums', m.cantidad < 0 ? 'text-destructive' : 'text-success')}>
                 {formatoCambio(m.cantidad, m.unidad)}
