@@ -1907,12 +1907,12 @@ try {
       await p.goto(`${BASE}/contabilidad`)
       await p.getByRole('tab', { name: 'Configuración' }).click()
       await p.getByRole('button', { name: 'A qué cuenta va cada cosa' }).click()
-      await visible(p, 'Inventario: insumos y empaques')
+      await visible(p, 'Inventario: insumos, empaques y producto terminado')
       await p.getByRole('combobox', { name: 'Cuenta de Ingredientes (general)' }).filter({ hasText: '140505' }).waitFor()
       await p.getByRole('combobox', { name: 'Cuenta de Empaques (general)' }).filter({ hasText: '145505' }).waitFor()
       await p.getByRole('button', { name: 'Reglas' }).click()
       await visible(p, 'Compra a proveedor')
-      await visible(p, 'La cuenta de inventario de lo comprado')
+      await visible(p, 'La cuenta del equipo, de la tarifa de retención o del inventario que se mueve')
     })
     await verificar('ui:com-01 la compra en escritorio', async () => {
       db.insumos.find((i) => i.nombre === 'Leche').unidad_base = 'ml'
@@ -2152,6 +2152,235 @@ try {
       await p.getByRole('button', { name: 'Revisar' }).click()
       await p.getByRole('alertdialog').getByText(/\$\s?1\.190\.000 · Efectivo/).waitFor()
       if (await p.getByRole('group', { name: 'Retención' }).count()) throw new Error('propone retención con el régimen por definir')
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Contabilidad, fase 4a: inventario valorizado por capas y costos
+  // =========================================================================
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    const PROVEEDOR = 'Lácteos del Valle'
+    // La receta del Envuelto con cantidades: 10 unidades gastan 1 litro de leche y 10 hojas,
+    // y la hechura vale $ 500 por helado cuando la hace otra persona.
+    const insumo = (nombre) => db.insumos.find((i) => i.nombre === nombre)
+    insumo('Leche').unidad_base = 'ml'
+    insumo('Hojas').unidad_base = 'und'
+    db.recetas.find((r) => r.id === 1).rendimiento_cantidad = 10
+    const deLaReceta = { Leche: { cantidad: 1000, unidad: 'ml' }, Hojas: { cantidad: 10, unidad: 'und' }, 'Hechura de cucuruchos': { base_valor: 'por_helado' } }
+    db.receta_lineas = db.receta_lineas.filter((l) => l.receta_id !== 1 || db.insumos.find((i) => i.id === l.insumo_id).nombre in deLaReceta)
+    for (const l of db.receta_lineas.filter((x) => x.receta_id === 1)) Object.assign(l, deLaReceta[db.insumos.find((i) => i.id === l.insumo_id).nombre])
+
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const capasDe = (nombre) => db.inventario_capas.filter((c) => c.insumo_id === insumo(nombre).id).sort((a, b) => a.id - b.id)
+    const valorCapas = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.inventario_capas.filter((c) => c.cuenta_id === id).reduce((t, c) => t + c.costo_saldo, 0)
+    }
+    // Lo que vale el inventario por capas es lo que dicen los libros, cuenta por cuenta.
+    const cuadra = () => {
+      for (const codigo of ['140505', '145505', '143005']) {
+        if (Math.abs(valorCapas(codigo) - saldoDe(codigo)) > 0.001) throw new Error(`${codigo}: capas ${valorCapas(codigo)} y libros ${saldoDe(codigo)}`)
+      }
+    }
+    const elegir = async (etiqueta, buscar, texto, opcion = texto) => {
+      await p.getByLabel(etiqueta, { exact: true }).last().click()
+      await p.getByPlaceholder(buscar).fill(texto)
+      await p.getByRole('option', { name: opcion }).click()
+    }
+    const comprar = async (items, fecha = null) => {
+      await p.goto(`${BASE}/compras/nueva`)
+      if (db.terceros.some((t) => t.nombre === PROVEEDOR)) {
+        await elegir('Proveedor', 'Buscar proveedor', 'Lácteos', PROVEEDOR)
+      } else {
+        await elegir('Proveedor', 'Buscar proveedor', PROVEEDOR, `Crear «${PROVEEDOR}»`)
+        await p.getByRole('dialog').getByLabel('Número', { exact: true }).fill('900123456')
+        await p.getByRole('button', { name: 'Guardar proveedor' }).click()
+        await visible(p, `Proveedor guardado: ${PROVEEDOR}.`)
+      }
+      if (fecha) await p.getByLabel('Fecha', { exact: true }).fill(fecha)
+      for (const [k, [nombre, cantidad, valor]] of items.entries()) {
+        if (k) await p.getByRole('button', { name: 'Agregar ingrediente o empaque' }).click()
+        await elegir('Qué', 'Buscar ingrediente o empaque', nombre, new RegExp(`^${nombre}(?! condensada)`))
+        await p.getByLabel('Cantidad', { exact: true }).last().fill(String(cantidad))
+        await p.getByLabel('Valor pagado (con IVA)').last().fill(String(valor))
+      }
+      const antes = db.compras.length
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: /^Guardar/ }).click()
+      await p.waitForURL(`${BASE}/compras/${antes + 1}`)
+    }
+    const producir = async (unidades, quien) => {
+      await p.goto(`${BASE}/inventario`)
+      await p.getByRole('button', { name: 'Registrar producción' }).first().click()
+      await p.getByLabel('Producto').click()
+      await p.getByRole('listbox').getByRole('option', { name: /Envuelto/ }).click()
+      await p.getByLabel('Unidades producidas').fill(String(unidades))
+      await p.getByRole('radio', { name: quien }).click()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Registrar producción' }).click()
+      await visible(p, new RegExp(`Producción registrada: \\+${unidades} Envuelto`))
+    }
+    const abrirInsumo = async (nombre) => {
+      await p.goto(`${BASE}/productos?vista=insumos`)
+      await p.getByRole('button', { name: new RegExp(`^${nombre}(?! condensada)`) }).click()
+      const historial = p.getByRole('region', { name: 'Historial de costo' })
+      await historial.waitFor()
+      return historial
+    }
+    const libroInventario = async () => {
+      await p.goto(`${BASE}/contabilidad?vista=libros&libro=inventario`)
+      await visible(p, 'Vale el inventario')
+    }
+
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('ui:inv-01 dos compras de leche a distinto precio y una producción: sale primero la más antigua', async () => {
+      await comprar([['Leche', 1, 3000], ['Hojas', 20, 800]], haceDias(2))
+      await comprar([['Leche', 1, 3600]])
+      await producir(15, /Otra persona/)
+      // 1.500 ml: los 1.000 de $ 3 y 500 de los de $ 3,60. 15 hojas de $ 40. Hechura: 15 × $ 500.
+      const [vieja, nueva] = capasDe('Leche')
+      if (vieja.saldo !== 0 || vieja.agotada_en !== haceDias(0) || nueva.saldo !== 500 || nueva.costo_saldo !== 1800) throw new Error(JSON.stringify([vieja, nueva]))
+      const lote = db.inventario_capas.find((c) => c.origen === 'produccion')
+      if (lote.costo_total !== 12900 || lote.estimado || lote.incompleto) throw new Error(JSON.stringify(lote))
+      if (!db.comprobantes.some((c) => c.tipo === 'PR' && c.origen_tabla === 'producciones')) throw new Error('falta el comprobante de producción')
+      if (saldoDe('140505') !== 1800 || saldoDe('145505') !== 200 || saldoDe('143005') !== 12900 || saldoDe('710505') !== 0 || saldoDe('740505') !== -7500) {
+        throw new Error(`saldos ${saldoDe('140505')} ${saldoDe('145505')} ${saldoDe('143005')} ${saldoDe('710505')} ${saldoDe('740505')}`)
+      }
+      cuadra()
+    })
+    await verificar('ui:inv-01 el insumo muestra su historial de costo: cuál se acabó y cuál está en uso', async () => {
+      const historial = await abrirInsumo('Leche')
+      await historial.getByText('Se gasta primero lo más antiguo.').waitFor()
+      await historial.getByText(/^\$\s?3 por ml$/).waitFor()
+      await historial.getByText(new RegExp(`Comprado el .* a ${PROVEEDOR} · se acabó el `)).waitFor()
+      await historial.getByText(/^\$\s?3,60? por ml/).waitFor()
+      await historial.getByText('En uso', { exact: true }).waitFor()
+      await historial.getByText(/en uso · quedan 500 ml/).waitFor()
+      await historial.scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/50-historial-costo-insumo-escritorio.png` })
+    })
+    await verificar('ui:inv-01 el producto muestra el costo real del último lote junto al de la receta', async () => {
+      await p.goto(`${BASE}/productos/1`)
+      await visible(p, 'Costo real del último lote')
+      // $ 12.900 entre 15 unidades.
+      await p.getByText(/^\$\s?860$/).first().waitFor()
+      await visible(p, /Por unidad, con lo que de verdad costaron los insumos del lote/)
+      await noVisible(p, 'Es estimado: se hizo con insumos que no tenían compra registrada.')
+      const historial = p.getByRole('region', { name: 'Historial de costo' })
+      await historial.getByText(/Producido el .* · en uso · está completa/).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/51-costo-real-producto-escritorio.png`, fullPage: true })
+    })
+
+    await verificar('ui:inv-02 al entregar un pedido sale el costo de lo vendido en su propio comprobante', async () => {
+      await p.goto(`${BASE}/pedidos`)
+      await p.getByRole('link', { name: 'Nuevo pedido' }).first().click()
+      await p.getByLabel('Cliente', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Restaurante Pargo Rojo' }).click()
+      await p.getByLabel('Unidades de Envuelto · Unidad').fill('10')
+      await p.getByRole('button', { name: 'Revisar pedido' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Crear pedido' }).click()
+      await p.waitForURL(/\/pedidos\/1$/)
+      await p.getByRole('button', { name: 'Otro estado' }).click()
+      await p.getByRole('menuitem', { name: 'Entregado' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Pedido #1: entregado.')
+      // 10 unidades del lote de $ 860: el costo va aparte del ingreso de la venta.
+      const costo = db.comprobantes.filter((c) => c.tipo === 'IN' && c.origen_tabla === 'movimientos_inventario')
+      if (costo.length !== 1) throw new Error(`comprobantes de inventario: ${costo.length}`)
+      if (saldoDe('612001') !== 8600 || saldoDe('143005') !== 4300) throw new Error(`saldos ${saldoDe('612001')} ${saldoDe('143005')}`)
+      cuadra()
+    })
+    await verificar('ui:inv-02 Contabilidad › Libros › Inventario: lo que vale el inventario cuadra con los libros', async () => {
+      await libroInventario()
+      const tabla = p.getByRole('table').first()
+      for (const [codigo, valor] of [['140505', '1.800'], ['145505', '200'], ['143005', '4.300']]) {
+        const fila = tabla.getByRole('row', { name: new RegExp(codigo) })
+        await fila.getByText('Cuadra', { exact: true }).waitFor()
+        if ((await fila.getByText(new RegExp(`^\\$\\s?${valor.replace('.', '\\.')}$`)).count()) !== 2) throw new Error(`${codigo} no muestra ${valor} en capas y en libros`)
+      }
+      await noVisible(p, 'Por revisar')
+      await noVisible(p, 'Se gastó más de lo que había entrado')
+      // El kardex del producto: entra el lote y sale la venta, con su valor.
+      await p.getByLabel('Insumo o producto').click()
+      await p.getByRole('listbox').getByRole('option', { name: /Envuelto/ }).click()
+      const kardex = p.getByRole('table').last()
+      await kardex.getByText(/\$\s?12\.900/).first().waitFor()
+      await kardex.getByText(/\$\s?4\.300/).first().waitFor()
+      await p.getByRole('button', { name: 'Descargar movimientos' }).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/52-libro-inventario-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:inv-02 Informes › Inventario muestra el inventario valorizado a una fecha', async () => {
+      await p.goto(`${BASE}/informes?vista=inventario`)
+      await visible(p, 'Valor del inventario')
+      // Leche $ 1.800 + hojas $ 200 + 5 envueltos $ 4.300.
+      await p.getByText(/^\$\s?6\.300$/).first().waitFor()
+      await p.getByText(/^\$\s?2\.000$/).first().waitFor()
+      await p.getByRole('button', { name: 'Descargar inventario' }).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/53-informe-inventario-valorizado-escritorio.png`, fullPage: true })
+      // Antes de las compras no había nada.
+      await p.getByLabel('Inventario al').fill(haceDias(3))
+      await visible(p, 'No había inventario con costo en esa fecha.')
+    })
+
+    await verificar('ui:inv-03 producir con más de lo que hay no se bloquea: el faltante queda con costo estimado', async () => {
+      // Quedan 500 ml de leche y 5 hojas; 10 envueltos piden 1.000 ml y 10 hojas.
+      await producir(10, /La dueña/)
+      const descubiertos = db.inventario_capas.filter((c) => c.origen === 'descubierto').map((c) => [db.insumos.find((i) => i.id === c.insumo_id).nombre, c.saldo, c.costo_saldo])
+      if (JSON.stringify(descubiertos) !== JSON.stringify([['Leche', -500, -1800], ['Hojas', -5, -200]])) throw new Error(JSON.stringify(descubiertos))
+      // El lote vale lo gastado: $ 1.800 + $ 1.800 estimados de leche y $ 200 + $ 200 estimados de hojas.
+      const lote = db.inventario_capas.filter((c) => c.origen === 'produccion').at(-1)
+      if (lote.costo_total !== 4000 || !lote.estimado) throw new Error(JSON.stringify(lote))
+      cuadra()
+      await libroInventario()
+      const faltantes = p.getByRole('region', { name: 'Se gastó más de lo que había entrado' })
+      await faltantes.getByText('Leche', { exact: true }).waitFor()
+      await faltantes.getByText('Hojas', { exact: true }).waitFor()
+      await faltantes.getByText(/^[-−]500 ml$/).waitFor()
+      await noVisible(p, 'Por revisar')
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/54-inventario-estimado-escritorio.png`, fullPage: true })
+      await p.goto(`${BASE}/productos/1`)
+      await visible(p, 'Es estimado: se hizo con insumos que no tenían compra registrada.')
+      await p.getByText(/≈\s?\$\s?400$/).first().waitFor()
+    })
+    await verificar('ui:inv-03 al llegar la compra se cubre el faltante y la diferencia de costo se ajusta sola', async () => {
+      // La leche que faltaba se estimó a $ 3,60 y llegó a $ 4: 500 ml × $ 0,40 = $ 200 de ajuste.
+      await comprar([['Leche', 1, 4000]])
+      const [ajuste] = db.inventario_regularizaciones
+      if (db.inventario_regularizaciones.length !== 1 || ajuste.cantidad !== 500 || ajuste.costo_estimado !== 1800 || ajuste.costo_real !== 2000) {
+        throw new Error(JSON.stringify(db.inventario_regularizaciones))
+      }
+      if (!db.comprobantes.some((c) => c.tipo === 'IN' && c.origen_tabla === 'inventario_regularizaciones')) throw new Error('falta el comprobante del ajuste')
+      if (saldoDe('612099') !== 200 || saldoDe('140505') !== 2000) throw new Error(`saldos ${saldoDe('612099')} ${saldoDe('140505')}`)
+      cuadra()
+      const historial = await abrirInsumo('Leche')
+      await historial.getByText(/^\$\s?4 por ml/).waitFor()
+      await historial.getByText(/en uso · quedan 500 ml/).waitFor()
+      if (await historial.getByText('Sin costo real todavía').count()) throw new Error('la leche sigue en descubierto')
+      await libroInventario()
+      const faltantes = p.getByRole('region', { name: 'Se gastó más de lo que había entrado' })
+      await faltantes.getByText('Hojas', { exact: true }).waitFor()
+      if (await faltantes.getByText('Leche', { exact: true }).count()) throw new Error('la leche sigue en la lista de faltantes')
+      await noVisible(p, 'Por revisar')
+    })
+    await verificar('ui:inv-03 el ajuste queda como comprobante con su nombre y nada por contabilizar', async () => {
+      const pendientes = db.cola_contable.filter((i) => i.estado !== 'contabilizado')
+      if (pendientes.length) throw new Error(JSON.stringify(pendientes))
+      await p.goto(`${BASE}/contabilidad?vista=comprobantes`)
+      await p.getByText(/Ajuste de costo de Leche/).first().click()
+      await visible(p, /Inventario · ajuste de costo #1/)
+      await visible(p, '612099 Ajustes de costo de inventario')
     })
     await contexto.close()
   }

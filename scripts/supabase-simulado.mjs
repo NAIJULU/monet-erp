@@ -36,7 +36,9 @@ const CUENTAS = [
   ['1', 'Activo', 'debito'], ['2', 'Pasivo', 'credito'], ['3', 'Patrimonio', 'credito'], ['4', 'Ingresos', 'credito'],
   ['5', 'Gastos', 'debito'], ['6', 'Costo de ventas', 'debito'], ['7', 'Costos de producción', 'debito'],
   ['110505', 'Caja general', 'debito'], ['111005', 'Banco', 'debito'], ['130505', 'Clientes', 'debito', true],
-  ['140505', 'Materias primas', 'debito'], ['145505', 'Empaques y materiales', 'debito'],
+  ['140505', 'Materias primas', 'debito'], ['145505', 'Empaques y materiales', 'debito'], ['143005', 'Productos terminados', 'debito'],
+  ['612001', 'Costo de helados envueltos', 'debito'], ['612002', 'Costo de quesadillos', 'debito'], ['612095', 'Mermas de producto', 'debito'],
+  ['612099', 'Ajustes de costo de inventario', 'debito'], ['710505', 'Materia prima', 'debito'],
   ['220505', 'Proveedores nacionales', 'credito', true],
   ['310505', 'Capital suscrito y pagado', 'credito', true],
   ['412001', 'Venta de helados envueltos', 'credito'], ['412002', 'Venta de quesadillos', 'credito'], ['429505', 'Ingresos diversos', 'credito'],
@@ -99,8 +101,8 @@ function datosIniciales() {
     periodo: 'pedido', estado: 'activa', aplica_automaticamente: true, ...o })
   return {
     productos: [
-      { id: 1, nombre: 'Envuelto', descripcion: 'Envuelto de helado de arequipe.', activo: true, cuenta_ingreso_id: idCuenta('412001') },
-      { id: 2, nombre: 'Quesadillo', descripcion: 'Paleta de quesadillo. Costos aproximados.', activo: true, cuenta_ingreso_id: idCuenta('412002') },
+      { id: 1, nombre: 'Envuelto', descripcion: 'Envuelto de helado de arequipe.', activo: true, cuenta_ingreso_id: idCuenta('412001'), cuenta_costo_id: idCuenta('612001') },
+      { id: 2, nombre: 'Quesadillo', descripcion: 'Paleta de quesadillo. Costos aproximados.', activo: true, cuenta_ingreso_id: idCuenta('412002'), cuenta_costo_id: idCuenta('612002') },
     ],
     presentaciones: [
       { id: 1, producto_id: 1, nombre: 'Unidad', unidad_venta: 'unidad', activo: true, stock_minimo: null },
@@ -139,6 +141,10 @@ function datosIniciales() {
     pedido_historial: [],
     movimientos_inventario: [],
     producciones: [],
+    // --- Inventario valorizado (fase 4a) ---
+    inventario_capas: [],
+    inventario_consumos: [],
+    inventario_regularizaciones: [],
     movimientos_financieros: [],
     eventos: [],
     evento_productos: [],
@@ -166,9 +172,9 @@ function datosIniciales() {
       { id: 2, nombre: 'Banco', tipo: 'banco', cuenta_id: idCuenta('111005'), orden: 20, activo: true },
     ],
     ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, fondo_caja: 0,
-      cuenta_inventario_insumos_id: idCuenta('140505'), cuenta_inventario_empaques_id: idCuenta('145505'), cuenta_activos_id: idCuenta('152005') }],
+      cuenta_inventario_insumos_id: idCuenta('140505'), cuenta_inventario_empaques_id: idCuenta('145505'), cuenta_inventario_productos_id: idCuenta('143005'), cuenta_activos_id: idCuenta('152005') }],
     periodos_contables: [],
-    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
+    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO', 'PR', 'IN'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
     eventos_contables: [
       ['gasto', 'Gasto', 'Un gasto registrado en Finanzas.', 'CE'], ['ingreso', 'Otro ingreso', 'Un ingreso que no es venta.', 'RC'],
       ['cobro_pedido', 'Pago de un pedido', 'El cliente paga lo que debía.', 'RC'], ['aporte_capital', 'Aporte de capital', 'Un socio pone plata en la empresa.', 'RC'],
@@ -178,6 +184,12 @@ function datosIniciales() {
       ['faltante_caja', 'Faltante de caja', 'Al contar la caja hay menos plata de la registrada.', 'AJ'],
       ['compra', 'Compra a proveedor', 'Lo comprado entra al inventario o al gasto y se le debe al proveedor.', 'CO'],
       ['pago_compra', 'Pago de una compra', 'Se le paga al proveedor lo que se le debía.', 'CE'],
+      ['produccion', 'Producción', 'Se produce un lote: salen los insumos y entra el producto terminado con su costo.', 'PR'],
+      ['costo_venta', 'Costo de lo vendido', 'Sale del inventario el producto que se vendió, al costo de su capa más antigua.', 'IN'],
+      ['merma_inventario', 'Merma', 'Producto o insumo que se dañó o se perdió.', 'IN'],
+      ['faltante_inventario', 'Faltante de inventario', 'Al contar hay menos de lo que decía el inventario.', 'IN'],
+      ['sobrante_inventario', 'Sobrante de inventario', 'Al contar hay más de lo que decía el inventario, o entra algo sin compra.', 'IN'],
+      ['ajuste_costo_inventario', 'Ajuste de costo de inventario', 'Diferencia entre un costo estimado y el real.', 'IN'],
     ].map(([codigo, nombre, descripcion, tipo_comprobante], i) => ({ codigo, nombre, descripcion, tipo_comprobante, orden: (i + 1) * 10 })),
     reglas_contables: [
       regla(1, 'gasto', 10, 'debito', 'categoria'), regla(2, 'gasto', 20, 'credito', 'tesoreria'),
@@ -193,6 +205,17 @@ function datosIniciales() {
       regla(20, 'pago_compra', 10, 'debito', 'fija', '220505', true), regla(21, 'pago_compra', 20, 'credito', 'tesoreria'),
       regla(22, 'compra', 12, 'debito', 'cuenta_del_item', null, false, 'activo'), regla(23, 'compra', 25, 'debito', 'fija', '240810', false, 'iva_descontable'),
       regla(24, 'compra', 27, 'debito', 'fija', '531520', false, 'retencion_asumida'), regla(25, 'compra', 35, 'credito', 'cuenta_del_item', null, true, 'retencion'),
+      // Inventario valorizado (fase 4a)
+      regla(26, 'produccion', 10, 'debito', 'fija', '710505', false, 'insumo'), regla(27, 'produccion', 20, 'credito', 'cuenta_del_item', null, false, 'insumo'),
+      regla(28, 'produccion', 30, 'debito', 'cuenta_del_item', null, false, 'lote'), regla(29, 'produccion', 40, 'credito', 'fija', '710505', false, 'materiales'),
+      regla(30, 'produccion', 50, 'credito', 'fija', '740505', false, 'servicios'),
+      regla(31, 'costo_venta', 10, 'debito', 'producto_costo', null, false, 'costo'), regla(32, 'costo_venta', 20, 'credito', 'cuenta_del_item', null, false, 'salida'),
+      regla(33, 'costo_venta', 30, 'debito', 'cuenta_del_item', null, false, 'entrada'), regla(34, 'costo_venta', 40, 'credito', 'producto_costo', null, false, 'costo_devuelto'),
+      regla(35, 'merma_inventario', 10, 'debito', 'fija', '612095', false, 'costo'), regla(36, 'merma_inventario', 20, 'credito', 'cuenta_del_item', null, false, 'salida'),
+      regla(37, 'faltante_inventario', 10, 'debito', 'fija', '539595', false, 'costo'), regla(38, 'faltante_inventario', 20, 'credito', 'cuenta_del_item', null, false, 'salida'),
+      regla(39, 'sobrante_inventario', 10, 'debito', 'cuenta_del_item', null, false, 'entrada'), regla(40, 'sobrante_inventario', 20, 'credito', 'fija', '429505', false, 'valor'),
+      regla(41, 'ajuste_costo_inventario', 10, 'debito', 'fija', '612099', false, 'mas'), regla(42, 'ajuste_costo_inventario', 20, 'credito', 'cuenta_del_item', null, false, 'mas'),
+      regla(43, 'ajuste_costo_inventario', 30, 'debito', 'cuenta_del_item', null, false, 'menos'), regla(44, 'ajuste_costo_inventario', 40, 'credito', 'fija', '612099', false, 'menos'),
     ],
     traslados_tesoreria: [],
     arqueos_caja: [],
@@ -452,12 +475,15 @@ export async function simularSupabase(contexto) {
     movimientos_financieros: contabilizarMovimiento, evento_ventas: contabilizarVentaFeria,
     traslados_tesoreria: contabilizarTraslado, arqueos_caja: contabilizarArqueo,
     compras: contabilizarCompra, compra_pagos: contabilizarPagoCompra,
+    producciones: contabilizarProduccion, movimientos_inventario: contabilizarMovimientoInventario,
+    inventario_regularizaciones: contabilizarRegularizacion,
   }
   // Igual que privado.procesar_cola_item: nunca rechaza la operación; deja el motivo.
   function procesarItem(item) {
     try {
       item.comprobante_id = CONTABILIZAR[item.origen_tabla](db[item.origen_tabla].find((x) => x.id === item.origen_id))
-      Object.assign(item, { estado: 'contabilizado', motivo: null })
+      // Sin valor no hay comprobante: en la base queda "omitido"; aquí se quita de la cola.
+      Object.assign(item, { estado: item.comprobante_id === null ? 'omitido' : 'contabilizado', motivo: null })
     } catch (e) {
       Object.assign(item, { estado: 'error', motivo: e.message })
     }
@@ -468,7 +494,9 @@ export async function simularSupabase(contexto) {
     const item = { id: sigId('cola_contable'), evento, origen_tabla: tabla, origen_id: id, accion: 'contabilizar', resumen, estado: 'pendiente', motivo: null,
       comprobante_id: null, creado_en: ahora() }
     db.cola_contable.push(item)
-    return procesarItem(item)
+    procesarItem(item)
+    if (item.estado === 'omitido') db.cola_contable = db.cola_contable.filter((i) => i !== item)
+    return item
   }
   const encolar = (m) => encolarHecho(m.tipo === 'gasto' ? 'gasto' : m.pedido_id ? 'cobro_pedido' : 'ingreso', 'movimientos_financieros', m.id, m.concepto, m.fecha)
   const encolarVenta = (v) => (v.total > 0 ? encolarHecho('venta_feria', 'evento_ventas', v.id, `Venta en feria #${v.evento_id}`, fechaBogota(v.vendido_en)) : null)
@@ -710,6 +738,7 @@ export async function simularSupabase(contexto) {
   function procesarCola() {
     const pendientes = db.cola_contable.filter((i) => i.estado !== 'contabilizado')
     pendientes.forEach(procesarItem)
+    db.cola_contable = db.cola_contable.filter((i) => i.estado !== 'omitido')
     return { contabilizados: pendientes.filter((i) => i.estado === 'contabilizado').length, con_error: pendientes.filter((i) => i.estado === 'error').length }
   }
   const lineasConFecha = () => db.comprobante_lineas.map((l) => ({ ...l, comprobante: db.comprobantes.find((c) => c.id === l.comprobante_id) }))
@@ -743,6 +772,8 @@ export async function simularSupabase(contexto) {
     const m = { id: sigId('movimientos_inventario'), fecha: hoy(), insumo_id: null, presentacion_id: null, motivo: null, produccion_id: null,
       pedido_id: null, compra_id: null, client_uuid: null, creado_en: ahora(), ...f }
     db.movimientos_inventario.push(m)
+    // La producción y la compra se valorizan cuando ya está todo lo que necesitan.
+    if (!['produccion', 'consumo_produccion'].includes(m.tipo) && !(m.tipo === 'entrada' && m.compra_id)) valorizar(m)
     return m
   }
   const FACTOR = { g: ['m', 1], kg: ['m', 1000], ml: ['v', 1], l: ['v', 1000], und: ['u', 1] }
@@ -762,6 +793,344 @@ export async function simularSupabase(contexto) {
     })
   }
   const existencia = (campo, id) => db.movimientos_inventario.filter((m) => m[campo] === id).reduce((s, m) => s + m.cantidad, 0)
+
+  // --- Inventario valorizado (fase 4a) --------------------------------------
+  // Espejo de …_cont_f4_capas.sql, sin concurrencia ni "pendientes": cada entrada
+  // con costo es una capa y lo que sale gasta primero la más antigua (PEPS).
+  const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100
+  const r4 = (n) => Math.round(n * 10000) / 10000
+  let capasSinContabilizar = false
+  const esDelItem = (insumoId, presentacionId) => (c) => (c.insumo_id ?? null) === (insumoId ?? null) && (c.presentacion_id ?? null) === (presentacionId ?? null)
+  const porFechaId = (a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id
+  function nombreItem(insumoId, presentacionId) {
+    if (insumoId != null) return db.insumos.find((i) => i.id === insumoId)?.nombre ?? '?'
+    const pr = db.presentaciones.find((x) => x.id === presentacionId)
+    const prod = db.productos.find((x) => x.id === pr?.producto_id)
+    if (!prod) return '?'
+    return prod.nombre + (db.presentaciones.filter((x) => x.producto_id === prod.id).length > 1 ? ` · ${pr.nombre}` : '')
+  }
+  const cuentaInventarioItem = (insumoId) =>
+    insumoId != null ? cuentaInventario(db.insumos.find((i) => i.id === insumoId)) : db.ajustes_contables[0].cuenta_inventario_productos_id
+  // Igual que privado.ultimo_costo: la última capa con costo; si no, el de referencia; si no, cero.
+  function ultimoCosto(insumoId, presentacionId) {
+    const c = db.inventario_capas.filter(esDelItem(insumoId, presentacionId))
+      .filter((x) => x.origen !== 'descubierto' && x.cantidad > 0 && x.costo_total > 0).sort(porFechaId).at(-1)
+    return c ? c.costo_total / c.cantidad : (db.insumo_costos.find((k) => k.insumo_id === insumoId)?.costo_unitario ?? 0)
+  }
+  // Igual que privado.evento_de_movimiento.
+  function eventoDeMovimiento(m) {
+    if (['produccion', 'consumo_produccion'].includes(m.tipo)) return null
+    if (m.compra_id) return m.tipo === 'ajuste' ? 'ajuste_costo_inventario' : null
+    if (m.tipo === 'venta') return 'costo_venta'
+    if (m.tipo === 'merma') return 'merma_inventario'
+    if (m.cantidad < 0) return 'faltante_inventario'
+    if (m.tipo === 'ajuste' && (m.pedido_id || m.evento_venta_id)) return 'costo_venta'
+    return 'sobrante_inventario'
+  }
+  const encolarInventario = (evento, tabla, id, resumen, fecha) => {
+    if (evento && !capasSinContabilizar) encolarHecho(evento, tabla, id, resumen, fecha)
+  }
+  const anotarConsumo = (f) => db.inventario_consumos.push({ id: sigId('inventario_consumos'), movimiento_id: null, revierte_consumo_id: null, regularizacion_id: null, ...f })
+  // Igual que privado.crear_capa: si había descubierto, la capa lo cubre y anota la diferencia de costo.
+  function crearCapa({ insumo_id = null, presentacion_id = null, fecha, origen, cantidad, costo_total, estimado = false, incompleto = false,
+    movimiento_id = null, compra_linea_id = null, produccion_id = null }) {
+    const capa = { id: sigId('inventario_capas'), insumo_id, presentacion_id, fecha, origen, cuenta_id: cuentaInventarioItem(insumo_id), movimiento_id,
+      compra_linea_id, produccion_id, cantidad, saldo: cantidad, costo_total: r2(costo_total), costo_saldo: r2(costo_total), estimado, incompleto, agotada_en: null }
+    db.inventario_capas.push(capa)
+    const d = db.inventario_capas.find((c) => c.origen === 'descubierto' && c.saldo < 0 && esDelItem(insumo_id, presentacion_id)(c))
+    if (!d) return capa
+    const q = Math.min(-d.saldo, capa.cantidad)
+    const real = q === capa.cantidad ? capa.costo_total : r2((capa.costo_total * q) / capa.cantidad)
+    const antes = q === -d.saldo ? -d.costo_saldo : r2((-d.costo_saldo * q) / -d.saldo)
+    const reg = { id: sigId('inventario_regularizaciones'), fecha, capa_descubierto_id: d.id, capa_id: capa.id, cantidad: q, costo_estimado: antes, costo_real: real }
+    db.inventario_regularizaciones.push(reg)
+    Object.assign(capa, { saldo: r4(capa.saldo - q), costo_saldo: r2(capa.costo_saldo - real) })
+    if (capa.saldo === 0) capa.agotada_en = fecha
+    Object.assign(d, { saldo: r4(d.saldo + q), costo_saldo: r2(d.costo_saldo + antes) })
+    anotarConsumo({ capa_id: capa.id, fecha, cantidad: q, costo: real, regularizacion_id: reg.id })
+    anotarConsumo({ capa_id: d.id, fecha, cantidad: -q, costo: -antes, regularizacion_id: reg.id })
+    if (real !== antes) encolarInventario('ajuste_costo_inventario', 'inventario_regularizaciones', reg.id, `Ajuste de costo de ${nombreItem(insumo_id, presentacion_id)}`, fecha)
+    return capa
+  }
+  // Igual que privado.consumir_capas: la preferida primero, después de la más antigua a la más nueva; lo que falte, al descubierto.
+  function consumirCapas(insumoId, presentacionId, cantidad, movimientoId, fecha, preferida = null) {
+    let resta = cantidad
+    let total = 0
+    const capas = db.inventario_capas.filter(esDelItem(insumoId, presentacionId)).filter((c) => c.origen !== 'descubierto' && c.saldo > 0)
+      .sort((a, b) => (b.id === preferida) - (a.id === preferida) || porFechaId(a, b))
+    for (const c of capas) {
+      if (resta <= 0) break
+      const q = Math.min(c.saldo, resta)
+      const costo = q === c.saldo ? c.costo_saldo : r2((c.costo_saldo * q) / c.saldo)
+      Object.assign(c, { saldo: r4(c.saldo - q), costo_saldo: r2(c.costo_saldo - costo) })
+      if (c.saldo === 0) c.agotada_en = fecha > c.fecha ? fecha : c.fecha
+      anotarConsumo({ capa_id: c.id, movimiento_id: movimientoId, fecha, cantidad: q, costo })
+      total = r2(total + costo)
+      resta = r4(resta - q)
+    }
+    if (resta > 0) {
+      const costo = r2(resta * ultimoCosto(insumoId, presentacionId))
+      let d = db.inventario_capas.find((c) => c.origen === 'descubierto' && esDelItem(insumoId, presentacionId)(c))
+      if (!d) {
+        d = { id: sigId('inventario_capas'), insumo_id: insumoId ?? null, presentacion_id: presentacionId ?? null, fecha, origen: 'descubierto',
+          cuenta_id: cuentaInventarioItem(insumoId), movimiento_id: null, compra_linea_id: null, produccion_id: null, cantidad: 0, saldo: 0,
+          costo_total: 0, costo_saldo: 0, estimado: true, incompleto: false, agotada_en: null }
+        db.inventario_capas.push(d)
+      }
+      Object.assign(d, { saldo: r4(d.saldo - resta), costo_saldo: r2(d.costo_saldo - costo) })
+      anotarConsumo({ capa_id: d.id, movimiento_id: movimientoId, fecha, cantidad: resta, costo })
+      total = r2(total + costo)
+    }
+    return total
+  }
+  // Igual que privado.linea_de_anulacion: el k-ésimo ajuste de la compra deshace su k-ésimo renglón de insumo.
+  function lineaDeAnulacion(m) {
+    const k = db.movimientos_inventario.filter((a) => a.compra_id === m.compra_id && a.tipo === 'ajuste' && a.id <= m.id).length
+    const l = db.compra_lineas.filter((x) => x.compra_id === m.compra_id && x.destino === 'insumo').sort((a, b) => a.orden - b.orden || a.id - b.id)[k - 1]
+    return l && l.insumo_id === m.insumo_id ? l : null
+  }
+  // Igual que privado.valorizar: decide cómo se valoriza un movimiento (una sola vez).
+  function valorizar(m) {
+    if (m.tipo === 'consumo_produccion') return
+    if (db.inventario_capas.some((c) => c.movimiento_id === m.id) || db.inventario_consumos.some((x) => x.movimiento_id === m.id)) return
+    if (m.tipo === 'produccion') return valorizarProduccion(db.producciones.find((x) => x.id === m.produccion_id), m)
+    if (m.compra_id && m.tipo === 'entrada') {
+      const l = db.compra_lineas.find((x) => x.movimiento_inventario_id === m.id)
+      if (l) crearCapa({ insumo_id: l.insumo_id, fecha: m.fecha, origen: 'compra', cantidad: l.cantidad_base, costo_total: l.costo, movimiento_id: m.id, compra_linea_id: l.id })
+      return
+    }
+    if (m.compra_id) {
+      const l = lineaDeAnulacion(m)
+      const capa = db.inventario_capas.find((c) => l && c.compra_linea_id === l.id)
+      consumirCapas(m.insumo_id, null, -m.cantidad, m.id, m.fecha, capa?.id ?? null)
+      return encolarInventario('ajuste_costo_inventario', 'movimientos_inventario', m.id, m.motivo, m.fecha)
+    }
+    if (m.cantidad < 0) {
+      consumirCapas(m.insumo_id, m.presentacion_id, -m.cantidad, m.id, m.fecha)
+    } else if (m.tipo === 'ajuste' && (m.pedido_id || m.evento_venta_id)) {
+      // Pedido reabierto o venta de feria borrada: vuelve a las mismas capas, al mismo costo.
+      let resta = m.cantidad
+      const ventas = db.movimientos_inventario.filter((v) => v.tipo === 'venta' && v.presentacion_id === m.presentacion_id &&
+        ((m.pedido_id && v.pedido_id === m.pedido_id) || (m.evento_venta_id && v.evento_venta_id === m.evento_venta_id))).map((v) => v.id)
+      for (const s of db.inventario_consumos.filter((x) => ventas.includes(x.movimiento_id) && x.cantidad > 0).sort((a, b) => b.id - a.id)) {
+        if (resta <= 0) break
+        const devueltos = db.inventario_consumos.filter((x) => x.revierte_consumo_id === s.id)
+        const disponible = r4(s.cantidad + devueltos.reduce((t, x) => t + x.cantidad, 0))
+        const costoDisponible = r2(s.costo + devueltos.reduce((t, x) => t + x.costo, 0))
+        if (disponible <= 0) continue
+        const q = Math.min(disponible, resta)
+        const costo = q === disponible ? costoDisponible : r2((costoDisponible * q) / disponible)
+        const capa = db.inventario_capas.find((c) => c.id === s.capa_id)
+        Object.assign(capa, { saldo: r4(capa.saldo + q), costo_saldo: r2(capa.costo_saldo + costo), agotada_en: null })
+        anotarConsumo({ capa_id: capa.id, movimiento_id: m.id, fecha: m.fecha, cantidad: -q, costo: -costo, revierte_consumo_id: s.id })
+        resta = r4(resta - q)
+      }
+      if (resta > 0) {
+        crearCapa({ insumo_id: m.insumo_id, presentacion_id: m.presentacion_id, fecha: m.fecha, origen: 'ajuste', cantidad: resta,
+          costo_total: resta * ultimoCosto(m.insumo_id, m.presentacion_id), estimado: true, movimiento_id: m.id })
+      }
+    } else {
+      // Sobrante de un conteo o entrada suelta: entra al último costo conocido.
+      crearCapa({ insumo_id: m.insumo_id, presentacion_id: m.presentacion_id, fecha: m.fecha, origen: 'ajuste', cantidad: m.cantidad,
+        costo_total: m.cantidad * ultimoCosto(m.insumo_id, m.presentacion_id), estimado: true, movimiento_id: m.id })
+    }
+    encolarInventario(eventoDeMovimiento(m), 'movimientos_inventario', m.id, m.motivo ?? `${m.tipo} de ${nombreItem(m.insumo_id, m.presentacion_id)}`, m.fecha)
+  }
+  // Igual que privado.valorizar_produccion: el lote vale lo gastado más los procesos que hizo un tercero.
+  function valorizarProduccion(p, entrada) {
+    const consumos = db.movimientos_inventario.filter((m) => m.produccion_id === p.id && m.tipo === 'consumo_produccion').sort((a, b) => a.id - b.id)
+    let insumos = 0
+    for (const m of consumos) insumos = r2(insumos + consumirCapas(m.insumo_id, null, -m.cantidad, m.id, m.fecha))
+    const receta = db.recetas.find((r) => r.presentacion_id === p.presentacion_id)
+    let procesos = 0
+    let sinValor = false
+    if (p.procesos_por === 'delegados') {
+      for (const l of db.receta_lineas.filter((x) => x.receta_id === receta?.id && x.delegable && db.insumos.find((i) => i.id === x.insumo_id)?.tipo === 'proceso')) {
+        if (l.base_valor === 'por_helado' && l.valor_registrado != null) procesos += l.valor_registrado * p.cantidad
+        else if (l.base_valor === 'por_lote' && l.valor_registrado != null && receta.rendimiento_cantidad != null) procesos += (l.valor_registrado * p.cantidad) / receta.rendimiento_cantidad
+        else sinValor = true
+      }
+      procesos = r2(procesos)
+    }
+    const omitidos = planProduccion(p.presentacion_id, p.cantidad).filter((l) => l.motivo !== null && !l.motivo.startsWith('proceso')).length
+    const ids = consumos.map((m) => m.id)
+    const estimado = db.inventario_consumos.some((s) => ids.includes(s.movimiento_id) &&
+      db.inventario_capas.some((c) => c.id === s.capa_id && (c.estimado || c.origen === 'descubierto')))
+    crearCapa({ presentacion_id: p.presentacion_id, fecha: p.fecha, origen: 'produccion', cantidad: p.cantidad, costo_total: insumos + procesos, estimado,
+      incompleto: omitidos > 0 || sinValor || insumos + procesos === 0, movimiento_id: entrada.id, produccion_id: p.id })
+    encolarInventario('produccion', 'producciones', p.id, `Producción #${p.id} · ${nombreItem(null, p.presentacion_id)}`, p.fecha)
+  }
+  // Igual que privado.reconstruir_capas: se rehacen desde el libro de movimientos, sin contabilizar.
+  function reconstruirCapas() {
+    capasSinContabilizar = true
+    Object.assign(db, { inventario_capas: [], inventario_consumos: [], inventario_regularizaciones: [] })
+    for (const m of [...db.movimientos_inventario].sort(porFechaId)) valorizar(m)
+    capasSinContabilizar = false
+  }
+  // Junta las líneas de una misma cuenta y lado, y descarta las de valor cero.
+  function agruparLineas(lineas) {
+    const mapa = new Map()
+    for (const l of lineas) {
+      const lado = l.debito ? 'debito' : 'credito'
+      const valor = l.debito ?? l.credito ?? 0
+      if (!valor) continue
+      if (l.cuenta_id == null) throw new Error('Falta una cuenta de inventario. Asígnala en Contabilidad › A qué cuenta va cada cosa.')
+      const clave = `${l.cuenta_id}-${lado}`
+      mapa.set(clave, { cuenta_id: l.cuenta_id, [lado]: r2((mapa.get(clave)?.[lado] ?? 0) + valor) })
+    }
+    return [...mapa.values()]
+  }
+  const cuentaDeCapa = (capaId) => db.inventario_capas.find((c) => c.id === capaId).cuenta_id
+  // Igual que privado.armar_movimiento_inventario + las reglas de cada hecho.
+  function contabilizarMovimientoInventario(m) {
+    const evento = eventoDeMovimiento(m)
+    if (!evento) return null
+    const consumos = db.inventario_consumos.filter((s) => s.movimiento_id === m.id)
+    const salidas = consumos.filter((s) => s.cantidad > 0).map((s) => ({ cuenta_id: cuentaDeCapa(s.capa_id), valor: s.costo }))
+    const entradas = [
+      ...consumos.filter((s) => s.cantidad < 0).map((s) => ({ cuenta_id: cuentaDeCapa(s.capa_id), valor: -s.costo })),
+      ...db.inventario_capas.filter((c) => c.movimiento_id === m.id).map((c) => ({ cuenta_id: c.cuenta_id, valor: c.costo_total })),
+    ]
+    const sale = r2(salidas.reduce((t, x) => t + x.valor, 0))
+    const entra = r2(entradas.reduce((t, x) => t + x.valor, 0))
+    const nombre = nombreItem(m.insumo_id, m.presentacion_id)
+    let lineas = []
+    if (evento === 'ajuste_costo_inventario') {
+      const costoLinea = lineaDeAnulacion(m)?.costo
+      if (costoLinea == null || sale === costoLinea) return null
+      const dif = r2(Math.abs(sale - costoLinea))
+      const inventario = cuentaInventarioItem(m.insumo_id)
+      const ajuste = cuentaPorCodigo('612099').id
+      lineas = sale > costoLinea ? [{ cuenta_id: ajuste, debito: dif }, { cuenta_id: inventario, credito: dif }]
+        : [{ cuenta_id: inventario, debito: dif }, { cuenta_id: ajuste, credito: dif }]
+    } else if (evento === 'sobrante_inventario') {
+      if (entra === 0) return null
+      lineas = [...entradas.map((x) => ({ cuenta_id: x.cuenta_id, debito: x.valor })), { cuenta_id: cuentaPorCodigo('429505').id, credito: entra }]
+    } else {
+      if (sale === 0 && entra === 0) return null
+      let contra
+      if (evento === 'costo_venta') {
+        const prod = db.productos.find((x) => x.id === db.presentaciones.find((pr) => pr.id === m.presentacion_id)?.producto_id)
+        if (!prod?.cuenta_costo_id) throw new Error(`El producto «${prod?.nombre}» no tiene cuenta de costo de ventas. Asígnala en Contabilidad › A qué cuenta va cada cosa.`)
+        contra = prod.cuenta_costo_id
+      } else {
+        contra = cuentaPorCodigo(evento === 'merma_inventario' ? '612095' : '539595').id
+      }
+      if (sale > 0) lineas.push({ cuenta_id: contra, debito: sale }, ...salidas.map((x) => ({ cuenta_id: x.cuenta_id, credito: x.valor })))
+      if (entra > 0 && evento === 'costo_venta') lineas.push(...entradas.map((x) => ({ cuenta_id: x.cuenta_id, debito: x.valor })), { cuenta_id: contra, credito: entra })
+    }
+    lineas = agruparLineas(lineas)
+    if (lineas.length === 0) return null
+    return asentar('IN', m.fecha, `${m.motivo ?? m.tipo} · ${nombre}`, lineas, { evento, origen_tabla: 'movimientos_inventario', origen_id: m.id })
+  }
+  // Igual que privado.armar_produccion: matriz E3.
+  function contabilizarProduccion(p) {
+    const capa = db.inventario_capas.find((c) => c.produccion_id === p.id)
+    if (!capa || capa.costo_total === 0) return null
+    const ids = db.movimientos_inventario.filter((m) => m.produccion_id === p.id && m.tipo === 'consumo_produccion').map((m) => m.id)
+    const gastos = db.inventario_consumos.filter((s) => ids.includes(s.movimiento_id)).map((s) => ({ cuenta_id: cuentaDeCapa(s.capa_id), valor: s.costo }))
+    const materiales = r2(gastos.reduce((t, x) => t + x.valor, 0))
+    const proceso = cuentaPorCodigo('710505').id
+    return asentar('PR', p.fecha, `Producción #${p.id} · ${p.cantidad} de ${nombreItem(null, p.presentacion_id)}`, agruparLineas([
+      { cuenta_id: proceso, debito: materiales }, ...gastos.map((x) => ({ cuenta_id: x.cuenta_id, credito: x.valor })),
+      { cuenta_id: capa.cuenta_id, debito: capa.costo_total }, { cuenta_id: proceso, credito: materiales },
+      { cuenta_id: cuentaPorCodigo('740505').id, credito: r2(capa.costo_total - materiales) },
+    ]), { evento: 'produccion', origen_tabla: 'producciones', origen_id: p.id })
+  }
+  function contabilizarRegularizacion(r) {
+    if (r.costo_real === r.costo_estimado) return null
+    const capa = db.inventario_capas.find((c) => c.id === r.capa_id)
+    const dif = r2(Math.abs(r.costo_real - r.costo_estimado))
+    const ajuste = cuentaPorCodigo('612099').id
+    return asentar('IN', r.fecha, `Ajuste de costo de ${nombreItem(capa.insumo_id, capa.presentacion_id)}: se había gastado sin existencias`,
+      r.costo_real > r.costo_estimado ? [{ cuenta_id: ajuste, debito: dif }, { cuenta_id: capa.cuenta_id, credito: dif }]
+        : [{ cuenta_id: capa.cuenta_id, debito: dif }, { cuenta_id: ajuste, credito: dif }],
+      { evento: 'ajuste_costo_inventario', origen_tabla: 'inventario_regularizaciones', origen_id: r.id })
+  }
+  // --- Informes de costo (solo administración y contabilidad) ---
+  const veCostos = () => perfilActual().activo && (perfilActual().rol === 'admin' || veContabilidad())
+  function inventarioValorizado(pFecha) {
+    const fecha = pFecha ?? hoy()
+    const inicio = db.ajustes_contables[0].fecha_inicio_contable
+    const capaDe = (id) => db.inventario_capas.find((c) => c.id === id)
+    const valores = [
+      ...db.inventario_capas.map((c) => ({ insumo_id: c.insumo_id, presentacion_id: c.presentacion_id, cuenta_id: c.cuenta_id, fecha: c.fecha, cantidad: c.cantidad, valor: c.costo_total })),
+      ...db.inventario_consumos.map((s) => {
+        const c = capaDe(s.capa_id)
+        return { insumo_id: c.insumo_id, presentacion_id: c.presentacion_id, cuenta_id: c.cuenta_id, fecha: s.fecha, cantidad: -s.cantidad, valor: -s.costo }
+      }),
+    ]
+    const items = new Map()
+    for (const v of valores.filter((x) => x.fecha <= fecha)) {
+      const clave = v.insumo_id != null ? `i-${v.insumo_id}` : `p-${v.presentacion_id}`
+      const it = items.get(clave) ?? { insumo_id: v.insumo_id, presentacion_id: v.presentacion_id, cantidad: 0, valor: 0 }
+      items.set(clave, { ...it, cantidad: r4(it.cantidad + v.cantidad), valor: r2(it.valor + v.valor) })
+    }
+    const cuentasInventario = new Set([...valores.map((v) => v.cuenta_id), db.ajustes_contables[0].cuenta_inventario_insumos_id,
+      db.ajustes_contables[0].cuenta_inventario_empaques_id, db.ajustes_contables[0].cuenta_inventario_productos_id,
+      ...db.insumos.map((i) => i.cuenta_inventario_id)].filter((x) => x != null))
+    const lineas = lineasConFecha()
+    return {
+      fecha, inicio,
+      items: [...items.values()].filter((p) => p.cantidad !== 0 || p.valor !== 0).map((p) => {
+        const insumo = db.insumos.find((i) => i.id === p.insumo_id)
+        const capas = db.inventario_capas.filter(esDelItem(p.insumo_id, p.presentacion_id))
+        return {
+          tipo: insumo ? 'insumo' : 'producto', id: p.insumo_id ?? p.presentacion_id, nombre: nombreItem(p.insumo_id, p.presentacion_id),
+          clase: insumo?.tipo ?? 'producto', unidad: insumo?.unidad_base ?? 'und', cantidad: p.cantidad, valor: p.valor,
+          estimado: capas.some((c) => c.estimado && c.origen !== 'descubierto' && c.saldo > 0), incompleto: capas.some((c) => c.incompleto && c.saldo > 0),
+          descubierto: capas.some((c) => c.origen === 'descubierto' && c.saldo < 0),
+        }
+      }).sort((a, b) => (b.tipo === 'producto') - (a.tipo === 'producto') || a.nombre.localeCompare(b.nombre)),
+      cuentas: [...cuentasInventario].map((id) => {
+        const k = db.cuentas_contables.find((c) => c.id === id)
+        const propias = valores.filter((v) => v.cuenta_id === id && v.fecha <= fecha)
+        const capas = r2(propias.reduce((t, v) => t + v.valor, 0))
+        const inicial = r2(propias.filter((v) => v.fecha < inicio).reduce((t, v) => t + v.valor, 0))
+        const libros = r2(lineas.filter((l) => l.cuenta_id === id && l.comprobante.fecha <= fecha).reduce((t, l) => t + l.debito - l.credito, 0))
+        return { cuenta_id: id, codigo: k.codigo, nombre: k.nombre, capas, libros, inicial, diferencia: r2(libros - capas) }
+      }).filter((c) => c.capas !== 0 || c.libros !== 0 || c.inicial !== 0).sort((a, b) => a.codigo.localeCompare(b.codigo)),
+      por_contabilizar: db.cola_contable.filter((q) => q.estado !== 'contabilizado' &&
+        ['compras', 'producciones', 'movimientos_inventario', 'inventario_regularizaciones'].includes(q.origen_tabla)).length,
+      sin_valorizar: 0,
+    }
+  }
+  function kardexValorizado(insumoId, presentacionId, desde, hasta) {
+    const filas = [
+      ...db.movimientos_inventario.filter(esDelItem(insumoId, presentacionId)).map((m) => ({
+        fecha: m.fecha, clase: 0, orden: m.id, movimiento_id: m.id, tipo: m.tipo, motivo: m.motivo, cantidad: m.cantidad,
+        valor: r2(db.inventario_capas.filter((c) => c.movimiento_id === m.id).reduce((t, c) => t + c.costo_total, 0)
+          - db.inventario_consumos.filter((s) => s.movimiento_id === m.id).reduce((t, s) => t + s.costo, 0)),
+      })),
+      ...db.inventario_regularizaciones.filter((r) => r.costo_real !== r.costo_estimado && esDelItem(insumoId, presentacionId)(db.inventario_capas.find((c) => c.id === r.capa_id)))
+        .map((r) => ({ fecha: r.fecha, clase: 1, orden: r.id, movimiento_id: null, tipo: 'ajuste_costo',
+          motivo: 'Llegó el costo real de lo que se había gastado sin existencias', cantidad: 0, valor: r2(r.costo_estimado - r.costo_real) })),
+    ].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.clase - b.clase || a.orden - b.orden)
+    let cantidad = 0
+    let valor = 0
+    return filas.map(({ clase: _clase, orden: _orden, ...f }) => {
+      cantidad = r4(cantidad + f.cantidad)
+      valor = r2(valor + f.valor)
+      return { ...f, saldo_cantidad: cantidad, saldo_valor: valor }
+    }).filter((f) => (!desde || f.fecha >= desde) && (!hasta || f.fecha <= hasta))
+  }
+  const capasDeItem = (insumoId, presentacionId) => db.inventario_capas.filter(esDelItem(insumoId, presentacionId))
+    .filter((c) => c.origen !== 'descubierto' || c.saldo < 0).sort(porFechaId).map((c) => {
+      const l = db.compra_lineas.find((x) => x.id === c.compra_linea_id)
+      const compra = db.compras.find((x) => x.id === l?.compra_id)
+      return { id: c.id, fecha: c.fecha, origen: c.origen, cantidad: c.cantidad, saldo: c.saldo, costo_total: c.costo_total,
+        costo_unitario: c.cantidad > 0 ? r4(c.costo_total / c.cantidad) : null, estimado: c.estimado, incompleto: c.incompleto, agotada_en: c.agotada_en,
+        proveedor: db.terceros.find((t) => t.id === compra?.tercero_id)?.nombre ?? null, compra_id: compra?.id ?? null, produccion_id: c.produccion_id }
+    })
+  const costoRealProductos = () => db.presentaciones.map((pr) => {
+    const capas = db.inventario_capas.filter((c) => c.presentacion_id === pr.id)
+    const ultimo = capas.filter((c) => c.origen === 'produccion' && c.cantidad > 0).sort(porFechaId).at(-1)
+    const enUso = capas.filter((c) => c.origen !== 'descubierto' && c.saldo > 0).sort(porFechaId)[0]
+    return { presentacion_id: pr.id, ultimo_costo: ultimo ? r4(ultimo.costo_total / ultimo.cantidad) : null, ultimo_fecha: ultimo?.fecha ?? null,
+      ultimo_estimado: ultimo?.estimado ?? null, ultimo_incompleto: ultimo?.incompleto ?? null,
+      en_uso_costo: enUso ? r4(enUso.costo_saldo / enUso.saldo) : null, en_uso_fecha: enUso?.fecha ?? null,
+      existencia_valor: r2(capas.reduce((t, c) => t + c.costo_saldo, 0)) }
+  }).filter((x) => x.ultimo_fecha !== null || x.en_uso_fecha !== null)
   // Igual que el servidor: un día anterior queda al mediodía de Bogotá.
   const mediodia = (fecha) => new Date(`${fecha}T12:00:00-05:00`).toISOString()
   function nuevoPedido(clienteId, lineas, fecha, notas, origen, fechaPedido) {
@@ -1052,10 +1421,12 @@ export async function simularSupabase(contexto) {
         const produccion = { id: sigId('producciones'), fecha, presentacion_id: args.p_presentacion_id, cantidad: args.p_cantidad,
           procesos_por: args.p_procesos_por, nota: args.p_nota }
         db.producciones.push(produccion)
-        movimiento({ fecha, tipo: 'produccion', presentacion_id: args.p_presentacion_id, cantidad: args.p_cantidad, produccion_id: produccion.id, client_uuid: args.p_client_uuid })
+        const entrada = movimiento({ fecha, tipo: 'produccion', presentacion_id: args.p_presentacion_id, cantidad: args.p_cantidad, produccion_id: produccion.id, client_uuid: args.p_client_uuid })
         const plan = planProduccion(args.p_presentacion_id, args.p_cantidad)
         const descontables = plan.filter((l) => l.motivo === null && l.cantidad > 0)
         for (const l of descontables) movimiento({ fecha, tipo: 'consumo_produccion', insumo_id: l.insumo_id, cantidad: -l.cantidad, produccion_id: produccion.id, motivo: `Producción #${produccion.id}` })
+        // Ya están los consumos: se costea el lote.
+        valorizar(entrada)
         return responder({ produccion_id: produccion.id, descontados: descontables.length,
           omitidos: plan.filter((l) => l.motivo !== null && !l.motivo.startsWith('proceso')).length, repetido: false })
       }
@@ -1068,13 +1439,23 @@ export async function simularSupabase(contexto) {
           categorias: db.categorias_finanzas.map(({ id, nombre, tipo, uso, activo, cuenta_id, concepto_retencion }) => ({ id, nombre, tipo, uso, activo, cuenta_id, concepto_retencion })),
           activos_cuenta_id: db.ajustes_contables[0].cuenta_activos_id,
           metodos_pago: db.metodos_pago.map(({ id, nombre, activo, cuenta_tesoreria_id }) => ({ id, nombre, activo, cuenta_tesoreria_id })),
-          productos: db.productos.map(({ id, nombre, activo, cuenta_ingreso_id }) => ({ id, nombre, activo, cuenta_id: cuenta_ingreso_id })),
+          productos: db.productos.map(({ id, nombre, activo, cuenta_ingreso_id, cuenta_costo_id }) => ({ id, nombre, activo, cuenta_id: cuenta_ingreso_id, cuenta_costo_id: cuenta_costo_id ?? null })),
           inventario: {
             insumos_cuenta_id: db.ajustes_contables[0].cuenta_inventario_insumos_id, empaques_cuenta_id: db.ajustes_contables[0].cuenta_inventario_empaques_id,
+            productos_cuenta_id: db.ajustes_contables[0].cuenta_inventario_productos_id,
             insumos: db.insumos.filter((i) => i.tipo !== 'proceso').sort((a, b) => a.nombre.localeCompare(b.nombre))
               .map(({ id, nombre, tipo, activo, cuenta_inventario_id }) => ({ id, nombre, tipo, activo, cuenta_id: cuenta_inventario_id })),
           },
         })
+      }
+      // --- Inventario valorizado ---
+      if (['inventario_valorizado', 'kardex_valorizado', 'capas_de_item', 'costo_real_productos'].includes(fn)) {
+        if (!veCostos()) return sinPermiso('No tienes acceso a los costos del inventario.')
+        if (fn === 'inventario_valorizado') return responder(inventarioValorizado(args.p_fecha))
+        if (fn === 'costo_real_productos') return responder(costoRealProductos())
+        if ((args.p_insumo_id == null) === (args.p_presentacion_id == null)) return regla('Elige un insumo o un producto.')
+        return responder(fn === 'kardex_valorizado' ? kardexValorizado(args.p_insumo_id, args.p_presentacion_id, args.p_desde, args.p_hasta)
+          : capasDeItem(args.p_insumo_id, args.p_presentacion_id))
       }
       if (fn === 'informe_balance_prueba') return veContabilidad() ? responder(balancePrueba(args.p_desde, args.p_hasta)) : sinPermiso('No tienes acceso a la contabilidad.')
       if (fn === 'informe_auxiliar') {
@@ -1151,7 +1532,7 @@ export async function simularSupabase(contexto) {
         const caja = cuentaDeTesoreria(args.p_cuenta_tesoreria_id)
         if (!caja?.activo || caja.tipo !== 'caja') return regla('Elige la caja que vas a contar.')
         if (args.p_contado == null || args.p_contado < 0) return regla('Escribe cuánta plata contaste.')
-        if (db.cola_contable.some((i) => i.estado !== 'contabilizado')) {
+        if (db.cola_contable.some((i) => i.estado !== 'contabilizado' && db.reglas_contables.some((r) => r.evento === i.evento && r.origen_cuenta === 'tesoreria'))) {
           return regla('Hay registros sin contabilizar (Contabilidad › Por contabilizar). Hay que resolverlos antes de contar la caja, para que la diferencia sea real.')
         }
         try {
@@ -1448,6 +1829,7 @@ export async function simularSupabase(contexto) {
             fila.movimiento_inventario_id = movimiento({ fecha, tipo: 'entrada', insumo_id: l.insumo_id, cantidad: l.cantidad_base, compra_id: c.id, motivo: `Compra #${c.id}` }).id
           }
           db.compra_lineas.push(fila)
+          if (fila.movimiento_inventario_id) valorizar(db.movimientos_inventario.find((m) => m.id === fila.movimiento_inventario_id))
           if (l.destino === 'activo') {
             db.activos_fijos.push({ id: sigId('activos_fijos'), descripcion: l.descripcion, fecha_compra: fecha, costo: fila.costo, cuenta_id: null,
               compra_linea_id: fila.id, estado: 'activo' })
@@ -1529,15 +1911,15 @@ export async function simularSupabase(contexto) {
         try {
           if (fn === 'procesar_cola_contable') return responder(procesarCola())
           if (fn === 'asignar_cuenta_contable') {
-            if (args.p_que === 'inventario_insumos' || args.p_que === 'inventario_empaques') {
-              db.ajustes_contables[0][args.p_que === 'inventario_insumos' ? 'cuenta_inventario_insumos_id' : 'cuenta_inventario_empaques_id'] = args.p_destino
+            if (['inventario_insumos', 'inventario_empaques', 'inventario_productos'].includes(args.p_que)) {
+              db.ajustes_contables[0][`cuenta_${args.p_que}_id`] = args.p_destino
               return responder(procesarCola())
             }
             if (args.p_que === 'activos') {
               db.ajustes_contables[0].cuenta_activos_id = args.p_destino
               return responder(procesarCola())
             }
-            const [tabla, campo] = { categoria: ['categorias_finanzas', 'cuenta_id'], producto: ['productos', 'cuenta_ingreso_id'],
+            const [tabla, campo] = { categoria: ['categorias_finanzas', 'cuenta_id'], producto: ['productos', 'cuenta_ingreso_id'], producto_costo: ['productos', 'cuenta_costo_id'],
               metodo_pago: ['metodos_pago', 'cuenta_tesoreria_id'], insumo: ['insumos', 'cuenta_inventario_id'] }[args.p_que]
             db[tabla].find((x) => x.id === args.p_id)[campo] = args.p_destino
             return responder(procesarCola())
@@ -1593,6 +1975,7 @@ export async function simularSupabase(contexto) {
             Object.assign(db, { comprobantes: [], comprobante_lineas: [], cola_contable: [], periodos_contables: [] })
             db.tipos_comprobante.forEach((t) => { t.ultimo_numero = 0 })
             Object.assign(db.ajustes_contables[0], { fecha_inicio_contable: args.p_fecha, estado: args.p_oficial ? 'oficial' : 'practica' })
+            reconstruirCapas()
             // Igual que privado.hechos_contables: todo lo operativo, en orden de fecha.
             ;[
               ...db.movimientos_financieros.map((m) => [m.fecha, 0, m.id, () => encolar(m)]),
@@ -1601,6 +1984,12 @@ export async function simularSupabase(contexto) {
               ...db.arqueos_caja.map((a) => [a.fecha, 3, a.id, () => encolarArqueo(a)]),
               ...db.compras.filter((c) => c.estado === 'registrada').map((c) => [c.fecha, -2, c.id, () => encolarCompra(c)]),
               ...db.compra_pagos.filter((x) => x.estado === 'registrado').map((x) => [x.fecha, -1, x.id, () => encolarPagoCompra(x)]),
+              // El inventario va después de la compra del mismo día: primero entra, después sale.
+              ...db.producciones.map((o) => [o.fecha, 4, o.id, () => encolarInventario('produccion', 'producciones', o.id, `Producción #${o.id}`, o.fecha)]),
+              ...db.movimientos_inventario.filter((m) => eventoDeMovimiento(m)).map((m) =>
+                [m.fecha, 5, m.id, () => encolarInventario(eventoDeMovimiento(m), 'movimientos_inventario', m.id, m.motivo ?? 'Movimiento de inventario', m.fecha)]),
+              ...db.inventario_regularizaciones.filter((r) => r.costo_real !== r.costo_estimado).map((r) =>
+                [r.fecha, 5, r.id, () => encolarInventario('ajuste_costo_inventario', 'inventario_regularizaciones', r.id, 'Ajuste de costo de inventario', r.fecha)]),
             ].sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || a[2] - b[2]).forEach((h) => h[3]())
             return responder({ contabilizados: db.cola_contable.filter((i) => i.estado === 'contabilizado').length,
               con_error: db.cola_contable.filter((i) => i.estado === 'error').length })
@@ -1669,7 +2058,7 @@ export async function simularSupabase(contexto) {
         if (perfilActual().rol !== 'admin') return route.fulfill({ status: 204, headers: cors, body: '' })
         const borrar = filtrar(db.evento_ventas, params)
         for (const v of borrar) {
-          movimiento({ tipo: 'ajuste', presentacion_id: v.presentacion_id, cantidad: v.cantidad, evento_id: v.evento_id, motivo: `Venta anulada en evento #${v.evento_id}: se devuelve al inventario` })
+          movimiento({ tipo: 'ajuste', presentacion_id: v.presentacion_id, cantidad: v.cantidad, evento_id: v.evento_id, evento_venta_id: v.id, motivo: `Venta anulada en evento #${v.evento_id}: se devuelve al inventario` })
           try { reversarOrigen('evento_ventas', v.id) } catch { /* mes cerrado: en la base queda por contabilizar */ }
         }
         db.evento_ventas = db.evento_ventas.filter((v) => !borrar.includes(v))
@@ -1690,7 +2079,7 @@ export async function simularSupabase(contexto) {
       const v = { id: sigId('evento_ventas'), ...cuerpo, total: cuerpo.cantidad * cuerpo.precio_unitario, creado_por: cuentas[correoActual].id }
       db.evento_ventas.push(v)
       encolarVenta(v)
-      movimiento({ tipo: 'venta', presentacion_id: v.presentacion_id, cantidad: -v.cantidad, evento_id: v.evento_id, motivo: `Venta en evento #${v.evento_id}` })
+      movimiento({ tipo: 'venta', presentacion_id: v.presentacion_id, cantidad: -v.cantidad, evento_id: v.evento_id, evento_venta_id: v.id, motivo: `Venta en evento #${v.evento_id}` })
       return route.fulfill({ status: 201, headers: cors, body: '' })
     }
     if (tabla === 'evento_productos') {
