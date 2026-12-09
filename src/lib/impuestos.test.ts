@@ -3,17 +3,30 @@ import { formatoPesos } from './formato'
 import {
   aPagarProveedor,
   avisosProveedor,
+  csvIca,
+  csvIva,
+  csvRetenciones,
   esPendiente,
+  liquidarVenta,
+  mismaRespuesta,
+  nombreImpuesto,
   pendientesDe,
+  respuestasDe,
   rutDesactualizado,
+  sentidoSaldo,
   textoAviso,
   textoAvisoProveedor,
   textoBaseRetencion,
+  textoImpuestosProducto,
   textoPorcentaje,
+  textoRespuesta,
   textoRetencion,
   textoTopeEfectivo,
   topeEfectivoEnPesos,
   type DatosTributarios,
+  type ImpuestoVenta,
+  type InformeImpuestos,
+  type ProductoImpuestos,
 } from './impuestos'
 
 const HOY = '2026-12-11'
@@ -141,5 +154,175 @@ describe('unit:com-03 pagos en efectivo y la UVT', () => {
     expect(textoTopeEfectivo(5237400)).toContain(formatoPesos(5237400))
     expect(textoTopeEfectivo(5237400)).toContain('Puedes guardarlo igual')
     expect(textoTopeEfectivo(null)).toContain('del tope')
+  })
+})
+
+/* ------------------------- Impuestos de lo que se vende ------------------------- */
+
+const IVA: ImpuestoVenta = { id: 1, nombre: 'IVA', tipo: 'iva', tarifa: 19, cuenta_id: 10, suma_a_base_iva: null, confirmado: true, activo: true }
+const ULTRA: ImpuestoVenta = {
+  id: 2,
+  nombre: 'Impuesto a ultraprocesados',
+  tipo: 'otro',
+  tarifa: 20,
+  cuenta_id: 11,
+  suma_a_base_iva: null,
+  confirmado: true,
+  activo: true,
+}
+const valores = (l: ReturnType<typeof liquidarVenta>) => [l.ingreso, ...l.impuestos.map((i) => i.valor)]
+
+describe('liquidarVenta (unit:imp-01): el impuesto va dentro del precio', () => {
+  it('sin impuestos todo es ingreso', () => {
+    expect(liquidarVenta(8000, [])).toEqual({ ingreso: 8000, impuestos: [] })
+  })
+
+  it('separa el IVA y el ingreso es lo que queda', () => {
+    expect(valores(liquidarVenta(24000, [IVA]))).toEqual([20168.07, 3831.93])
+    expect(valores(liquidarVenta(4000, [IVA]))).toEqual([3361.34, 638.66])
+    expect(valores(liquidarVenta(8000, [IVA]))).toEqual([6722.69, 1277.31])
+  })
+
+  it('otro impuesto solo no necesita saber nada del IVA', () => {
+    expect(valores(liquidarVenta(13900, [ULTRA]))).toEqual([11583.33, 2316.67])
+  })
+
+  it('con IVA, el otro impuesto puede o no hacer parte de su base', () => {
+    expect(valores(liquidarVenta(13900, [IVA, { ...ULTRA, suma_a_base_iva: false }]))).toEqual([10000, 1900, 2000])
+    expect(valores(liquidarVenta(14280, [IVA, { ...ULTRA, suma_a_base_iva: true }]))).toEqual([10000, 2280, 2000])
+  })
+
+  it('no liquida si falta decir si hace parte de la base, ni con dos IVA', () => {
+    expect(() => liquidarVenta(13900, [IVA, ULTRA])).toThrow(/hace parte de la base del IVA/)
+    expect(() => liquidarVenta(13900, [IVA, { ...IVA, id: 3, tarifa: 5 }])).toThrow(/dos IVA/)
+  })
+
+  it('el ingreso más los impuestos siempre suman el total, al centavo', () => {
+    const impuestos = [IVA, { ...ULTRA, suma_a_base_iva: true }]
+    for (let centavos = 1; centavos <= 300_000; centavos += 37) {
+      const total = centavos / 100
+      const l = liquidarVenta(total, impuestos)
+      const suma = Math.round((l.ingreso + l.impuestos.reduce((s, i) => s + i.valor, 0)) * 100)
+      expect(suma).toBe(centavos)
+    }
+  })
+
+  it('acepta tarifas con decimales', () => {
+    expect(valores(liquidarVenta(10250, [{ ...IVA, tarifa: 2.5 }]))).toEqual([10000, 250])
+  })
+})
+
+describe('respuestas por producto (unit:imp-02)', () => {
+  const producto = (respuestas: ProductoImpuestos['respuestas']): ProductoImpuestos => ({
+    id: 1,
+    nombre: 'Paleta',
+    activo: true,
+    respuestas,
+    pendiente: false,
+  })
+  const si = (canal: 'pedido' | 'feria', impuesto_id = 1, desde = '2027-02-01') => ({ canal, impuesto_id, aplica: true, desde })
+  const no = (canal: 'pedido' | 'feria', impuesto_id = 1, desde = '2027-02-01') => ({ canal, impuesto_id, aplica: false, desde })
+
+  it('nombra el impuesto con su tarifa una sola vez', () => {
+    expect(nombreImpuesto(IVA)).toBe('IVA 19 %')
+    expect(nombreImpuesto({ nombre: 'IVA 5 %', tarifa: 5 })).toBe('IVA 5 %')
+  })
+
+  it('separa la respuesta de cada canal', () => {
+    const p = producto([si('pedido'), no('feria')])
+    expect(respuestasDe(p, 1).pedido?.aplica).toBe(true)
+    expect(respuestasDe(p, 1).feria?.aplica).toBe(false)
+    expect(respuestasDe(p, 2)).toEqual({ pedido: null, feria: null })
+    expect(mismaRespuesta(p, 1)).toBe(false)
+    expect(mismaRespuesta(p, 2)).toBe(true)
+    expect(mismaRespuesta(producto([si('pedido'), si('feria')]), 1)).toBe(true)
+    expect(mismaRespuesta(producto([si('pedido'), si('feria', 1, '2027-03-01')]), 1)).toBe(false)
+    expect(mismaRespuesta(producto([si('pedido')]), 1)).toBe(false)
+  })
+
+  it('dice la respuesta en palabras', () => {
+    expect(textoRespuesta(null)).toBe('Sin definir')
+    expect(textoRespuesta(si('pedido'), HOY)).toMatch(/^Sí, desde el 1 de feb/)
+    expect(textoRespuesta(no('pedido', 1, '2026-01-01'), HOY)).toBe('No')
+    expect(textoRespuesta(no('pedido'), HOY)).toMatch(/^No, desde el 1 de feb/)
+  })
+
+  it('resume el producto en una línea, solo con los impuestos activos', () => {
+    expect(textoImpuestosProducto(producto([]), [IVA, ULTRA], HOY)).toBe('IVA 19 %: sin definir · Impuesto a ultraprocesados 20 %: sin definir')
+    const p = producto([si('pedido'), si('feria'), no('pedido', 2), no('feria', 2)])
+    expect(textoImpuestosProducto(p, [IVA, ULTRA], HOY)).toMatch(/^Lleva IVA 19 % desde el 1 de feb.* · No lleva Impuesto a ultraprocesados 20 %$/)
+    expect(textoImpuestosProducto(p, [IVA, { ...ULTRA, activo: false }], HOY)).not.toMatch(/ultraprocesados/)
+    expect(textoImpuestosProducto(producto([si('pedido'), no('feria')]), [IVA], HOY)).toMatch(/en pedidos sí, desde el 1 de feb.*, en ferias no/)
+    expect(textoImpuestosProducto(producto([]), [], HOY)).toBe('No hay impuestos de venta activos.')
+  })
+})
+
+describe('informe de impuestos (unit:imp-03)', () => {
+  const informe: InformeImpuestos = {
+    desde: '2027-02-01',
+    hasta: '2027-02-28',
+    retenciones: {
+      filas: [
+        {
+          concepto: 'compras',
+          tarifa: 2.5,
+          cuenta_codigo: '236540',
+          cuenta: 'Retención por compras',
+          tercero_id: 7,
+          tercero: 'Lácteos; del Valle',
+          documento: '900123456',
+          base: 1000000,
+          valor: 25000,
+        },
+      ],
+      otros_movimientos: -10000,
+      total_periodo: 15000,
+      saldo_anterior: 5000,
+      saldo_final: 20000,
+    },
+    iva: { generado: 3831.93, descontable: 19000, diferencia: -15168.07, saldo: -15168.07 },
+    otros: [{ cuenta_codigo: '249505', cuenta: 'Impuesto a ultraprocesados por pagar', nombre: 'Impuesto a ultraprocesados', valor: 2000, saldo: 2000 }],
+    ica: {
+      base: 20168.07,
+      cuentas: [
+        { id: 1, codigo: '412001', nombre: 'Venta de helados envueltos', suma_ica: true, valor: 20168.07 },
+        { id: 2, codigo: '429505', nombre: 'Ingresos diversos', suma_ica: null, valor: 40000 },
+      ],
+      por_definir: 40000,
+      municipios: [
+        { id: 1, municipio: 'Restrepo', departamento: 'Meta', base: 'ingresos', tarifa_por_mil: 4, confirmado: false, nota: null, base_gravable: 20168.07, valor: null },
+        { id: 2, municipio: 'Medellín', departamento: 'Antioquia', base: 'cero', tarifa_por_mil: null, confirmado: false, nota: null, base_gravable: 0, valor: 0 },
+      ],
+      regimen_empresa: 'por_definir',
+    },
+  }
+  const filas = (csv: string) => csv.replace('\uFEFF', '').trim().split('\r\n')
+
+  it('dice si el saldo es a pagar o a favor', () => {
+    expect([sentidoSaldo(10), sentidoSaldo(-10), sentidoSaldo(0)]).toEqual(['a pagar', 'a favor', 'en cero'])
+  })
+
+  it('exporta las retenciones con sus totales', () => {
+    const f = filas(csvRetenciones(informe))
+    expect(f[0]).toBe('Concepto;Tercero;Documento;Cuenta;Base;Tarifa %;Retenido')
+    expect(f[1]).toBe('Compras;"Lácteos; del Valle";900123456;236540;1000000;2,50;25000')
+    expect(f[2]).toBe('Otros movimientos de las cuentas de retención;;;;;;-10000')
+    expect(f.at(-1)).toBe('Queda por pagar;;;;;;20000')
+    expect(filas(csvRetenciones({ ...informe, retenciones: { ...informe.retenciones, otros_movimientos: 0 } }))).toHaveLength(5)
+  })
+
+  it('exporta el IVA y los demás impuestos de la venta', () => {
+    const f = filas(csvIva(informe))
+    expect(f[1]).toBe('IVA generado en las ventas;;3831,93;')
+    expect(f[3]).toBe('IVA: generado menos descontable;;-15168,07;-15168,07')
+    expect(f[4]).toBe('Impuesto a ultraprocesados;249505;2000;2000')
+  })
+
+  it('exporta el ICA: municipios y cuentas, y avisa de la tarifa sin confirmar', () => {
+    const f = filas(csvIca(informe))
+    expect(f[1]).toBe('Restrepo;Meta;20168,07;4;Tarifa por confirmar')
+    expect(f[2]).toBe('Medellín;Antioquia;0;;0')
+    expect(f.at(-2)).toBe('412001;Venta de helados envueltos;20168,07;Sí;')
+    expect(f.at(-1)).toBe('429505;Ingresos diversos;40000;Por definir;')
   })
 })

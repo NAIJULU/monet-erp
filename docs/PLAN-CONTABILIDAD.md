@@ -605,6 +605,46 @@ Común a todas las fases:
 | 6.5 (T-3) | Dado un producto con impuesto a ultraprocesados configurado, cuando se vende, entonces se liquida a su cuenta. | db:imp-05 |
 | 6.6 (R13) | Dado un producto vendible "sin definir", cuando quien revisa abre Contabilidad, entonces lo ve como pendiente. | ui:imp-01 |
 
+**Decisiones del dueño (2026-12-09).** **El impuesto ya va incluido en el precio:** el cliente paga lo mismo y la contabilidad separa hacia atrás la parte del impuesto; pedidos, portal y ferias no cambian. **Se define por canal** (pedidos / ferias): se responde una vez para los dos, con la opción «Es distinto en ferias». **Entrega completa:** impuesto de venta, ICA e informe juntos.
+
+**Estado: ejecutada el 2026-12-09** (CA 6.1 a 6.6). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/impuestos.test.sql` (db:imp-01 a 05), `src/lib/impuestos.test.ts` (unit:imp-01 a 03) y `scripts/probar-ui.mjs` (ui:imp-01 y 02). Migración: `20261218090000_cont_f6_impuestos_ventas.sql`.
+
+**Qué quedó.** **Nada cambia en las ventas hasta que alguien confirme la tarifa de un impuesto y diga qué productos lo llevan.** La operadora no ve nada nuevo. Ninguna tarifa quedó decidida en el código: todo llega «por confirmar».
+
+- **Impuestos de lo que se vende** (Contabilidad › Configuración › Impuestos › «En las ventas»). Llegan sembrados sin confirmar «IVA» 19 % → 240805 e «Impuesto a ultraprocesados» 20 % → 249505; se pueden agregar otros (por ejemplo el impuesto al consumo) sin tocar código. Cada impuesto «otro» dice si **hace parte de la base del IVA**; nace sin respuesta.
+- **Qué impuesto lleva cada producto.** Por producto e impuesto se responde «Sí» o «No» con la fecha desde la que rige, igual para pedidos y ferias o distinto en cada uno. Sin respuesta, el producto está «sin definir» y sus ventas se contabilizan como antes. «Sí» exige la tarifa confirmada; «No» se puede responder siempre. Un producto lleva un solo IVA: asignar otro reemplaza al anterior desde esa fecha.
+- **Liquidación** (`privado.liquidar_venta`, espejo en `liquidarVenta` de `src/lib/impuestos.ts`). Con O = tarifas de los «otros», Ob = las de los que hacen parte de la base del IVA y t = la del IVA: `base = total / (1 + O + t × (1 + Ob))`. Cada impuesto se redondea al centavo y **el ingreso es lo que queda**, así el comprobante siempre cuadra. Ejemplo: 3 envueltos a $ 8.000 con IVA 19 % → 240805 $ 3.831,93 y 412001 $ 20.168,07.
+- **Vigencia.** Vale la respuesta de mayor fecha que no pase de la fecha de la venta. Las ventas ya contabilizadas no cambian (la app avisa cuántas hay desde esa fecha); un pedido reabierto y vuelto a entregar se reversa tal como estaba y se liquida con la fecha nueva.
+- **Lo que ya llevan productos no se edita.** Tarifa, cuenta, clase y la respuesta sobre la base del IVA quedan fijas: si la tarifa cambia, se crea otro impuesto y se asigna desde la fecha del cambio. Así el reinicio de la práctica da siempre lo mismo.
+- **ICA** (parte «ICA»). Municipios sembrados sin confirmar: Restrepo (Meta) sobre los ingresos al 4 ‰ y Medellín (Antioquia) sin base. **Solo un municipio activo** puede llevar los ingresos. Quien lleva la contabilidad marca qué cuentas de ingresos entran a la base (`cuentas_contables.suma_ica`); las que estén «por definir» no suman y el informe avisa cuánto queda por fuera. **El ICA solo se informa: no genera comprobantes.**
+- **Informe** (Contabilidad › Libros › «Impuestos», con descarga CSV por tarjeta). *Retenciones por pagar*: por concepto y proveedor, con base y tarifa; la compra anulada queda neta en cero; el total del periodo y el saldo salen de las cuentas de retención y lo que no viene de una compra (por ejemplo el pago de lo retenido) se muestra aparte. *IVA*: generado menos descontable (la cuenta a la que la regla de la compra manda el IVA) y el acumulado a la fecha. *Otros impuestos de la venta*. *ICA*: base y valor por municipio; **sin tarifa confirmada no muestra valor**; avisa si la empresa está en el SIMPLE.
+- **Aviso** (CA 6.6). Contabilidad muestra «Hay N productos sin definir sus impuestos» con el enlace para definirlos (solo quien puede cambiar la contabilidad). Un producto está pendiente mientras le falte la respuesta de algún impuesto activo en algún canal. La ficha del producto dice qué impuestos lleva.
+- **Si algo no se puede liquidar** (por ejemplo IVA más otro impuesto sin decir si hace parte de la base), la asignación se rechaza; si aun así ocurre, **la venta no se rechaza**: queda «por contabilizar» con el motivo.
+
+**Nombres reales.** Tablas `impuestos_venta`, `producto_impuestos`, `ica_municipios`; columna `cuentas_contables.suma_ica`. RPC `guardar_impuesto_venta`, `definir_impuesto_producto`, `guardar_ica_municipio`, `marcar_cuenta_ica`, `impuestos_por_producto`, `informe_impuestos`. Reglas nuevas: `venta_pedido` y `venta_feria` · 30 · crédito · `cuenta_del_item` · `impuesto_venta`; la regla de ingreso de `venta_feria` pasó de la clave `total` a `venta`.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El impuesto no es un campo del producto (`productos.impuesto_venta_id`) ni se edita en `FormularioProducto`: es una tabla de respuestas con fecha por producto, canal e impuesto, y se responde en Contabilidad. | Un producto puede llevar más de un impuesto (IVA y ultraprocesados), la respuesta necesita vigencia y la decide quien lleva la contabilidad, no quien crea el producto. |
+| «Sin definir» no es un impuesto: es la falta de respuesta. | Así las ventas siguen igual hasta que alguien responda y el aviso sabe exactamente qué falta. |
+| El impuesto va dentro del precio, no encima. | Decisión del dueño: los precios acordados y los de feria no cambian. |
+| Las cuentas que entran a la base del ICA se marcan una por una. | No se decide por código de cuenta qué ingreso es gravado: «ingresos diversos» puede o no entrar. |
+| El informe es una RPC con permisos propios (`ve_contabilidad`), no vistas. | Las retenciones por concepto salen de `compra_retenciones`, que solo ve quien tiene Compras; la contadora necesita el informe sin ese permiso. |
+
+**Riesgos conocidos:**
+
+- **Lo ya contabilizado no se re-liquida.** Si un impuesto se define con fecha pasada, las ventas de ese lapso ya asentadas quedan sin impuesto (la app avisa cuántas). En práctica lo corrige «Reiniciar la práctica»; con la contabilidad oficial habría que reversarlas una por una.
+- **Redondeo por línea.** Cada línea de venta se liquida aparte y al centavo; la suma del IVA de un mes puede diferir en centavos de aplicar la tarifa al total del mes.
+- **El informe da el impuesto, no los «ingresos gravados».** La base gravable por línea no se guarda; para la declaración se deduce del impuesto y la tarifa.
+- **IVA descontable sin prorrateo.** Si hay ventas gravadas y no gravadas, la proporción del IVA de las compras que se puede descontar no se calcula.
+- **El ICA es informativo**: no provisiona ni contabiliza; avisos y tableros, sobretasa bomberil y periodicidad no están modelados.
+
+**Al publicar:** aplicar la migración antes de publicar la app. No hay función que redesplegar.
+
+**Fuera de esta entrega:** base gravable por línea; prorrateo del IVA descontable; impuestos de valor fijo (solo porcentuales); re-liquidar ventas ya contabilizadas; provisión contable del ICA (fase 7); presentar declaraciones; factura electrónica propia (fase 9).
+
 ### Fase 7 — Estados financieros, cierre y activos (R18, R22)
 
 **Alcance.** Estado de situación financiera y estado de resultados comparativos; cambios en el patrimonio y flujos de efectivo si el marco es Grupo 2; plantilla de notas con las políticas vigentes; cierre mensual y anual; depreciación; provisión de renta guiada.
@@ -688,9 +728,9 @@ Común a todas las fases:
 | R9 Documento soporte y marca de no deducible | 3, 9 | db:com-03 · db:fe-03 |
 | R10 Proveedores con RUT y alerta | 3 | unit:com-02 |
 | R11 Retención en compras | 3 | unit:com-01 · db:com-02 · db:com-04 |
-| R12 Informes de retenciones e IVA | 6 | db:imp-01 · db:imp-02 |
-| R13 IVA del helado sin asumir | 6 | db:imp-03 · ui:imp-01 |
-| R14 ICA por municipio | 6 | db:imp-04 |
+| R12 Informes de retenciones e IVA | 6 | db:imp-01 · db:imp-02 · ui:imp-02 |
+| R13 IVA del helado sin asumir | 6 | db:imp-03 · db:imp-05 · unit:imp-01 · ui:imp-01 |
+| R14 ICA por municipio | 6 | db:imp-04 · ui:imp-02 |
 | R15 Bancos y caja | 2 | db:tes-01 · db:tes-03 |
 | R16 Consignación y alerta | 2 | db:tes-02 · unit:tes-01 · db:tes-04 |
 | R17 Conciliación bancaria | 8 | db:con-01 · db:con-02 · unit:con-02 |
@@ -765,7 +805,7 @@ Común a todas las fases:
 | D-3 (R19) | ¿Se hacen los ajustes de InstaPOS de la fase 9, y cuándo? | Hacerlos antes de integrar; corregir ya la exposición del token | Fase 9 |
 | D-4 | ¿En qué banco estará la cuenta y qué archivo de extracto entrega? | Elegir uno con descarga en CSV o Excel | Fase 8 |
 | D-5 | ¿La dueña tendrá salario u honorarios por producir? | Sí, para que su trabajo sea costo; decidirlo con la contadora | Fase 4 |
-| D-6 | ¿Habrá venta directa al consumidor en el local de Restrepo? | Decirlo ya: cambia el impuesto (T-2) | Fase 6 |
+| D-6 | ¿Habrá venta directa al consumidor en el local de Restrepo? | Decirlo ya: cambia el impuesto (T-2). Si aplica el impuesto al consumo, se agrega como otro impuesto de venta en Configuración, sin tocar código | Configurar la fase 6 |
 | D-7 | ¿A qué buzón se reenviará el correo del RUT? | Un buzón solo para facturas | Fase 11 |
 
 ### Para la asesora (María)
@@ -779,6 +819,8 @@ Común a todas las fases:
 | A-5 (R11) | Bases y UVT 2027 para retención | Cargar la UVT cuando la DIAN la publique; usar 10 y 2 UVT (T-7) | Fase 3 en producción |
 | A-6 (R10) | ¿Se exige el RUT "del año"? | La norma dice vigencia indefinida (T-10); dejar alerta a 12 meses como buena práctica | Nada |
 | A-7 | Revisión de la matriz y del mapeo de categorías a cuentas | Revisarla sobre los ejemplos del §6 | Fase 1 en producción |
+| A-8 | Si un producto lleva IVA e impuesto a ultraprocesados, ¿el segundo hace parte de la base del IVA? | No se pudo confirmar en la norma: la app nace sin respuesta y **no deja juntar los dos impuestos en un producto** hasta que se responda en Configuración › Impuestos | Solo esa combinación |
+| A-9 | ¿Qué cuentas de ingresos entran a la base del ICA (ventas, ingresos diversos, sobrantes)? | Marcarlas en Configuración › Impuestos › ICA; mientras estén «por definir» no suman | Informe del ICA |
 
 ### Para la contadora
 
@@ -794,6 +836,8 @@ Común a todas las fases:
 | C-8 | Tasa de absorción de indirectos y tratamiento de la diferencia en servicios de terceros | Tasa por unidad revisada cada trimestre; diferencia al costo de ventas en el cierre | Fase 4 |
 | C-9 | IVA en compras si el producto no resulta gravado, y en activos fijos | Mayor valor del costo (N14) | Fase 3 |
 | C-10 | ¿Aprueba el catálogo provisional y los ejemplos de la matriz? | Revisarlos junto con A-1 y A-7 | Fase 1 en producción |
+| C-11 | Si la empresa queda en el SIMPLE, ¿cómo se usan las cifras de IVA e ICA del informe? | El informe avisa cuando el régimen es SIMPLE y no cambia las cifras: decidir con ella qué se declara y dónde | Nada |
+| C-12 | ¿El IVA de las compras se descuenta completo si solo parte de lo vendido es gravado? | La app no prorratea: el informe muestra todo el IVA descontable contabilizado | Declaración de IVA |
 
 ## 11. Fuera de alcance
 

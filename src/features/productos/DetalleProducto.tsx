@@ -19,6 +19,7 @@ import { FormularioLinea } from './FormularioLinea'
 import { FormularioProducto } from './FormularioProducto'
 import { FormularioRendimiento } from './FormularioRendimiento'
 import { HistorialCosto } from './HistorialCosto'
+import { ImpuestosProducto } from './ImpuestosProducto'
 import { TarjetaCosto } from './TarjetaCosto'
 
 export function DetalleProducto() {
@@ -97,6 +98,7 @@ export function DetalleProducto() {
           <div className="mt-4 rounded-2xl bg-card">
             <HistorialCosto item={{ tipo: 'producto', id: presentacion.id }} unidad="und" />
           </div>
+          <ImpuestosProducto productoId={producto.id} />
         </div>
 
         <Card>

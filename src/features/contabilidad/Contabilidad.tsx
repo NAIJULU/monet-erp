@@ -1,5 +1,5 @@
-import { FlaskConical } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { FlaskConical, Percent } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +8,7 @@ import { usePerfil } from '@/lib/auth'
 import { formatoFecha } from '@/lib/formato'
 import { editaContabilidad } from '@/lib/permisos'
 import { useAjustesContables, useColaPendiente } from '@/lib/queries/contabilidad'
+import { useImpuestosPorProducto } from '@/lib/queries/impuestos'
 import { Comprobantes } from './Comprobantes'
 import { Configuracion } from './Configuracion'
 import { Equipos } from './Equipos'
@@ -25,6 +26,8 @@ export function Contabilidad() {
   const [params, setParams] = useSearchParams()
   const vista = (VISTAS as readonly string[]).includes(params.get('vista') ?? '') ? params.get('vista')! : 'pendientes'
   const pendientes = cola.data?.length ?? 0
+  const sinImpuesto = useImpuestosPorProducto().data?.pendientes ?? 0
+  const definiendo = vista === 'configuracion' && params.get('apartado') === 'impuestos' && params.get('de') === 'ventas'
 
   return (
     <>
@@ -44,6 +47,24 @@ export function Contabilidad() {
             Los comprobantes desde el {formatoFecha(ajustes.data.fecha_inicio_contable)} son de ensayo: sirven para revisar
             que todo quede bien antes de empezar. Cuando la empresa esté constituida, la administración inicia la
             contabilidad oficial en Configuración.
+          </AlertDescription>
+        </Alert>
+      )}
+      {sinImpuesto > 0 && !definiendo && (
+        <Alert className="mb-4">
+          <Percent />
+          <AlertTitle>
+            {sinImpuesto === 1 ? 'Hay un producto sin definir sus impuestos' : `Hay ${sinImpuesto} productos sin definir sus impuestos`}
+          </AlertTitle>
+          <AlertDescription>
+            Mientras tanto sus ventas se contabilizan sin impuesto.{' '}
+            {edita ? (
+              <Link className="font-medium underline underline-offset-4" to="/contabilidad?vista=configuracion&apartado=impuestos&de=ventas">
+                Definir
+              </Link>
+            ) : (
+              'Lo define la administración o quien lleva la contabilidad, en Configuración.'
+            )}
           </AlertDescription>
         </Alert>
       )}

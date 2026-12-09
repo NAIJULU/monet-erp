@@ -1,5 +1,6 @@
 import { CalendarCheck, FlaskConical, Lock, LockOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
@@ -22,24 +23,38 @@ import { Mapeo } from './Mapeo'
 import { Matriz } from './Matriz'
 import { Pastillas } from './Pastillas'
 
-type Apartado = 'arranque' | 'mapeo' | 'tesoreria' | 'impuestos' | 'catalogo' | 'matriz'
+const APARTADOS = [
+  ['arranque', 'Arranque y meses'],
+  ['mapeo', 'A qué cuenta va cada cosa'],
+  ['tesoreria', 'Caja y bancos'],
+  ['impuestos', 'Impuestos'],
+  ['catalogo', 'Catálogo de cuentas'],
+  ['matriz', 'Reglas'],
+] as const
+type Apartado = (typeof APARTADOS)[number][0]
 
+/** El apartado abierto va en la dirección (`?apartado=impuestos`) para poder enlazarlo desde un aviso. */
 export function Configuracion({ edita }: { edita: boolean }) {
-  const [apartado, setApartado] = useState<Apartado>('arranque')
+  const [params, setParams] = useSearchParams()
+  const apartado: Apartado = APARTADOS.find(([a]) => a === params.get('apartado'))?.[0] ?? 'arranque'
   return (
     <div className="flex flex-col gap-4">
       <Pastillas
         etiqueta="Apartado de configuración"
-        opciones={[
-          ['arranque', 'Arranque y meses'],
-          ['mapeo', 'A qué cuenta va cada cosa'],
-          ['tesoreria', 'Caja y bancos'],
-          ['impuestos', 'Impuestos'],
-          ['catalogo', 'Catálogo de cuentas'],
-          ['matriz', 'Reglas'],
-        ]}
+        opciones={APARTADOS}
         valor={apartado}
-        alCambiar={setApartado}
+        alCambiar={(v) =>
+          setParams(
+            (antes) => {
+              const p = new URLSearchParams(antes)
+              if (v === 'arranque') p.delete('apartado')
+              else p.set('apartado', v)
+              p.delete('de')
+              return p
+            },
+            { replace: true },
+          )
+        }
       />
       {apartado === 'arranque' && (
         <>

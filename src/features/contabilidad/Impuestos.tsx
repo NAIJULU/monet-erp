@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
@@ -33,6 +34,7 @@ import {
   useTarifasRetencion,
   useUvt,
 } from '@/lib/queries/impuestos'
+import { IcaMunicipios, ImpuestosDeVenta } from './ImpuestosVenta'
 import { Pastillas } from './Pastillas'
 import { SelectorCuenta } from './SelectorCuenta'
 
@@ -42,12 +44,48 @@ const Estado = ({ confirmado }: { confirmado: boolean }) => (
   <Badge variant={confirmado ? 'success' : 'warning'}>{confirmado ? 'Confirmada' : 'Por confirmar'}</Badge>
 )
 
+const PARTES = [
+  ['compras', 'En las compras'],
+  ['ventas', 'En las ventas'],
+  ['ica', 'ICA'],
+] as const
+type Parte = (typeof PARTES)[number][0]
+
+/** Los parámetros de impuestos, por partes. La parte abierta va en la dirección (`?de=ventas`) para poder enlazarla. */
+export function Impuestos({ edita }: { edita: boolean }) {
+  const [params, setParams] = useSearchParams()
+  const parte: Parte = PARTES.find(([p]) => p === params.get('de'))?.[0] ?? 'compras'
+  return (
+    <div className="flex flex-col gap-4">
+      <Pastillas
+        etiqueta="Parte de los impuestos"
+        opciones={PARTES}
+        valor={parte}
+        alCambiar={(v) =>
+          setParams(
+            (antes) => {
+              const p = new URLSearchParams(antes)
+              if (v === 'compras') p.delete('de')
+              else p.set('de', v)
+              return p
+            },
+            { replace: true },
+          )
+        }
+      />
+      {parte === 'compras' && <ImpuestosDeCompra edita={edita} />}
+      {parte === 'ventas' && <ImpuestosDeVenta edita={edita} />}
+      {parte === 'ica' && <IcaMunicipios edita={edita} />}
+    </div>
+  )
+}
+
 /**
  * Los parámetros de impuestos que usan las compras. Vienen cargados "por
  * confirmar": la app solo propone retenciones o revisa topes con lo que la
  * administración o la contadora ya confirmó.
  */
-export function Impuestos({ edita }: { edita: boolean }) {
+function ImpuestosDeCompra({ edita }: { edita: boolean }) {
   const ajustes = useAjustesTributarios()
   const uvt = useUvt()
   const tarifas = useTarifasRetencion()
@@ -67,7 +105,7 @@ export function Impuestos({ edita }: { edita: boolean }) {
   const uvtDelAnio = uvt.data.find((u) => u.anio === anio)
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <p className="text-sm text-muted-foreground">
         Para la administración y quien lleva la contabilidad. Las cifras vienen cargadas del plan «por confirmar»: la app solo las usa cuando
         alguien las confirma aquí. Los cambios aplican a las compras nuevas; las ya registradas no se tocan.
@@ -137,7 +175,7 @@ export function Impuestos({ edita }: { edita: boolean }) {
       </Card>
 
       <RutYEfectivo ajustes={a} uvt={uvtDelAnio ?? null} edita={edita} />
-    </div>
+    </>
   )
 }
 

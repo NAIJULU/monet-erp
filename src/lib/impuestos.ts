@@ -1,6 +1,7 @@
 // Impuestos en las compras: avisos y textos en palabras de quien compra.
 // Las cuentas (cuánto se retiene, si se pasa el tope) las hace la base con los
 // parámetros que la administración confirma; aquí solo se explican.
+import { numeroExcel, tablaCSV } from './contabilidad'
 import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from './formato'
 
 export type RegimenEmpresa = 'por_definir' | 'ordinario' | 'simple'
@@ -240,5 +241,255 @@ export function textoTopeEfectivo(tope: number | null): string {
   return (
     `Este pago en efectivo pasa ${tope === null ? 'del tope' : `de ${formatoPesos(tope)}`}. ` +
     'Un pago tan grande en efectivo puede no servir para descontar impuestos: si puedes, hazlo por el banco. Puedes guardarlo igual.'
+  )
+}
+
+/* ------------------------- Impuestos de lo que se vende ------------------------- */
+
+export type TipoImpuestoVenta = 'iva' | 'otro'
+/** De dónde sale la venta: un pedido o una feria. */
+export type CanalVenta = 'pedido' | 'feria'
+export const CANALES_VENTA: readonly CanalVenta[] = ['pedido', 'feria']
+export const NOMBRE_CANAL: Record<CanalVenta, string> = { pedido: 'En pedidos', feria: 'En ferias' }
+
+export interface ImpuestoVenta {
+  id: number
+  nombre: string
+  tipo: TipoImpuestoVenta
+  /** En porcentaje: 19 es 19 %. */
+  tarifa: number
+  cuenta_id: number
+  /** Solo para «otro»: si hace parte de la base del IVA. Nulo: por definir. */
+  suma_a_base_iva: boolean | null
+  confirmado: boolean
+  activo: boolean
+}
+
+/** La última respuesta de un producto para un impuesto en un canal. */
+export interface RespuestaImpuesto {
+  canal: CanalVenta
+  impuesto_id: number
+  aplica: boolean
+  desde: string
+}
+
+export interface ProductoImpuestos {
+  id: number
+  nombre: string
+  activo: boolean
+  respuestas: RespuestaImpuesto[]
+  /** En venta y con algún impuesto sin responder. */
+  pendiente: boolean
+}
+
+export interface ImpuestosPorProducto {
+  hoy: string
+  productos: ProductoImpuestos[]
+  pendientes: number
+  /** Impuestos que ya lleva algún producto: su tarifa y su cuenta no se cambian. */
+  en_uso: number[]
+}
+
+export interface IcaMunicipio {
+  id: number
+  municipio: string
+  departamento: string
+  base: 'ingresos' | 'cero'
+  tarifa_por_mil: number | null
+  confirmado: boolean
+  activo: boolean
+  nota: string | null
+}
+
+type ImpuestoALiquidar = Pick<ImpuestoVenta, 'id' | 'nombre' | 'tipo' | 'tarifa' | 'suma_a_base_iva'>
+
+export interface Liquidacion {
+  ingreso: number
+  impuestos: { id: number; nombre: string; valor: number }[]
+}
+
+/**
+ * Separa de un valor con impuestos incluidos lo que es de cada impuesto. Es la
+ * misma cuenta que hace la base (privado.liquidar_venta), con enteros para que
+ * dé lo mismo al centavo: con O = tarifas de los «otros», Ob = las de los que
+ * hacen parte de la base del IVA y t = la del IVA,
+ *   base = total / (1 + O + t × (1 + Ob)).
+ * Cada impuesto se redondea al centavo y el ingreso es lo que queda.
+ */
+export function liquidarVenta(total: number, impuestos: readonly ImpuestoALiquidar[]): Liquidacion {
+  const milesimas = (tarifa: number) => BigInt(Math.round(tarifa * 1000))
+  const CIEN_MIL = 100_000n
+  const ivas = impuestos.filter((i) => i.tipo === 'iva')
+  const otros = impuestos.filter((i) => i.tipo !== 'iva')
+  if (ivas.length > 1) {
+    throw new Error('Un producto no puede llevar dos IVA a la vez. Deja uno solo en Contabilidad › Configuración › Impuestos.')
+  }
+  const sinDefinir = otros.find((i) => i.suma_a_base_iva === null)
+  if (ivas.length === 1 && sinDefinir) {
+    throw new Error(
+      `Falta decir si «${sinDefinir.nombre}» hace parte de la base del IVA. Complétalo en Contabilidad › Configuración › Impuestos.`,
+    )
+  }
+  const iva = ivas.reduce((s, i) => s + milesimas(i.tarifa), 0n)
+  const suma = otros.reduce((s, i) => s + milesimas(i.tarifa), 0n)
+  const enBase = otros.filter((i) => i.suma_a_base_iva).reduce((s, i) => s + milesimas(i.tarifa), 0n)
+  const den = 10_000_000_000n + suma * CIEN_MIL + iva * (CIEN_MIL + enBase)
+  const centavos = BigInt(Math.round(total * 100))
+
+  let restante = centavos
+  const salida = impuestos.map((i) => {
+    const num = centavos * milesimas(i.tarifa) * (i.tipo === 'iva' ? CIEN_MIL + enBase : CIEN_MIL)
+    const valor = (2n * num + den) / (2n * den)
+    restante -= valor
+    return { id: i.id, nombre: i.nombre, valor: Number(valor) / 100 }
+  })
+  return { ingreso: Number(restante) / 100, impuestos: salida }
+}
+
+/** «IVA 19 %» (o solo el nombre si ya trae el porcentaje). */
+export function nombreImpuesto(i: Pick<ImpuestoVenta, 'nombre' | 'tarifa'>): string {
+  return i.nombre.includes('%') ? i.nombre : `${i.nombre} ${textoPorcentaje(i.tarifa)}`
+}
+
+/** La respuesta de un producto para un impuesto: una por canal (nula = sin definir). */
+export function respuestasDe(producto: ProductoImpuestos, impuestoId: number): Record<CanalVenta, RespuestaImpuesto | null> {
+  const de = (canal: CanalVenta) => producto.respuestas.find((r) => r.impuesto_id === impuestoId && r.canal === canal) ?? null
+  return { pedido: de('pedido'), feria: de('feria') }
+}
+
+/** ¿El producto responde lo mismo en pedidos y en ferias para ese impuesto? */
+export function mismaRespuesta(producto: ProductoImpuestos, impuestoId: number): boolean {
+  const { pedido, feria } = respuestasDe(producto, impuestoId)
+  return (pedido?.aplica ?? null) === (feria?.aplica ?? null) && (pedido?.desde ?? null) === (feria?.desde ?? null)
+}
+
+/** «Sí, desde el 1 feb 2027» · «No» · «Sin definir» */
+export function textoRespuesta(r: RespuestaImpuesto | null, hoy = hoyBogota()): string {
+  if (!r) return 'Sin definir'
+  if (!r.aplica) return r.desde > hoy ? `No, desde el ${formatoFecha(r.desde)}` : 'No'
+  return `Sí, desde el ${formatoFecha(r.desde)}`
+}
+
+/**
+ * El estado de un producto en una línea: «Lleva IVA 19 % · Impuesto a
+ * ultraprocesados: sin definir». Solo cuenta los impuestos activos.
+ */
+export function textoImpuestosProducto(producto: ProductoImpuestos, impuestos: readonly ImpuestoVenta[], hoy = hoyBogota()): string {
+  const partes = impuestos
+    .filter((i) => i.activo)
+    .map((i) => {
+      const { pedido, feria } = respuestasDe(producto, i.id)
+      const nombre = nombreImpuesto(i)
+      if (!pedido && !feria) return `${nombre}: sin definir`
+      if (!mismaRespuesta(producto, i.id)) {
+        return `${nombre}: ${NOMBRE_CANAL.pedido.toLowerCase()} ${textoRespuesta(pedido, hoy).toLowerCase()}, ${NOMBRE_CANAL.feria.toLowerCase()} ${textoRespuesta(feria, hoy).toLowerCase()}`
+      }
+      return pedido!.aplica ? `Lleva ${nombre} desde el ${formatoFecha(pedido!.desde)}` : `No lleva ${nombre}`
+    })
+  return partes.length === 0 ? 'No hay impuestos de venta activos.' : partes.join(' · ')
+}
+
+/* ------------------------------ Informe de impuestos ------------------------------ */
+
+export interface FilaRetencion {
+  concepto: string
+  tarifa: number
+  cuenta_codigo: string
+  cuenta: string
+  tercero_id: number
+  tercero: string
+  documento: string | null
+  base: number
+  valor: number
+}
+
+export interface InformeImpuestos {
+  desde: string
+  hasta: string
+  retenciones: {
+    filas: FilaRetencion[]
+    /** Movimientos de las cuentas de retención que no vienen de una compra (por ejemplo, pagarlas). */
+    otros_movimientos: number
+    total_periodo: number
+    saldo_anterior: number
+    saldo_final: number
+  }
+  iva: { generado: number; descontable: number; diferencia: number; saldo: number }
+  otros: { cuenta_codigo: string; cuenta: string; nombre: string; valor: number; saldo: number }[]
+  ica: {
+    base: number
+    cuentas: { id: number; codigo: string; nombre: string; suma_ica: boolean | null; valor: number }[]
+    /** Ingresos del periodo en cuentas que nadie ha dicho si suman o no. */
+    por_definir: number
+    municipios: {
+      id: number
+      municipio: string
+      departamento: string
+      base: 'ingresos' | 'cero'
+      tarifa_por_mil: number | null
+      confirmado: boolean
+      nota: string | null
+      base_gravable: number
+      /** Nulo: falta confirmar la tarifa. */
+      valor: number | null
+    }[]
+    regimen_empresa: RegimenEmpresa
+  }
+}
+
+/** «a pagar», «a favor» o «en cero» según el signo. */
+export function sentidoSaldo(valor: number): string {
+  return valor > 0 ? 'a pagar' : valor < 0 ? 'a favor' : 'en cero'
+}
+
+export function csvRetenciones(i: InformeImpuestos): string {
+  const r = i.retenciones
+  return tablaCSV(
+    ['Concepto', 'Tercero', 'Documento', 'Cuenta', 'Base', 'Tarifa %', 'Retenido'],
+    [
+      ...r.filas.map((f) => [
+        NOMBRE_CONCEPTO[f.concepto as ConceptoRetencion] ?? f.concepto,
+        f.tercero,
+        f.documento ?? '',
+        f.cuenta_codigo,
+        numeroExcel(f.base),
+        numeroExcel(f.tarifa),
+        numeroExcel(f.valor),
+      ]),
+      ...(r.otros_movimientos !== 0 ? [['Otros movimientos de las cuentas de retención', '', '', '', '', '', numeroExcel(r.otros_movimientos)]] : []),
+      ['Total del periodo', '', '', '', '', '', numeroExcel(r.total_periodo)],
+      ['Venía de antes', '', '', '', '', '', numeroExcel(r.saldo_anterior)],
+      ['Queda por pagar', '', '', '', '', '', numeroExcel(r.saldo_final)],
+    ],
+  )
+}
+
+export function csvIva(i: InformeImpuestos): string {
+  return tablaCSV(
+    ['Impuesto', 'Cuenta', 'Del periodo', 'Acumulado a la fecha'],
+    [
+      ['IVA generado en las ventas', '', numeroExcel(i.iva.generado), ''],
+      ['IVA descontable de las compras', '', numeroExcel(i.iva.descontable), ''],
+      ['IVA: generado menos descontable', '', numeroExcel(i.iva.diferencia), numeroExcel(i.iva.saldo)],
+      ...i.otros.map((o) => [o.nombre, o.cuenta_codigo, numeroExcel(o.valor), numeroExcel(o.saldo)]),
+    ],
+  )
+}
+
+export function csvIca(i: InformeImpuestos): string {
+  return tablaCSV(
+    ['Municipio', 'Departamento', 'Base', 'Tarifa por mil', 'ICA'],
+    [
+      ...i.ica.municipios.map((m) => [
+        m.municipio,
+        m.departamento,
+        numeroExcel(m.base_gravable),
+        m.tarifa_por_mil === null ? '' : numeroExcel(m.tarifa_por_mil),
+        m.valor === null ? 'Tarifa por confirmar' : numeroExcel(m.valor),
+      ]),
+      [],
+      ['Cuenta de ingresos', 'Nombre', 'Del periodo', '¿Entra a la base?', ''],
+      ...i.ica.cuentas.map((c) => [c.codigo, c.nombre, numeroExcel(c.valor), c.suma_ica === null ? 'Por definir' : c.suma_ica ? 'Sí' : 'No', '']),
+    ],
   )
 }

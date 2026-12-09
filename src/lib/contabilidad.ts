@@ -13,6 +13,8 @@ export interface CuentaContable {
   acepta_movimiento: boolean
   exige_tercero: boolean
   activo: boolean
+  /** Solo cuentas de ingresos: si entra a la base del ICA. Nulo: por definir. */
+  suma_ica?: boolean | null
 }
 
 export type TipoDocumento = 'NIT' | 'CC' | 'CE' | 'PAS' | 'OTRO'
@@ -217,7 +219,7 @@ export const NOMBRE_ORIGEN_CUENTA: Record<OrigenCuenta, string> = {
   producto_ingreso: 'La cuenta de ingresos del producto',
   insumo_inventario: 'La cuenta de inventario de lo comprado',
   producto_costo: 'La cuenta de costo de ventas del producto',
-  cuenta_del_item: 'La cuenta del equipo, de la tarifa de retención o del inventario que se mueve',
+  cuenta_del_item: 'La cuenta del equipo, de la retención, del impuesto de la venta o del inventario que se mueve',
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -368,7 +370,7 @@ export function parsearCatalogo(texto: string): { cuentas: CuentaImportada[]; er
 }
 
 /** Número para Excel en español: sin miles, coma decimal. */
-function numeroExcel(n: number | null | undefined): string {
+export function numeroExcel(n: number | null | undefined): string {
   if (n === null || n === undefined) return ''
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')
 }

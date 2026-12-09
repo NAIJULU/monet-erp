@@ -1261,7 +1261,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <tbody>
       <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
-      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar) e inventario (lo que vale contra lo que dicen los libros).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar), inventario (lo que vale contra lo que dicen los libros) e <a href="#informe-impuestos">impuestos</a> (retenciones, IVA e ICA del periodo).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
       <tr><td><b>Equipos</b></td><td>Los equipos comprados (congelador, máquinas) con su costo y la compra de la que vienen.</td><td>Consultar qué equipos tiene la empresa. El desgaste (depreciación) se llevará más adelante.</td></tr>
       <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, impuestos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto (su venta y su costo), y a qué cuenta de inventario entra lo comprado y lo producido; definir los impuestos; cerrar el mes.</td></tr>
@@ -1269,7 +1269,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   </table></div>
 
   <h3 id="impuestos">Configuración → Impuestos</h3>
-  <p>Para la administración y quien lleva la contabilidad. Las cifras vienen cargadas <b>«por confirmar»</b>: la app no las usa hasta que alguien las confirma aquí. Los cambios aplican a las compras nuevas; las ya registradas no se tocan.</p>
+  <p>Para la administración y quien lleva la contabilidad. Las cifras vienen cargadas <b>«por confirmar»</b>: la app no las usa hasta que alguien las confirma aquí. La pantalla tiene tres partes: <span class="ui">En las compras</span>, <a href="#impuestos-venta"><span class="ui">En las ventas</span></a> e <a href="#ica"><span class="ui">ICA</span></a>.</p>
+  <p><b>En las compras.</b> Los cambios aplican a las compras nuevas; las ya registradas no se tocan.</p>
   <ul>
     <li><b>Régimen de la empresa:</b> por definir, ordinario o SIMPLE. Mientras esté por definir, la app no propone retenciones. En el SIMPLE la empresa no retiene.</li>
     <li><b>IVA de las compras:</b> si se descuenta, el IVA anotado en cada compra va aparte; si no (o mientras no se defina), queda en el costo de lo comprado.</li>
@@ -1278,6 +1279,52 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>RUT y efectivo:</b> cada cuántos meses pedir un RUT nuevo y desde cuántas UVT avisar un pago en efectivo.</li>
     <li>En <span class="ui">A qué cuenta va cada cosa</span> se elige qué tipo de retención le aplica a cada categoría de gasto y la cuenta de los equipos.</li>
   </ul>
+
+  <h3 id="impuestos-venta">Impuestos de lo que vendes</h3>
+  <p>En <span class="ui">Configuración → Impuestos → En las ventas</span>. <b>El precio que cobras ya incluye el impuesto:</b> el cliente paga lo mismo y la contabilidad separa la parte que es del impuesto. Quien registra pedidos o vende en ferias no ve nada distinto.</p>
+  <div class="aviso nota"><strong>Nada cambia hasta que lo definas</strong><p>Mientras un producto esté «sin definir», sus ventas se contabilizan como siempre, sin impuesto. Contabilidad lo recuerda con el aviso «Hay productos sin definir sus impuestos».</p></div>
+  <ol>
+    <li><b>Confirma la tarifa.</b> Vienen cargados «por confirmar» el IVA y el impuesto a ultraprocesados. Pregúntale la tarifa a quien lleva la contabilidad, revisa la cuenta y toca <span class="ui">Confirmar</span>. Si hace falta otro, toca <span class="ui">Agregar otro impuesto</span>.</li>
+    <li><b>Elige desde cuándo.</b> En <span class="ui">La respuesta rige desde</span> pon la fecha desde la que aplica. Las ventas anteriores a esa fecha no cambian.</li>
+    <li><b>Responde por producto.</b> En cada producto toca <span class="ui">Sí</span> o <span class="ui">No</span>. La respuesta vale para pedidos y para ferias; si no es igual, toca <span class="ui">Es distinto en ferias</span> y responde cada uno. <span class="ui">Todos sí</span> y <span class="ui">Todos no</span> responden por todos los productos a la vez.</li>
+  </ol>
+  <div class="capturas">
+    <figure><a href="media/img/impuestos-pendientes.webp"><img src="media/img/impuestos-pendientes.webp" width="390" height="465" loading="lazy" alt="Contabilidad con el aviso Hay 2 productos sin definir sus impuestos: mientras tanto sus ventas se contabilizan sin impuesto."></a><figcaption>El aviso de Contabilidad mientras falten productos por definir.</figcaption></figure>
+    <figure><a href="media/img/impuesto-por-producto.webp"><img src="media/img/impuesto-por-producto.webp" width="390" height="794" loading="lazy" alt="Qué impuesto lleva cada producto: la fecha desde la que rige la respuesta, el IVA 19 % confirmado, el Envuelto con Sí desde el 9 de diciembre de 2026 y el Quesadillo sin definir."></a><figcaption>El Envuelto lleva IVA desde la fecha elegida; el Quesadillo sigue sin definir. Datos de ejemplo.</figcaption></figure>
+  </div>
+  <div class="capturas"><figure class="ancha"><a href="media/img/impuestos-de-venta.webp"><img src="media/img/impuestos-de-venta.webp" width="1280" height="1257" loading="lazy" alt="Qué impuesto lleva cada producto en un computador: el Envuelto lleva IVA en ferias y no en pedidos; el impuesto a ultraprocesados está por confirmar y solo deja responder No."></a><figcaption>Una respuesta distinta para pedidos y para ferias. Datos de ejemplo.</figcaption></figure></div>
+  <ul>
+    <li><b>«Sí» pide la tarifa confirmada;</b> «No» se puede responder siempre.</li>
+    <li><b>Lo que ya llevan productos no se edita.</b> Si la tarifa cambia, agrega otro impuesto con la tarifa nueva y asígnalo desde la fecha del cambio: las ventas de antes conservan la tarifa de antes.</li>
+    <li><b>Un producto lleva un solo IVA.</b> Si le asignas otro, reemplaza al anterior desde esa fecha.</li>
+    <li><b>IVA y otro impuesto en el mismo producto:</b> antes hay que decir si ese otro impuesto «hace parte de la base del IVA». Es una pregunta para quien lleva la contabilidad; mientras diga «No sé todavía», la app no deja juntarlos.</li>
+    <li><b>Las ventas ya contabilizadas no se recalculan.</b> Si eliges una fecha pasada, la app te dice cuántas ventas quedan como estaban.</li>
+  </ul>
+  <p><b>Ejemplo.</b> Vendes 3 envueltos a $8.000 en una feria y el Envuelto lleva IVA del 19 %. A la caja entran los mismos $24.000; el comprobante lleva $20.168,07 a la venta y $3.831,93 al IVA por pagar.</p>
+  <p>La ficha de cada producto, en <span class="ui">Productos y recetas</span>, dice qué impuestos lleva.</p>
+
+  <h3 id="ica">ICA por municipio</h3>
+  <p>En <span class="ui">Configuración → Impuestos → ICA</span> se dice en qué municipios se declara el impuesto de industria y comercio. Vienen cargados «por confirmar» Restrepo (sobre los ingresos) y Medellín (sin base, en cero).</p>
+  <ul>
+    <li><b>Solo un municipio lleva los ingresos.</b> Los demás se declaran sin base.</li>
+    <li><b>La tarifa es «por mil»</b> y se confirma contra el acuerdo del municipio. Sin confirmar, el informe muestra la base pero no el valor.</li>
+    <li><b>Qué ingresos entran a la base:</b> marca cada cuenta de ingresos con <span class="ui">Suma</span> o <span class="ui">No suma</span>. Las que estén «por definir» no suman y el informe avisa cuánto quedó por fuera.</li>
+  </ul>
+  <div class="capturas"><figure class="ancha"><a href="media/img/ica-municipios.webp"><img src="media/img/ica-municipios.webp" width="1280" height="1039" loading="lazy" alt="ICA por municipio: Restrepo confirmado sobre los ingresos al 4 por mil, Medellín sin base y por confirmar, y las cuentas de ingresos con los botones Suma y No suma."></a><figcaption>Restrepo lleva los ingresos; Medellín se declara en cero. Datos de ejemplo.</figcaption></figure></div>
+  <p>El ICA solo se informa: la app no lo contabiliza ni lo declara.</p>
+
+  <h3 id="informe-impuestos">Libros → Impuestos: cuánto se debe</h3>
+  <p>Elige el periodo y verás tres tarjetas. Cada una se descarga para Excel con su botón.</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Tarjeta</th><th scope="col">Qué muestra</th></tr></thead>
+    <tbody>
+      <tr><td><b>Retenciones por pagar</b></td><td>Lo que se les descontó a los proveedores en las compras del periodo, por tipo de retención y por proveedor, con la base y la tarifa. Una compra anulada no cuenta. Abajo: lo retenido en el periodo, lo que venía de antes y lo que queda por pagar.</td></tr>
+      <tr><td><b>IVA y otros impuestos de las ventas</b></td><td>El IVA de las ventas menos el IVA de las compras, y si el resultado es a pagar o a favor. Debajo, los demás impuestos que van dentro del precio.</td></tr>
+      <tr><td><b>ICA por municipio</b></td><td>La base (los ingresos de las cuentas marcadas, ya sin los impuestos de la venta) y el valor en cada municipio.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="capturas"><figure class="ancha"><a href="media/img/informe-impuestos.webp"><img src="media/img/informe-impuestos.webp" width="1280" height="1169" loading="lazy" alt="Libros, Impuestos: retenciones por pagar de 25.000 pesos a Distribuidora Andina, IVA del periodo a pagar de 3.831,93 pesos e ICA de Restrepo de 80,67 pesos sobre una base de 20.168,07."></a><figcaption>Retenciones, IVA e ICA de un periodo. Datos de ejemplo.</figcaption></figure></div>
+  <p>Todo sale de lo ya contabilizado. Sirve para preparar las declaraciones con quien lleva la contabilidad; la app no las presenta.</p>
 
   <h3 id="costo-inventario">El costo del inventario</h3>
   <p>Nadie tiene que registrar nada nuevo: sale de las compras, las producciones, las entregas, las ventas de feria, las mermas y los conteos que ya se anotan.</p>

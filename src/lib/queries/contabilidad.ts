@@ -64,7 +64,7 @@ export function useCuentas() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('cuentas_contables')
-        .select('id, codigo, nombre, clase, naturaleza, cuenta_padre_id, acepta_movimiento, exige_tercero, activo')
+        .select('id, codigo, nombre, clase, naturaleza, cuenta_padre_id, acepta_movimiento, exige_tercero, activo, suma_ica')
         .order('codigo')
       if (error) throw error
       return (data ?? []) as CuentaContable[]
