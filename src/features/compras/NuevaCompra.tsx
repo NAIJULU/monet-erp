@@ -34,13 +34,16 @@ import {
   type TipoSoporte,
 } from '@/lib/compras'
 import { mensajeError } from '@/lib/errores'
-import { formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
+import { buscarProveedor, emparejar, emparejeCompleto, emparejeConInsumo, emparejeVacio, lineasDeFactura, type Empareje } from '@/lib/factura'
+import { formatoCosto, formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
 import { aPagarProveedor, avisosProveedor, textoAviso, textoAvisoProveedor, type ImpuestosCompra } from '@/lib/impuestos'
 import { unidadesCompatibles } from '@/lib/inventario'
 import { tienePermiso } from '@/lib/permisos'
 import {
   opcionesImpuestosCompra,
   useCompra,
+  useCompraPorCufe,
+  useEquivalencias,
   useImpuestosCompra,
   useInsumosCompra,
   useItemsProveedor,
@@ -56,8 +59,10 @@ import { NOMBRE_UNIDAD, UNIDADES, convertir } from '@/lib/unidades'
 import { useQuieto } from '@/lib/useQuieto'
 import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
 import { AvisosCompra } from './AvisosCompra'
+import { CargarXml, textoDocumento, type FacturaCargada } from './CargarXml'
 import { FormularioInsumoRapido } from './FormularioInsumoRapido'
 import { FormularioProveedor } from './FormularioProveedor'
+import { RenglonesFactura } from './RenglonesFactura'
 import { TarjetaRetencion } from './TarjetaRetencion'
 
 const TITULO_LINEA = { insumo: 'Ingrediente o empaque', gasto: 'Otro gasto', activo: 'Equipo' } as const
@@ -79,9 +84,13 @@ function unidadPrecioDe(insumo: InsumoCompra | undefined, unidad: Unidad | null)
   return base ? unidadDePrecio(base) : null
 }
 
-/** Una compra completa en una sola captura: proveedor, lo comprado, soporte y pago. */
+/**
+ * Una compra completa en una sola captura: proveedor, lo comprado, soporte y
+ * pago. Con la factura electrónica del proveedor cargada, llega llena: solo se
+ * responde qué es cada renglón la primera vez.
+ */
 export function NuevaCompra() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const perfil = usePerfil()
   const baseId = params.get('base') ? Number(params.get('base')) : null
@@ -118,8 +127,23 @@ export function NuevaCompra() {
   // Lo que la base calculó en el último «Revisar»: con eso se confirma y se guarda.
   const [revisados, setRevisados] = useState<ImpuestosCompra | null>(null)
   const [revisando, setRevisando] = useState(false)
+  // La factura electrónica cargada y lo que se respondió de cada renglón.
+  const [cargada, setCargada] = useState<FacturaCargada | null>(null)
+  const [emparejes, setEmparejes] = useState<Empareje[]>([])
+  const factura = cargada?.factura ?? null
+  // Se llegó a cargar la factura: el formulario espera a que se cargue o se decida ir a mano.
+  const soloCargar = params.get('factura') === '1' && !cargada
 
   const itemsProveedor = useItemsProveedor(terceroId)
+  const equivalencias = useEquivalencias(factura ? terceroId : null)
+  const yaEsta = useCompraPorCufe(factura?.cufe ?? null, terceroId, factura?.numero ?? null)
+
+  // Lo aprendido de este proveedor llena los renglones que nadie ha respondido.
+  useEffect(() => {
+    if (!factura || !equivalencias.data) return
+    const sabidos = emparejar(factura.renglones, equivalencias.data)
+    setEmparejes((es) => es.map((e, i) => (e.destino === null && sabidos[i]?.aprendido ? sabidos[i] : e)))
+  }, [factura, equivalencias.data])
 
   // "Usar como base": se copian el proveedor y lo comprado; los valores se escriben de nuevo.
   const copiada = useRef(false)
@@ -153,16 +177,23 @@ export function NuevaCompra() {
   )
   const insumoDe = (id: number | null) => insumos.data?.find((i) => i.id === id)
   const proveedor = proveedores.data?.find((p) => p.id === terceroId)
-  const total = totalLineas(lineas)
+  // Con factura, las líneas salen de sus renglones y de lo respondido en cada uno.
+  const lineasVigentes = useMemo(() => (factura ? lineasDeFactura(factura, emparejes) : lineas), [factura, emparejes, lineas])
+  const total = totalLineas(lineasVigentes)
+  const enLaFactura = useMemo(() => (factura ? buscarProveedor(proveedores.data ?? [], factura.emisor) : null), [factura, proveedores.data])
+  const faltanRenglones = factura ? emparejes.filter((e) => !emparejeCompleto(e)).length : 0
 
   // La retención y los avisos los calcula la base con lo que se lleva escrito.
   const datosImpuestos = useMemo(() => {
-    const conValor = lineas
+    const conValor = lineasVigentes
       .filter((l) => (l.valor ?? 0) > 0)
-      .map((l) => ({ destino: l.destino, categoria_id: l.categoria_id, valor: l.valor }))
+      .map((l) => ({ destino: l.destino, categoria_id: l.categoria_id, valor: l.valor, ...(factura ? { iva: l.iva ?? 0 } : {}) }))
     if (terceroId === null || conValor.length === 0) return null
-    return { tercero_id: terceroId, fecha, tipo_soporte: tipoSoporte, iva: iva ?? 0, lineas: conValor }
-  }, [terceroId, fecha, tipoSoporte, iva, lineas])
+    // Con factura el IVA va en cada renglón; a mano, uno para toda la compra.
+    return factura
+      ? { tercero_id: terceroId, fecha, tipo_soporte: tipoSoporte, cufe: factura.cufe, adquirente: factura.adquirente, lineas: conValor }
+      : { tercero_id: terceroId, fecha, tipo_soporte: tipoSoporte, iva: iva ?? 0, lineas: conValor }
+  }, [terceroId, fecha, tipoSoporte, iva, lineasVigentes, factura])
   const datosQuietos = useQuieto(datosImpuestos, 500)
   const impuestosAhora = useImpuestosCompra(datosQuietos)
   // Se conserva el último cálculo mientras llega el siguiente, para que el aviso no parpadee.
@@ -190,8 +221,46 @@ export function NuevaCompra() {
       return vacia ? [linea] : [...ls, linea]
     })
 
+  const cargarFactura = (c: FacturaCargada) => {
+    const f = c.factura
+    setCargada(c)
+    setEmparejes(f.renglones.map(emparejeVacio))
+    setTerceroId(buscarProveedor(proveedores.data ?? [], f.emisor).exacto?.id ?? null)
+    setFecha(f.fecha)
+    setTipoSoporte('factura_electronica')
+    setNumeroSoporte(f.numero)
+    setIva(null)
+    setDescontada(null)
+    // La forma de pago de la factura se propone; se puede cambiar.
+    if (f.formaPago) setComoPago(f.formaPago === 'contado' ? 'toda' : 'nada')
+    if (c.pdf) setArchivo(c.pdf)
+    setErrorArchivo(null)
+    setFalta(null)
+  }
+
+  // Lo cargado queda como una compra a mano, para poder corregirla.
+  const quitarFactura = () => {
+    if (!factura) return
+    setLineas(lineasDeFactura(factura, emparejes).map((l) => ({ ...l, clave: crypto.randomUUID(), iva: undefined, alias: undefined })))
+    setIva(factura.iva > 0 ? factura.iva : null)
+    setCargada(null)
+    setEmparejes([])
+    setFalta(null)
+    if (params.has('factura')) setParams({}, { replace: true })
+  }
+
+  const cambiarEmpareje = (indice: number, e: Empareje) => setEmparejes((es) => es.map((x, i) => (i === indice ? e : x)))
+
   const borrador = (retencionSugerida: number) => ({
-    iva,
+    iva: factura ? null : iva,
+    factura: factura
+      ? {
+          cufe: factura.cufe,
+          total: factura.total,
+          emisor: { tipo_documento: factura.emisor.tipo_documento, numero_documento: factura.emisor.numero_documento, dv: factura.emisor.dv },
+          adquirente: factura.adquirente,
+        }
+      : null,
     retencion: retencionSugerida,
     retencionDescontada: descontada,
     tercero_id: terceroId,
@@ -199,7 +268,7 @@ export function NuevaCompra() {
     tipo_soporte: tipoSoporte,
     numero_soporte: numeroSoporte.trim(),
     nota: nota.trim(),
-    lineas,
+    lineas: lineasVigentes,
     comoPago,
     valorPagado,
     metodo_pago_id: metodoId,
@@ -207,6 +276,19 @@ export function NuevaCompra() {
 
   const revisar = async (ev: React.FormEvent) => {
     ev.preventDefault()
+    if (factura) {
+      if (terceroId === null) return setFalta('Dinos quién es el proveedor de la factura.')
+      const sinResponder = emparejes.findIndex((e) => !emparejeCompleto(e))
+      if (sinResponder >= 0) {
+        const r = factura.renglones[sinResponder]
+        const e = emparejes[sinResponder]
+        return setFalta(
+          e.destino === 'insumo' && e.insumo_id !== null
+            ? `Renglón ${sinResponder + 1} («${r.descripcion}»): escribe cuánto trae cada uno y en qué unidad.`
+            : `Renglón ${sinResponder + 1} («${r.descripcion}»): falta decir qué es.`,
+        )
+      }
+    }
     const previa = validarCompra(borrador(0))
     if (!previa.ok) return setFalta(previa.mensaje)
     // Se le pregunta a la base con lo que hay escrito ahora mismo. Si no responde,
@@ -235,13 +317,13 @@ export function NuevaCompra() {
     const r = validarCompra(borrador(revisados?.retencion ?? 0))
     if (!r.ok) return
     registrar.mutate(
-      { datos: r.datos, pago: r.pago, clientUuid: uuid, archivo },
+      { datos: r.datos, pago: r.pago, clientUuid: uuid, archivo, xml: cargada?.xml ?? null },
       {
         onSuccess: (res) => {
           const texto =
             res.saldo > 0
-              ? `Compra guardada. Quedan por pagar ${formatoPesos(res.saldo)} a ${proveedor?.nombre ?? 'el proveedor'}.`
-              : `Compra guardada y pagada: ${formatoPesos(res.total)}.`
+              ? `Compra guardada. Quedan por pagar ${formatoCosto(res.saldo)} a ${proveedor?.nombre ?? 'el proveedor'}.`
+              : `Compra guardada y pagada: ${formatoCosto(res.total)}.`
           if (res.soporteFallido) {
             toast.warning(`${texto} La foto del soporte NO se pudo subir: adjúntala de nuevo desde la compra.`, { duration: 12000 })
           } else {
@@ -269,9 +351,16 @@ export function NuevaCompra() {
   const fallo = [proveedores, insumos, categorias, metodos].find((q) => q.isError)
   if (fallo) return <ErrorCarga error={fallo.error} alReintentar={() => fallo.refetch()} />
 
-  const sugeridos = (itemsProveedor.data ?? []).filter(
-    (it) => !lineas.some((l) => l.destino === it.destino && l.insumo_id === it.insumo_id && l.categoria_id === it.categoria_id),
-  )
+  const sugeridos = factura
+    ? []
+    : (itemsProveedor.data ?? []).filter(
+        (it) => !lineas.some((l) => l.destino === it.destino && l.insumo_id === it.insumo_id && l.categoria_id === it.categoria_id),
+      )
+  const registrada = factura ? (yaEsta.data?.registrada ?? null) : null
+  const parecida = factura && !registrada ? (yaEsta.data?.parecida ?? null) : null
+  // Los valores de una factura pueden traer centavos.
+  const decimales = Number.isInteger(total) ? 0 : 2
+  const sinDocumento = (proveedores.data ?? []).filter((p) => !p.numero_documento)
   const pagoRevisado = validarCompra(borrador(revisados?.retencion ?? 0))
   const retencionRevisada = revisados?.retencion ?? 0
   const mesesRut = ajustesTributarios.data?.rut_vigencia_meses ?? 12
@@ -287,25 +376,114 @@ export function NuevaCompra() {
       </Button>
       <EncabezadoPagina titulo="Registrar compra" descripcion="Lo comprado entra al inventario y queda anotado lo que se pagó o se debe." />
 
-      <form onSubmit={revisar} noValidate className="flex max-w-3xl flex-col gap-4">
+      <div className="mb-4 flex max-w-3xl flex-col gap-4">
+        <CargarXml cargada={cargada} alCargar={cargarFactura} alQuitar={quitarFactura} destacado={soloCargar} />
+        {soloCargar && (
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button asChild type="button" variant="outline">
+              <Link to="/compras">Cancelar</Link>
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setParams({}, { replace: true })}>
+              No tengo el archivo: registrarla a mano
+            </Button>
+          </div>
+        )}
+        {registrada && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              Esta factura ya está registrada: compra del {formatoFecha(registrada.fecha)} a {registrada.proveedor}, por {formatoCosto(registrada.total)}.{' '}
+              <Link to={`/compras/${registrada.id}`} className="font-medium underline">
+                Ver la compra
+              </Link>
+            </AlertDescription>
+          </Alert>
+        )}
+        {parecida && (
+          <Alert>
+            <AlertDescription>
+              Ya hay una compra a {parecida.proveedor} con el número {factura?.numero}: del {formatoFecha(parecida.fecha)}, por {formatoCosto(parecida.total)}. Si es
+              la misma, no la registres otra vez.{' '}
+              <Link to={`/compras/${parecida.id}`} className="font-medium underline">
+                Ver la compra
+              </Link>
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
+
+      <form onSubmit={revisar} noValidate className={soloCargar ? 'hidden' : 'flex max-w-3xl flex-col gap-4'}>
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">¿A quién le compraste?</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="compra-proveedor">Proveedor</FieldLabel>
-                <SelectorBuscable
-                  id="compra-proveedor"
-                  opciones={(proveedores.data ?? []).map((p) => ({ valor: String(p.id), texto: p.nombre, detalle: p.numero_documento }))}
-                  valor={terceroId === null ? null : String(terceroId)}
-                  alCambiar={(v) => setTerceroId(Number(v))}
-                  marcador="Elige o escribe el nombre"
-                  etiquetaBuscar="Buscar proveedor"
-                  alCrear={setProveedorNuevo}
-                />
-              </Field>
+              {!factura ? (
+                <Field>
+                  <FieldLabel htmlFor="compra-proveedor">Proveedor</FieldLabel>
+                  <SelectorBuscable
+                    id="compra-proveedor"
+                    opciones={(proveedores.data ?? []).map((p) => ({ valor: String(p.id), texto: p.nombre, detalle: p.numero_documento }))}
+                    valor={terceroId === null ? null : String(terceroId)}
+                    alCambiar={(v) => setTerceroId(Number(v))}
+                    marcador="Elige o escribe el nombre"
+                    etiquetaBuscar="Buscar proveedor"
+                    alCrear={setProveedorNuevo}
+                  />
+                </Field>
+              ) : proveedor ? (
+                <div aria-label="Proveedor de la factura">
+                  <p className="text-sm text-muted-foreground">Proveedor</p>
+                  <p className="font-medium">{proveedor.nombre}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {textoDocumento(factura.emisor)}
+                    {enLaFactura?.exacto?.id !== proveedor.id && ' · con esta compra queda guardado su documento'}
+                  </p>
+                  {enLaFactura?.exacto?.id !== proveedor.id && (
+                    <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setTerceroId(null)}>
+                      No es {proveedor.nombre}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3" aria-label="Proveedor de la factura">
+                  <p>
+                    La factura es de <span className="font-medium">{factura.emisor.nombre}</span> ({textoDocumento(factura.emisor)}), que todavía no está entre
+                    tus proveedores con ese documento.
+                  </p>
+                  {(enLaFactura?.parecidos.length ?? 0) > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm font-medium">¿Es alguno de estos?</p>
+                      <div className="flex flex-wrap gap-2" role="group" aria-label="Proveedores parecidos">
+                        {enLaFactura?.parecidos.map((p) => (
+                          <Button key={p.id} type="button" variant="outline" size="sm" onClick={() => setTerceroId(p.id)}>
+                            Sí, es {p.nombre}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <Button type="button" onClick={() => setProveedorNuevo(factura.emisor.nombre)}>
+                      <Plus data-icon="inline-start" />
+                      Crear a {factura.emisor.nombre}
+                    </Button>
+                  </div>
+                  {sinDocumento.length > 0 && (
+                    <Field>
+                      <FieldLabel htmlFor="compra-proveedor">O elige uno que ya tengas sin documento</FieldLabel>
+                      <SelectorBuscable
+                        id="compra-proveedor"
+                        opciones={sinDocumento.map((p) => ({ valor: String(p.id), texto: p.nombre }))}
+                        valor={null}
+                        alCambiar={(v) => setTerceroId(Number(v))}
+                        marcador="Elige o escribe el nombre"
+                        etiquetaBuscar="Buscar proveedor"
+                      />
+                    </Field>
+                  )}
+                </div>
+              )}
               {proveedor && avisosDelProveedor.length > 0 && (
                 <Alert>
                   <AlertDescription>
@@ -323,11 +501,11 @@ export function NuevaCompra() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="compra-fecha">Fecha</FieldLabel>
-                  <Input id="compra-fecha" type="date" max={hoyBogota()} value={fecha} onChange={(ev) => setFecha(ev.target.value)} />
+                  <Input id="compra-fecha" type="date" max={hoyBogota()} value={fecha} disabled={Boolean(factura)} onChange={(ev) => setFecha(ev.target.value)} />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="compra-soporte">¿Qué te dieron?</FieldLabel>
-                  <Select value={tipoSoporte} onValueChange={(v) => setTipoSoporte(v as TipoSoporte)}>
+                  <Select value={tipoSoporte} onValueChange={(v) => setTipoSoporte(v as TipoSoporte)} disabled={Boolean(factura)}>
                     <SelectTrigger id="compra-soporte" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -341,8 +519,8 @@ export function NuevaCompra() {
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="compra-numero">Número (opcional)</FieldLabel>
-                  <Input id="compra-numero" value={numeroSoporte} maxLength={60} onChange={(ev) => setNumeroSoporte(ev.target.value)} />
+                  <FieldLabel htmlFor="compra-numero">{factura ? 'Número' : 'Número (opcional)'}</FieldLabel>
+                  <Input id="compra-numero" value={numeroSoporte} maxLength={60} disabled={Boolean(factura)} onChange={(ev) => setNumeroSoporte(ev.target.value)} />
                 </Field>
               </div>
             </FieldGroup>
@@ -352,7 +530,11 @@ export function NuevaCompra() {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">¿Qué compraste?</CardTitle>
-            <CardDescription>Escribe lo que pagaste por cada cosa, con el IVA incluido.</CardDescription>
+            <CardDescription>
+              {factura
+                ? 'Esto es lo que trae la factura. Dinos qué es cada cosa: la próxima factura de este proveedor ya llega respondida.'
+                : 'Escribe lo que pagaste por cada cosa, con el IVA incluido.'}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {sugeridos.length > 0 && (
@@ -385,7 +567,27 @@ export function NuevaCompra() {
               </div>
             )}
 
-            <ol className="flex flex-col gap-3" aria-label="Lo comprado">
+            {factura && (
+              <>
+                <RenglonesFactura
+                  factura={factura}
+                  emparejes={emparejes}
+                  alCambiar={cambiarEmpareje}
+                  insumos={insumos.data ?? []}
+                  categorias={categoriasGasto}
+                  alCrearInsumo={(indice, nombre) => setInsumoNuevo({ clave: `factura-${indice}`, nombre })}
+                />
+                <p className="text-sm font-medium" role="status" aria-label="Renglones por responder">
+                  {faltanRenglones === 0
+                    ? 'Todos los renglones están respondidos.'
+                    : faltanRenglones === 1
+                      ? 'Falta 1 renglón por responder.'
+                      : `Faltan ${faltanRenglones} renglones por responder.`}
+                </p>
+              </>
+            )}
+
+            <ol className={factura ? 'hidden' : 'flex flex-col gap-3'} aria-label="Lo comprado">
               {lineas.map((l, i) => {
                 const insumo = insumoDe(l.insumo_id)
                 const unidades = insumo?.unidad_base ? unidadesCompatibles(insumo.unidad_base) : UNIDADES
@@ -527,7 +729,7 @@ export function NuevaCompra() {
               })}
             </ol>
 
-            <div className="flex flex-wrap gap-2">
+            <div className={factura ? 'hidden' : 'flex flex-wrap gap-2'}>
               <Button type="button" variant="outline" onClick={() => setLineas((ls) => [...ls, nuevaLinea('insumo')])}>
                 <Plus data-icon="inline-start" />
                 Agregar ingrediente o empaque
@@ -545,14 +747,22 @@ export function NuevaCompra() {
             <p className="flex items-baseline justify-between border-t border-border pt-3 text-lg font-semibold">
               <span>Total de la compra</span>
               <span className="tabular-nums" aria-label="Total de la compra">
-                {formatoPesos(total)}
+                {formatoCosto(total)}
               </span>
             </p>
-            <Field className="sm:max-w-xs">
-              <FieldLabel htmlFor="compra-iva">IVA de la factura (opcional)</FieldLabel>
-              <CampoMoneda id="compra-iva" valor={iva} alCambiar={setIva} decimales={0} />
-              <FieldDescription>Solo si la factura lo trae aparte. Ya está incluido en los valores de arriba: no se suma al total.</FieldDescription>
-            </Field>
+            {factura ? (
+              factura.iva > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  De ese total, {formatoCosto(factura.iva)} son IVA: lo trae la factura renglón por renglón.
+                </p>
+              )
+            ) : (
+              <Field className="sm:max-w-xs">
+                <FieldLabel htmlFor="compra-iva">IVA de la factura (opcional)</FieldLabel>
+                <CampoMoneda id="compra-iva" valor={iva} alCambiar={setIva} decimales={0} />
+                <FieldDescription>Solo si la factura lo trae aparte. Ya está incluido en los valores de arriba: no se suma al total.</FieldDescription>
+              </Field>
+            )}
           </CardContent>
         </Card>
 
@@ -578,7 +788,7 @@ export function NuevaCompra() {
                   {comoPago === 'parte' && (
                     <Field>
                       <FieldLabel htmlFor="compra-pagado">¿Cuánto pagaste?</FieldLabel>
-                      <CampoMoneda id="compra-pagado" valor={valorPagado} alCambiar={setValorPagado} decimales={0} />
+                      <CampoMoneda id="compra-pagado" valor={valorPagado} alCambiar={setValorPagado} decimales={decimales} />
                     </Field>
                   )}
                   <Field>
@@ -606,12 +816,12 @@ export function NuevaCompra() {
               />
               {comoPago === 'nada' ? (
                 <FieldDescription>
-                  Queda por pagar {formatoPesos(aPagar)}. Cuando la pagues, abre la compra y toca «Registrar pago».
+                  Queda por pagar {formatoCosto(aPagar)}. Cuando la pagues, abre la compra y toca «Registrar pago».
                 </FieldDescription>
               ) : comoPago === 'parte' && valorPagado !== null && valorPagado < aPagar ? (
-                <FieldDescription>Quedan por pagar {formatoPesos(aPagar - valorPagado)}.</FieldDescription>
+                <FieldDescription>Quedan por pagar {formatoCosto(aPagar - valorPagado)}.</FieldDescription>
               ) : comoPago === 'toda' && aPagar < total ? (
-                <FieldDescription>Le pagas {formatoPesos(aPagar)}: el total menos la retención.</FieldDescription>
+                <FieldDescription>Le pagas {formatoCosto(aPagar)}: el total menos la retención.</FieldDescription>
               ) : null}
             </FieldGroup>
           </CardContent>
@@ -623,8 +833,9 @@ export function NuevaCompra() {
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              {factura && <p className="text-sm">El archivo de la factura (XML) se guarda con la compra: no hay que adjuntarlo.</p>}
               <Field data-invalid={Boolean(errorArchivo)}>
-                <FieldLabel>Foto de la factura o el recibo (opcional)</FieldLabel>
+                <FieldLabel>{factura ? 'PDF o foto de la factura (opcional)' : 'Foto de la factura o el recibo (opcional)'}</FieldLabel>
                 <CampoComprobante archivo={archivo} alCambiar={setArchivo} alError={setErrorArchivo} etiqueta="Adjuntar foto del soporte" />
                 {errorArchivo ? <FieldError>{errorArchivo}</FieldError> : <FieldDescription>La puedes adjuntar después desde la compra.</FieldDescription>}
               </Field>
@@ -657,7 +868,7 @@ export function NuevaCompra() {
           <Button asChild type="button" variant="outline">
             <Link to="/compras">Cancelar</Link>
           </Button>
-          <Button type="submit" disabled={revisando}>
+          <Button type="submit" disabled={revisando || Boolean(registrada)}>
             {revisando ? 'Revisando…' : 'Revisar'}
           </Button>
         </div>
@@ -667,7 +878,7 @@ export function NuevaCompra() {
         abierta={confirmando}
         alCambiar={(v) => !v && setConfirmando(false)}
         titulo="¿Registrar esta compra?"
-        textoConfirmar={archivo ? 'Guardar y subir soporte' : 'Guardar compra'}
+        textoConfirmar={factura ? 'Guardar compra y factura' : archivo ? 'Guardar y subir soporte' : 'Guardar compra'}
         pendiente={registrar.isPending}
         error={registrar.isError ? mensajeError(registrar.error) : null}
         alConfirmar={guardar}
@@ -677,9 +888,15 @@ export function NuevaCompra() {
             <dd className="font-medium">{proveedor?.nombre}</dd>
             <dt className="text-muted-foreground">Fecha</dt>
             <dd>{formatoFecha(fecha, 'larga')}</dd>
+            {factura && (
+              <>
+                <dt className="text-muted-foreground">Factura</dt>
+                <dd>{factura.numero} · electrónica, con su archivo</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Compraste</dt>
             <dd>
-              {lineas
+              {lineasVigentes
                 .map((l) =>
                   l.destino === 'insumo'
                     ? insumoDe(l.insumo_id)?.nombre
@@ -691,11 +908,11 @@ export function NuevaCompra() {
                 .join(', ')}
             </dd>
             <dt className="text-muted-foreground">Total</dt>
-            <dd className="font-semibold">{formatoPesos(total)}</dd>
-            {iva !== null && iva > 0 && (
+            <dd className="font-semibold">{formatoCosto(total)}</dd>
+            {(factura ? factura.iva : (iva ?? 0)) > 0 && (
               <>
                 <dt className="text-muted-foreground">IVA incluido</dt>
-                <dd>{formatoPesos(iva)}</dd>
+                <dd>{formatoCosto(factura ? factura.iva : iva)}</dd>
               </>
             )}
             {retencionRevisada > 0 && (
@@ -709,13 +926,13 @@ export function NuevaCompra() {
             <dt className="text-muted-foreground">Pago</dt>
             <dd>
               {pagoRevisado.ok && pagoRevisado.pago
-                ? `${formatoPesos(pagoRevisado.pago.valor)} · ${metodosActivos.find((m) => m.id === pagoRevisado.pago!.metodo_pago_id)?.nombre ?? ''}`
+                ? `${formatoCosto(pagoRevisado.pago.valor)} · ${metodosActivos.find((m) => m.id === pagoRevisado.pago!.metodo_pago_id)?.nombre ?? ''}`
                 : 'Todavía no'}
             </dd>
             {pagoRevisado.ok && pagoRevisado.aPagar - (pagoRevisado.pago?.valor ?? 0) > 0 && (
               <>
                 <dt className="text-muted-foreground">Por pagar</dt>
-                <dd className="font-semibold">{formatoPesos(pagoRevisado.aPagar - (pagoRevisado.pago?.valor ?? 0))}</dd>
+                <dd className="font-semibold">{formatoCosto(pagoRevisado.aPagar - (pagoRevisado.pago?.valor ?? 0))}</dd>
               </>
             )}
             {revisados && revisados.avisos.length > 0 && (
@@ -738,6 +955,16 @@ export function NuevaCompra() {
         abierta={proveedorNuevo !== null}
         alCambiar={(v) => !v && setProveedorNuevo(null)}
         nombreInicial={proveedorNuevo ?? ''}
+        inicial={
+          factura
+            ? {
+                tipo_documento: factura.emisor.tipo_documento,
+                numero_documento: factura.emisor.numero_documento,
+                tipo_persona: factura.emisor.tipo_persona,
+                facturador_electronico: true,
+              }
+            : undefined
+        }
         alCrear={setTerceroId}
       />
       <FormularioProveedor abierta={completandoProveedor} alCambiar={setCompletandoProveedor} proveedor={proveedor} />
@@ -748,6 +975,14 @@ export function NuevaCompra() {
         alCrear={(id) => {
           const clave = insumoNuevo?.clave
           if (!clave) return
+          if (factura && clave.startsWith('factura-')) {
+            // El insumo recién creado todavía no tiene unidad: se propone la de la factura.
+            const indice = Number(clave.slice('factura-'.length))
+            const r = factura.renglones[indice]
+            if (r) setEmparejes((es) => es.map((e, i) => (i === indice ? emparejeConInsumo(e, r, id, null, null) : e)))
+            void insumos.refetch()
+            return
+          }
           // La lista se vuelve a leer; mientras llega se deja elegido y la unidad se pone al verlo.
           cambiarLinea(clave, { insumo_id: id, unidad: null })
           void insumos.refetch().then((r) => elegirInsumo(clave, id, r.data))

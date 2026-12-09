@@ -2,6 +2,7 @@ import { BookOpenText, Download, HandCoins, PenLine, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
+import { BotonArchivo } from '@/components/BotonArchivo'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { HojaFormulario } from '@/components/HojaFormulario'
@@ -16,6 +17,7 @@ import { descargarCSV } from '@/lib/descargas'
 import { mensajeError } from '@/lib/errores'
 import { rangoPeriodo } from '@/lib/finanzas'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
+import { useSoportesComprobante } from '@/lib/queries/compras'
 import { useComprobantes, useReversarComprobante } from '@/lib/queries/contabilidad'
 import { coincide, contar } from '@/lib/texto'
 import { FormularioAporte, FormularioNota } from './AsientoGuiado'
@@ -150,6 +152,8 @@ function DetalleComprobante({
   const [motivo, setMotivo] = useState('')
   const [reversando, setReversando] = useState(false)
   const ruta = c ? rutaOrigen(c.origen_tabla, c.origen_id) : null
+  // El comprobante de una compra (o de su pago) lleva a los archivos de esa compra.
+  const soportes = useSoportesComprobante(c?.id ?? null, c?.origen_tabla === 'compras' || c?.origen_tabla === 'compra_pagos').data ?? null
   const cerrar = () => {
     setReversando(false)
     setMotivo('')
@@ -207,6 +211,19 @@ function DetalleComprobante({
             )}
             {c.origen_tabla !== null && '. Para corregirlo, cambia o borra ese registro: el comprobante se reversa solo.'}
           </p>
+          {soportes && (soportes.xml_path || soportes.soporte_path) && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Soportes del comprobante">
+              {soportes.xml_path && (
+                <BotonArchivo
+                  ruta={soportes.xml_path}
+                  bucket="facturas"
+                  etiqueta="Ver factura (XML)"
+                  descargarComo={`factura-${(soportes.numero_soporte ?? String(soportes.compra_id)).replace(/[^0-9A-Za-z-]/g, '')}.xml`}
+                />
+              )}
+              {soportes.soporte_path && <BotonArchivo ruta={soportes.soporte_path} etiqueta="Ver soporte" />}
+            </div>
+          )}
           {puedeReversar &&
             (reversando ? (
               <form

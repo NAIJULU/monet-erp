@@ -2,6 +2,7 @@ import { ArrowLeft, Copy, ExternalLink, FileCheck, HandCoins, SearchX, Trash2, U
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { BotonArchivo } from '@/components/BotonArchivo'
 import { CampoComprobante } from '@/components/CampoComprobante'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -16,7 +17,7 @@ import { Label } from '@/components/ui/label'
 import { usePerfil } from '@/lib/auth'
 import { NOMBRE_SOPORTE, precioEnUnidad, textoPrecio, unidadDePrecio, type PagoCompra } from '@/lib/compras'
 import { mensajeError } from '@/lib/errores'
-import { formatoFecha, formatoFechaHora, formatoPesos } from '@/lib/formato'
+import { formatoCosto, formatoFecha, formatoFechaHora, formatoPesos } from '@/lib/formato'
 import { AVISOS_DE_SOPORTE, esPendiente, textoAviso, textoBaseRetencion } from '@/lib/impuestos'
 import { formatoCantidad } from '@/lib/inventario'
 import { editaContabilidad, tienePermiso, veContabilidad } from '@/lib/permisos'
@@ -208,14 +209,17 @@ export function DetalleCompra() {
                               : (l.descripcion ?? 'Gasto')}
                         </span>
                       </span>
-                      <span className="shrink-0 font-semibold tabular-nums">{formatoPesos(l.valor)}</span>
+                      <span className="shrink-0 text-right font-semibold tabular-nums">
+                        {formatoCosto(l.valor)}
+                        {c.cufe && l.iva > 0 && <span className="block text-xs font-normal text-muted-foreground">IVA {formatoCosto(l.iva)}</span>}
+                      </span>
                     </li>
                   )
                 })}
               </ul>
               <p className="mt-2 flex items-baseline justify-between border-t border-border pt-3 text-lg font-semibold">
                 <span>Total</span>
-                <span className="tabular-nums">{formatoPesos(c.total)}</span>
+                <span className="tabular-nums">{formatoCosto(c.total)}</span>
               </p>
               {(c.iva > 0 || c.retenciones.length > 0 || c.documento_soporte_numero) && (
                 <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm" aria-label="Impuestos de la compra">
@@ -224,7 +228,7 @@ export function DetalleCompra() {
                       <dt className="text-muted-foreground">
                         De eso es IVA{veLibros ? (c.iva_descontable ? ' (se descuenta)' : ' (queda en el costo)') : ''}
                       </dt>
-                      <dd className="text-right tabular-nums">{formatoPesos(c.iva)}</dd>
+                      <dd className="text-right tabular-nums">{formatoCosto(c.iva)}</dd>
                     </>
                   )}
                   {descontadas.length > 0 && (
@@ -336,13 +340,27 @@ export function DetalleCompra() {
               <CardTitle className="text-lg">Soporte</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
+              {c.xml_path && (
+                <>
+                  <p className="text-sm">
+                    Factura electrónica{c.numero_soporte ? ` ${c.numero_soporte}` : ''}: su archivo quedó guardado con la compra.
+                    {c.adquirente_nombre ? ` Salió a nombre de ${c.adquirente_nombre}.` : ''}
+                  </p>
+                  <BotonArchivo
+                    ruta={c.xml_path}
+                    bucket="facturas"
+                    etiqueta="Ver factura (XML)"
+                    descargarComo={`factura-${(c.numero_soporte ?? String(c.id)).replace(/[^0-9A-Za-z-]/g, '')}.xml`}
+                  />
+                </>
+              )}
               {c.soporte_path ? (
                 <Button variant="outline" className="self-start" onClick={verSoporte} disabled={abriendo}>
                   <ExternalLink data-icon="inline-start" />
                   {abriendo ? 'Abriendo…' : 'Ver soporte'}
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">Sin foto del soporte.</p>
+                !c.xml_path && <p className="text-sm text-muted-foreground">Sin foto del soporte.</p>
               )}
               {registra && !anulada && (
                 <>
@@ -350,7 +368,7 @@ export function DetalleCompra() {
                     archivo={archivo}
                     alCambiar={setArchivo}
                     alError={setErrorArchivo}
-                    etiqueta={c.soporte_path ? 'Reemplazar soporte' : 'Adjuntar foto del soporte'}
+                    etiqueta={c.soporte_path ? 'Reemplazar soporte' : c.xml_path ? 'Adjuntar el PDF o una foto' : 'Adjuntar foto del soporte'}
                   />
                   {errorArchivo && <p className="text-sm text-destructive">{errorArchivo}</p>}
                   {adjuntar.isError && (

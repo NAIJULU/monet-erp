@@ -101,6 +101,7 @@ export type AvisoCompra =
   | 'falta_uvt'
   | 'retencion_no_descontada'
   | 'efectivo_sobre_tope'
+  | 'factura_a_otro'
 
 /** Los que alguien puede resolver; los demás son marcas que se quedan. */
 export const AVISOS_PENDIENTES: readonly string[] = [
@@ -109,6 +110,7 @@ export const AVISOS_PENDIENTES: readonly string[] = [
   'datos_proveedor_pendientes',
   'retencion_por_revisar',
   'falta_uvt',
+  'factura_a_otro',
 ]
 /** Los que se arreglan completando el soporte o los datos del proveedor. */
 export const AVISOS_DE_SOPORTE: readonly string[] = ['falta_rut', 'pendiente_documento_soporte', 'datos_proveedor_pendientes']
@@ -141,6 +143,10 @@ const TEXTO_AVISO: Record<AvisoCompra, { titulo: string; detalle: string }> = {
   efectivo_sobre_tope: {
     titulo: 'Pago en efectivo por encima del tope',
     detalle: 'Un pago tan grande en efectivo puede no servir para descontar impuestos. Es mejor hacerlo por el banco.',
+  },
+  factura_a_otro: {
+    titulo: 'La factura no salió a nombre del negocio',
+    detalle: 'Salió a nombre de otra persona o de «consumidor final», así que puede no servir para descontar impuestos. La próxima vez pide la factura con el NIT del negocio. La revisa quien lleva la contabilidad.',
   },
 }
 

@@ -1,4 +1,4 @@
-import { ChevronRight, Paperclip, Plus, ShoppingBasket, TriangleAlert } from 'lucide-react'
+import { ChevronRight, FileUp, Paperclip, Plus, ShoppingBasket, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -53,7 +53,19 @@ export function Compras() {
       <EncabezadoPagina
         titulo="Compras"
         descripcion="Lo que se le compra a los proveedores: entra al inventario y queda claro qué se debe."
-        acciones={botonRegistrar}
+        acciones={
+          registra && (
+            <>
+              <Button asChild variant="outline">
+                <Link to="/compras/nueva?factura=1" title="Cargar la factura electrónica del proveedor (XML o ZIP)">
+                  <FileUp data-icon="inline-start" />
+                  Cargar factura
+                </Link>
+              </Button>
+              {botonRegistrar}
+            </>
+          )
+        }
       />
 
       <div className="flex flex-col gap-4">

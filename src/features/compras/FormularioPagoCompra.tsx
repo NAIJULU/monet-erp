@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { validarPago, type Compra } from '@/lib/compras'
-import { formatoPesos, hoyBogota } from '@/lib/formato'
+import { formatoCosto, formatoPesos, hoyBogota } from '@/lib/formato'
 import { useRegistrarPagoCompra } from '@/lib/queries/compras'
 import { useMetodosPago } from '@/lib/queries/finanzas'
 import { textoONulo } from '@/lib/texto'
@@ -72,15 +72,16 @@ export function FormularioPagoCompra({
       abierta={abierta}
       alCambiar={alCambiar}
       titulo="Registrar pago"
-      descripcion={`A ${compra.proveedor}. Se deben ${formatoPesos(compra.saldo)} de esta compra.`}
+      descripcion={`A ${compra.proveedor}. Se deben ${formatoCosto(compra.saldo)} de esta compra.`}
     >
       <form onSubmit={guardar} noValidate>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="pago-valor">¿Cuánto pagaste?</FieldLabel>
-            <CampoMoneda id="pago-valor" valor={valor} alCambiar={setValor} decimales={0} />
+            {/* Una compra cargada desde su factura puede traer centavos. */}
+            <CampoMoneda id="pago-valor" valor={valor} alCambiar={setValor} decimales={Number.isInteger(compra.saldo) ? 0 : 2} />
             {valor !== null && valor > 0 && valor < compra.saldo && (
-              <FieldDescription>Quedarían por pagar {formatoPesos(compra.saldo - valor)}.</FieldDescription>
+              <FieldDescription>Quedarían por pagar {formatoCosto(compra.saldo - valor)}.</FieldDescription>
             )}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -59,12 +59,15 @@ export function FormularioProveedor({
   abierta,
   alCambiar,
   nombreInicial = '',
+  inicial,
   proveedor,
   alCrear,
 }: {
   abierta: boolean
   alCambiar: (abierta: boolean) => void
   nombreInicial?: string
+  /** Lo que ya se sabe de un proveedor nuevo (p. ej. por su factura electrónica). */
+  inicial?: { tipo_documento: string; numero_documento: string; tipo_persona: 'natural' | 'juridica' | null; facturador_electronico: boolean }
   /** Con proveedor, el formulario completa sus datos en vez de crear uno. */
   proveedor?: Proveedor
   alCrear?: (id: number) => void
@@ -87,11 +90,11 @@ export function FormularioProveedor({
   useEffect(() => {
     if (!abierta) return
     setNombre(proveedor?.nombre ?? nombreInicial)
-    setTipoDocumento(proveedor?.tipo_documento ?? 'NIT')
-    setNumero(proveedor?.numero_documento ?? '')
+    setTipoDocumento(proveedor?.tipo_documento ?? inicial?.tipo_documento ?? 'NIT')
+    setNumero(proveedor?.numero_documento ?? inicial?.numero_documento ?? '')
     setTelefono(proveedor?.telefono ?? '')
-    setPersona(proveedor?.tipo_persona ?? 'nose')
-    setFactura(aRespuesta(proveedor?.facturador_electronico))
+    setPersona(proveedor?.tipo_persona ?? inicial?.tipo_persona ?? 'nose')
+    setFactura(aRespuesta(proveedor ? proveedor.facturador_electronico : inicial?.facturador_electronico))
     setDeclara(aRespuesta(proveedor?.declarante))
     setSimple(proveedor?.regimen === 'simple' ? 'si' : proveedor?.regimen === 'ordinario' ? 'no' : 'nose')
     setIva(aRespuesta(proveedor?.responsable_iva))
@@ -101,7 +104,7 @@ export function FormularioProveedor({
     setFalta(null)
     guardarProveedor.reset()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierta, nombreInicial, proveedor?.id])
+  }, [abierta, nombreInicial, proveedor?.id, inicial?.numero_documento])
 
   const guardar = (ev: React.FormEvent) => {
     ev.preventDefault()
