@@ -3077,6 +3077,7 @@ try {
     await verificar('ui:ef-01 sin vida útil el cierre avisa, no deprecia y deja cerrar', async () => {
       await p.getByRole('tab', { name: 'Cierre' }).click()
       // Solo el mes con movimientos se puede cerrar.
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).first().waitFor()
       if ((await p.getByRole('button', { name: 'Revisar y cerrar' }).count()) !== 1) throw new Error('ofrece cerrar meses sin movimientos')
       await p.getByRole('button', { name: 'Revisar y cerrar' }).click()
       const hoja = p.getByRole('dialog')
@@ -3139,7 +3140,7 @@ try {
       await p.getByRole('heading', { name: 'Estado de situación financiera' }).waitFor()
       await visible(p, 'Borrador · contabilidad en práctica')
       await fila(/^Efectivo y equivalentes/).getByText(/\$\s?6\.450\.000/).waitFor()
-      await fila(/^Depreciación acumulada/).getByText(/-\$\s?40\.000/).waitFor()
+      await fila(/^Depreciación acumulada/).getByText(/−\$\s?40\.000/).waitFor()
       await fila(/^Total activo \$/).getByText(/\$\s?9\.210\.000/).waitFor()
       await fila(/^Resultado del periodo/).getByText(/\$\s?1\.710\.000/).waitFor()
       await fila(/^Total pasivo y patrimonio/).getByText(/\$\s?9\.210\.000/).waitFor()
@@ -3156,11 +3157,11 @@ try {
       await p.getByRole('group', { name: 'Estado financiero' }).getByRole('button', { name: 'Resultados' }).click()
       await p.getByRole('heading', { name: 'Estado de resultados' }).waitFor()
       await fila(/^Ingresos de actividades ordinarias/).getByText(/\$\s?3\.200\.000/).waitFor()
-      await fila(/^Costos de producción sin asignar/).getByText(/-\$\s?40\.000/).waitFor()
+      await fila(/^Costos de producción sin asignar/).getByText(/−\$\s?40\.000/).waitFor()
       await fila(/^Utilidad del periodo/).getByText(/\$\s?1\.710\.000/).waitFor()
       await capturaLimpia(p, { path: `${CAPTURAS}/75-estado-resultados-escritorio.png`, fullPage: true })
       const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar' }).click()])
-      if (descarga.suggestedName() !== `estado-de-resultados-${hoy.slice(0, 7)}.csv`) throw new Error(descarga.suggestedName())
+      if (descarga.suggestedFilename() !== `estado-de-resultados-${hoy.slice(0, 7)}.csv`) throw new Error(descarga.suggestedFilename())
       const csv = readFileSync(await descarga.path(), 'utf8')
       for (const linea of [`﻿Renglón;${anio}`, 'Ingresos de actividades ordinarias;3200000', 'Costo de ventas;-1100000', 'Utilidad del periodo;1710000']) {
         if (!csv.split('\r\n').includes(linea)) throw new Error(`falta «${linea}» en\n${csv}`)
@@ -3176,6 +3177,8 @@ try {
       await p.emulateMedia({ media: 'print' })
       await p.getByText('Representante legal').waitFor()
       await p.getByRole('heading', { name: 'Estado de resultados' }).waitFor()
+      // Un aviso que siga en pantalla no sale en el papel.
+      if (await p.locator('[data-sonner-toaster]').first().isVisible().catch(() => false)) throw new Error('al imprimir sale un aviso encima')
       for (const oculto of [p.getByRole('tab', { name: 'Estados' }), p.getByRole('button', { name: 'Imprimir o PDF' }), p.getByText('Contabilidad en práctica', { exact: true })]) {
         if (await oculto.isVisible()) throw new Error('al imprimir sale la navegación')
       }
@@ -3190,7 +3193,7 @@ try {
       await visible(p, /El marco contable \(Grupo 2 o Grupo 3\) está por definir/)
       await capturaLimpia(p, { path: `${CAPTURAS}/77-estado-notas-escritorio.png`, fullPage: true })
       const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar' }).click()])
-      if (descarga.suggestedName() !== `notas-${hoy.slice(0, 7)}.txt`) throw new Error(descarga.suggestedName())
+      if (descarga.suggestedFilename() !== `notas-${hoy.slice(0, 7)}.txt`) throw new Error(descarga.suggestedFilename())
     })
     await verificar('ui:ef-01 con el Grupo 2 aparecen los cambios en el patrimonio y los flujos de efectivo, que concilian', async () => {
       await p.getByRole('tab', { name: 'Configuración' }).click()
@@ -3206,7 +3209,7 @@ try {
       await p.getByRole('heading', { name: 'Estado de flujos de efectivo' }).waitFor()
       await fila(/^Depreciación/).getByText(/\$\s?40\.000/).waitFor()
       await fila(/^Efectivo de la operación/).getByText(/\$\s?2\.850\.000/).waitFor()
-      await fila(/^Propiedades, planta y equipo/).getByText(/-\$\s?2\.400\.000/).waitFor()
+      await fila(/^Propiedades, planta y equipo/).getByText(/−\$\s?2\.400\.000/).waitFor()
       await fila(/^Efectivo al final/).getByText(/\$\s?6\.450\.000/).waitFor()
       await capturaLimpia(p, { path: `${CAPTURAS}/78-estado-flujos-escritorio.png`, fullPage: true })
     })
@@ -3222,7 +3225,7 @@ try {
       await capturaLimpia(p, { path: `${CAPTURAS}/79-configuracion-estados-escritorio.png`, fullPage: true })
       await p.getByRole('tab', { name: 'Estados' }).click()
       await p.getByRole('group', { name: 'Estado financiero' }).getByRole('button', { name: 'Resultados' }).click()
-      await fila(/^Gastos de ventas/).getByText(/-\$\s?350\.000/).waitFor()
+      await fila(/^Gastos de ventas/).getByText(/−\$\s?350\.000/).waitFor()
     })
     await verificar('ui:ef-01 reabrir el mes deshace el desgaste; quien solo consulta no puede cerrar ni reabrir', async () => {
       await p.getByRole('tab', { name: 'Cierre' }).click()
