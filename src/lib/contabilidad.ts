@@ -52,6 +52,8 @@ export interface CuentaTesoreria {
   cuenta_id: number
   orden: number
   activo: boolean
+  /** Qué columna del archivo del banco es cada cosa (lo guarda la conciliación). */
+  formato_extracto?: unknown
 }
 
 export interface AjustesContables {
@@ -64,6 +66,8 @@ export interface AjustesContables {
   fondo_caja: number
   /** Grupo 2 o Grupo 3: decide qué estados financieros se presentan. */
   marco_contable: 'por_definir' | 'grupo3' | 'grupo2'
+  /** Días de diferencia con que la conciliación empareja sola un movimiento del banco. */
+  dias_conciliacion: number
 }
 
 export interface LineaComprobante {
@@ -137,6 +141,8 @@ export interface ReglaContable {
   importe: string
   con_tercero: boolean
   activo: boolean
+  /** La cuenta sembrada es provisional: no se usa hasta que alguien la confirme. */
+  por_confirmar: boolean
 }
 
 export interface MapaContable {
@@ -252,6 +258,7 @@ export function nombreOrigen(tabla: string | null, id: number | null): string {
   if (tabla === 'depreciaciones_mes') return 'Cierre del mes · depreciación de equipos'
   if (tabla === 'cierres_anuales') return 'Cierre del año'
   if (tabla === 'provisiones_renta') return 'Cierre del año · provisión de renta'
+  if (tabla === 'extracto_clasificaciones') return 'Conciliación bancaria'
   return `${tabla} #${id}`
 }
 
@@ -266,6 +273,7 @@ export function rutaOrigen(tabla: string | null, id: number | null): string | nu
   if (tabla === 'producciones' || tabla === 'movimientos_inventario') return '/inventario?vista=movimientos'
   if (tabla === 'inventario_regularizaciones') return '/contabilidad?vista=libros&libro=inventario'
   if (tabla === 'depreciaciones_mes' || tabla === 'cierres_anuales' || tabla === 'provisiones_renta') return '/contabilidad?vista=cierre'
+  if (tabla === 'extracto_clasificaciones') return '/contabilidad?vista=conciliacion'
   return null
 }
 

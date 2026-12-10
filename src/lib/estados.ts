@@ -438,6 +438,8 @@ export interface RevisionCierre {
   anio_cerrado: boolean
   depreciacion: { total: number; equipos: { id: number; descripcion: string; uso: UsoEquipo; valor: number }[] }
   equipos_sin_datos: { id: number; descripcion: string }[]
+  /** Bancos sin una conciliación cerrada que llegue al fin del mes. Avisa, no bloquea. */
+  bancos_sin_conciliar: { id: number; nombre: string; conciliado_hasta: string | null }[]
 }
 
 export interface RevisionAnio {

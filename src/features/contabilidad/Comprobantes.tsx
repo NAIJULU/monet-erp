@@ -139,11 +139,12 @@ export function Comprobantes({ edita }: { edita: boolean }) {
   )
 }
 
-/** Los comprobantes del cierre no salen de un registro que se edite: se deshacen desde Cierre. */
+/** Los comprobantes del cierre y de la conciliación no salen de un registro que se edite: se deshacen donde nacieron. */
 const COMO_DESHACER: Record<string, string> = {
   depreciaciones_mes: 'Para deshacerlo, reabre ese mes en Cierre.',
   cierres_anuales: 'Para deshacerlo, la administración reabre el año en Cierre.',
   provisiones_renta: 'Para deshacerlo, anula la provisión en Cierre.',
+  extracto_clasificaciones: 'Para deshacerlo, usa «Deshacer» en ese movimiento del banco, en Conciliación.',
 }
 
 function DetalleComprobante({

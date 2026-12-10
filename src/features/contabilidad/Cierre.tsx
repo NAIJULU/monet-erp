@@ -250,6 +250,20 @@ function RevisarMes({ mes, alCerrar }: { mes: MesDelAnio | null; alCerrar: () =>
               </AlertDescription>
             </Alert>
           )}
+          {r.bancos_sin_conciliar.length > 0 && !nadaQueCerrar && (
+            <Alert>
+              <AlertTitle>{r.bancos_sin_conciliar.length === 1 ? 'Falta conciliar el banco' : 'Falta conciliar los bancos'}</AlertTitle>
+              <AlertDescription>
+                {r.bancos_sin_conciliar
+                  .map((b) => (b.conciliado_hasta ? `${b.nombre} está conciliado hasta el ${formatoFecha(b.conciliado_hasta)}` : `${b.nombre} no se ha conciliado`))
+                  .join('; ')}
+                . Conviene conciliar antes de cerrar, pero el mes se puede cerrar igual.{' '}
+                <Link className="font-medium underline underline-offset-4" to="/contabilidad?vista=conciliacion">
+                  Ir a Conciliación
+                </Link>
+              </AlertDescription>
+            </Alert>
+          )}
           {!nadaQueCerrar && bloqueos.length === 0 && (
             <p className="text-sm text-muted-foreground">Después de cerrar no se podrá registrar, corregir ni borrar nada con fecha de este mes.</p>
           )}
