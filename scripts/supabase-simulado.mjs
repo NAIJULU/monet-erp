@@ -359,6 +359,9 @@ function datosIniciales() {
     seguimiento_dias: [],
     tomas_fisicas: [],
     arranque_marcas: [],
+    aperturas: [],
+    apertura_tesoreria: [],
+    apertura_socios: [],
     proveedor_items: [],
     estados_pedido: [
       ['recibido', 'Recibido', 10, 'info'], ['confirmado', 'Confirmado', 20, 'primary'], ['en_produccion', 'En producción', 30, 'warning'],
@@ -513,6 +516,87 @@ export async function simularSupabase(contexto) {
     lineas.forEach((l, i) => db.comprobante_lineas.push({ id: sigId('comprobante_lineas'), comprobante_id: c.id, orden: i + 1,
       tercero_id: null, debito: 0, credito: 0, detalle: null, ...l }))
     return c.id
+  }
+  // --- Apertura (fase 13): igual que privado.valores_apertura y privado.contabilizar_apertura ---
+  function valoresApertura(fecha) {
+    const aj = db.ajustes_contables[0]
+    const cuentaDe = (c) => c.cuenta_id ?? (c.insumo_id == null ? aj.cuenta_inventario_productos_id
+      : db.insumos.find((i) => i.id === c.insumo_id)?.tipo === 'empaque' ? aj.cuenta_inventario_empaques_id : aj.cuenta_inventario_insumos_id)
+    const porCuenta = new Map()
+    const porItem = new Map()
+    const sumar = (c, cantidad, valor, estimado) => {
+      const k = cuentaDe(c)
+      porCuenta.set(k, (porCuenta.get(k) ?? 0) + valor)
+      const llave = `${c.insumo_id}|${c.presentacion_id}`
+      const it = porItem.get(llave) ?? { cantidad: 0, valor: 0, estimado: false }
+      porItem.set(llave, { cantidad: it.cantidad + cantidad, valor: it.valor + valor, estimado: it.estimado || estimado })
+    }
+    db.inventario_capas.filter((c) => c.fecha < fecha).forEach((c) => sumar(c, c.cantidad, c.costo_total, c.estimado && c.origen !== 'descubierto'))
+    db.inventario_consumos.filter((x) => x.fecha < fecha).forEach((x) => {
+      const c = db.inventario_capas.find((y) => y.id === x.capa_id)
+      if (c) sumar(c, -x.cantidad, -x.costo, false)
+    })
+    const items = [...porItem.values()]
+    return {
+      inventario: [...porCuenta].filter(([, v]) => r2(v) !== 0).map(([cuenta_id, v]) => {
+        const k = db.cuentas_contables.find((c) => c.id === cuenta_id)
+        return { cuenta_id, codigo: k?.codigo, nombre: k?.nombre, valor: r2(v) }
+      }).sort((x, y) => String(x.codigo).localeCompare(String(y.codigo))),
+      sin_costo: items.filter((i) => i.cantidad > 0 && i.valor <= 0).length,
+      estimados: items.filter((i) => i.cantidad > 0 && i.valor > 0 && i.estimado).length,
+      equipos: db.activos_fijos.filter((f) => f.estado !== 'anulado' && f.fecha_compra < fecha).map((f) => ({ id: f.id, descripcion: f.descripcion,
+        fecha_compra: f.fecha_compra, costo: f.costo, desgaste: f.depreciacion_inicial ?? 0, cuenta_id: f.cuenta_id ?? aj.cuenta_activos_id })),
+    }
+  }
+  function datosApertura(fecha) {
+    const aj = db.ajustes_contables[0]
+    const a = db.aperturas.find((x) => x.fecha === fecha)
+    const comp = a?.comprobante_id ? db.comprobantes.find((k) => k.id === a.comprobante_id && !db.comprobantes.some((r) => r.reversa_de === k.id)) : null
+    return {
+      fecha, inicio: aj.fecha_inicio_contable, estado_contabilidad: aj.estado,
+      estado: !a ? 'sin_preparar' : comp ? 'registrada' : fecha === aj.fecha_inicio_contable ? 'sin_registrar' : 'preparada',
+      comprobante: comp ? { id: comp.id, tipo: comp.tipo, numero: comp.numero } : null,
+      nota: a?.nota ?? null, actualizado_en: a?.actualizado_en ?? null,
+      tesoreria: db.cuentas_tesoreria.filter((k) => k.activo).map((k) => ({ cuenta_tesoreria_id: k.id, nombre: k.nombre,
+        valor: a ? (db.apertura_tesoreria.find((t) => t.apertura_id === a.id && t.cuenta_tesoreria_id === k.id)?.valor ?? null) : null })),
+      socios: a ? db.apertura_socios.filter((x) => x.apertura_id === a.id).sort((x, y) => x.orden - y.orden)
+        .map((x) => ({ tercero_id: x.tercero_id, nombre: db.terceros.find((t) => t.id === x.tercero_id)?.nombre, porcentaje: x.porcentaje })) : [],
+      socios_disponibles: db.terceros.filter((t) => t.es_socio).map((t) => ({ id: t.id, nombre: t.nombre })).sort((x, y) => x.nombre.localeCompare(y.nombre)),
+      valores: valoresApertura(fecha),
+    }
+  }
+  function contabilizarApertura(a) {
+    const vigente = a.comprobante_id && db.comprobantes.find((k) => k.id === a.comprobante_id && !db.comprobantes.some((r) => r.reversa_de === k.id))
+    if (vigente) {
+      const lineas = db.comprobante_lineas.filter((l) => l.comprobante_id === vigente.id)
+        .map((l) => ({ cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, debito: l.credito, credito: l.debito, detalle: l.detalle }))
+      asentar(vigente.tipo, vigente.fecha, `Reversa de ${vigente.tipo}-${vigente.numero}: Se corrigió la apertura · ${vigente.descripcion}`, lineas,
+        { origen_tabla: 'aperturas', origen_id: a.id, reversa_de: vigente.id })
+    }
+    a.comprobante_id = null
+    const v = valoresApertura(a.fecha)
+    const lineas = []
+    db.apertura_tesoreria.filter((t) => t.apertura_id === a.id && t.valor > 0).forEach((t) => {
+      const k = db.cuentas_tesoreria.find((x) => x.id === t.cuenta_tesoreria_id)
+      lineas.push({ cuenta_id: k.cuenta_id, debito: t.valor, detalle: `Dinero en ${k.nombre}` })
+    })
+    v.inventario.filter((i) => i.valor > 0).forEach((i) => lineas.push({ cuenta_id: i.cuenta_id, debito: i.valor, detalle: 'Inventario inicial' }))
+    v.equipos.forEach((e) => lineas.push({ cuenta_id: e.cuenta_id, debito: e.costo, detalle: 'Equipos que ya tenía el negocio' }))
+    const desgaste = v.equipos.reduce((t, e) => t + e.desgaste, 0)
+    if (desgaste > 0) lineas.push({ cuenta_id: cuentaPorCodigo('159205').id, credito: desgaste, detalle: 'Lo ya desgastado de los equipos' })
+    const neto = r2(lineas.reduce((t, l) => t + (l.debito ?? 0), 0) - desgaste)
+    const socios = db.apertura_socios.filter((x) => x.apertura_id === a.id).sort((x, y) => x.orden - y.orden)
+    if (neto <= 0 || socios.length === 0) return null
+    let repartido = 0
+    socios.forEach((x, i) => {
+      const valor = i === socios.length - 1 ? r2(neto - repartido) : r2((neto * x.porcentaje) / 100)
+      repartido = r2(repartido + valor)
+      if (valor > 0) lineas.push({ cuenta_id: cuentaPorCodigo('310505').id, tercero_id: x.tercero_id, credito: valor,
+        detalle: `Aporte de ${db.terceros.find((t) => t.id === x.tercero_id)?.nombre}` })
+    })
+    a.comprobante_id = asentar('AP', a.fecha, 'Apertura: lo que el negocio tiene al empezar, aportado por los socios', lineas,
+      { origen_tabla: 'aperturas', origen_id: a.id })
+    return a.comprobante_id
   }
   // --- Exógena (fase 10a): la misma atribución que privado.exogena_lineas y privado.exogena ---
   const terceroDeCliente = (id) => db.clientes.find((c) => c.id === id)?.tercero_id ?? db.terceros.find((t) => t.cliente_id === id)?.id ?? null
@@ -3410,7 +3494,8 @@ export async function simularSupabase(contexto) {
           { clave: 'renglones', manual: false, faltan: 0, hecho: true },
           { clave: 'por_contabilizar', manual: false, faltan: cola, hecho: cola === 0 },
           { clave: 'conteo', manual: false, hecho: db.tomas_fisicas.some((t) => t.fecha >= menos3 && t.fecha <= fecha) },
-          ...['catalogo', 'regimen', 'usuarios', 'apertura'].map((clave) => {
+          { clave: 'apertura', manual: false, hecho: db.aperturas.some((a) => a.fecha === fecha && db.apertura_socios.some((x) => x.apertura_id === a.id)) },
+          ...['catalogo', 'regimen', 'usuarios'].map((clave) => {
             const m = db.arranque_marcas.find((x) => x.clave === clave)
             return { clave, manual: true, hecho: Boolean(m), en: m?.marcado_en ?? null }
           }),
@@ -3420,10 +3505,44 @@ export async function simularSupabase(contexto) {
       }
       if (fn === 'marcar_arranque') {
         if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración marca la lista de arranque.')
-        if (!['catalogo', 'regimen', 'usuarios', 'apertura'].includes(args.p_clave)) return responder({ code: '22023', message: 'Ese punto de la lista no se marca a mano.' }, 400)
+        if (!['catalogo', 'regimen', 'usuarios'].includes(args.p_clave)) return responder({ code: '22023', message: 'Ese punto de la lista no se marca a mano.' }, 400)
         db.arranque_marcas = db.arranque_marcas.filter((m) => m.clave !== args.p_clave)
         if (args.p_hecho) db.arranque_marcas.push({ clave: args.p_clave, marcado_por: cuentas[correoActual].id, marcado_en: new Date().toISOString() })
         return responder(null)
+      }
+      if (fn === 'apertura') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        const inicio = db.ajustes_contables[0].fecha_inicio_contable
+        const fecha = args.p_fecha ?? (db.aperturas.filter((a) => a.fecha >= inicio).map((a) => a.fecha).sort().at(-1) ?? inicio)
+        return responder(datosApertura(fecha))
+      }
+      if (fn === 'guardar_apertura') {
+        if (!puede('contabilidad')) return sinPermiso('No tienes permiso para cambiar la contabilidad.')
+        const aj = db.ajustes_contables[0]
+        const previa = args.p_client_uuid && db.aperturas.find((a) => a.client_uuid === args.p_client_uuid)
+        if (previa) return responder({ ...datosApertura(args.p_fecha), repetido: true })
+        if (!args.p_fecha) return regla('Elige el día de apertura.')
+        if (args.p_fecha < aj.fecha_inicio_contable) return regla('El día de apertura no puede ser anterior al inicio de la contabilidad.')
+        if (aj.estado === 'oficial' && args.p_fecha !== aj.fecha_inicio_contable) return regla('Con la contabilidad oficial, la apertura es la del día de inicio.')
+        const tes = args.p_tesoreria ?? []
+        const socios = args.p_socios ?? []
+        if (tes.some((t) => !(t.valor >= 0))) return regla('El dinero de cada caja o banco va en cero o más.')
+        if (socios.length === 0) return regla('Elige a los socios y cuánto le toca a cada uno.')
+        if (socios.some((x) => !db.terceros.find((t) => t.id === x.tercero_id)?.es_socio)) return regla('Uno de los elegidos no está registrado como socio.')
+        const suma = Math.round(socios.reduce((t, x) => t + x.porcentaje, 0) * 10000) / 10000
+        if (suma !== 100) return regla(`Los porcentajes de los socios suman ${suma} %; deben sumar 100 %.`)
+        let a = db.aperturas.find((x) => x.fecha === args.p_fecha)
+        if (!a) {
+          a = { id: sigId('aperturas'), fecha: args.p_fecha, comprobante_id: null }
+          db.aperturas.push(a)
+        }
+        Object.assign(a, { nota: args.p_nota?.trim() || null, client_uuid: args.p_client_uuid ?? null, actualizado_en: new Date().toISOString() })
+        db.apertura_tesoreria = db.apertura_tesoreria.filter((x) => x.apertura_id !== a.id)
+        tes.forEach((t) => db.apertura_tesoreria.push({ id: sigId('apertura_tesoreria'), apertura_id: a.id, cuenta_tesoreria_id: t.cuenta_tesoreria_id, valor: t.valor }))
+        db.apertura_socios = db.apertura_socios.filter((x) => x.apertura_id !== a.id)
+        socios.forEach((x, i) => db.apertura_socios.push({ id: sigId('apertura_socios'), apertura_id: a.id, tercero_id: x.tercero_id, porcentaje: x.porcentaje, orden: i + 1 }))
+        if (a.fecha === aj.fecha_inicio_contable) contabilizarApertura(a)
+        return responder({ ...datosApertura(a.fecha), repetido: false })
       }
       if (fn === 'descartar_factura_recibida') {
         if (!puede('compras')) return regla('No tienes permiso para registrar compras.')
@@ -3749,6 +3868,9 @@ export async function simularSupabase(contexto) {
             db.tipos_comprobante.forEach((t) => { t.ultimo_numero = 0 })
             Object.assign(db.ajustes_contables[0], { fecha_inicio_contable: args.p_fecha, estado: args.p_oficial ? 'oficial' : 'practica' })
             reconstruirCapas()
+            db.aperturas.forEach((a) => { a.comprobante_id = null })
+            const apertura = db.aperturas.find((a) => a.fecha === args.p_fecha)
+            if (apertura) contabilizarApertura(apertura)
             // Igual que privado.hechos_contables: todo lo operativo, en orden de fecha.
             ;[
               ...db.movimientos_financieros.map((m) => [m.fecha, 0, m.id, () => encolar(m)]),
@@ -3765,7 +3887,7 @@ export async function simularSupabase(contexto) {
                 [r.fecha, 5, r.id, () => encolarInventario('ajuste_costo_inventario', 'inventario_regularizaciones', r.id, 'Ajuste de costo de inventario', r.fecha)]),
             ].sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || a[2] - b[2]).forEach((h) => h[3]())
             return responder({ contabilizados: db.cola_contable.filter((i) => i.estado === 'contabilizado').length,
-              con_error: db.cola_contable.filter((i) => i.estado === 'error').length })
+              con_error: db.cola_contable.filter((i) => i.estado === 'error').length, apertura: apertura ? apertura.comprobante_id != null : null })
           }
         } catch (e) {
           return regla(e.message)
@@ -3799,7 +3921,7 @@ export async function simularSupabase(contexto) {
     escrituras.push({ metodo, tabla, params: Object.fromEntries(params), cuerpo })
     const LIBROS = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'eventos_contables',
       'traslados_tesoreria', 'arqueos_caja', 'extractos_bancarios', 'extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas']
-    if (['facturas_recibidas', 'seguimiento_dias', 'tomas_fisicas', 'arranque_marcas'].includes(tabla)) {
+    if (['facturas_recibidas', 'seguimiento_dias', 'tomas_fisicas', 'arranque_marcas', 'aperturas', 'apertura_tesoreria', 'apertura_socios'].includes(tabla)) {
       return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
     }
     const CONFIG_CONTABLE = ['cuentas_contables', 'reglas_contables', 'cuentas_tesoreria', 'ajustes_contables', 'terceros']

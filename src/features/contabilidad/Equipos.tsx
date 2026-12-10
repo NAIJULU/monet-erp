@@ -175,7 +175,7 @@ function FormularioEquipo({ abierta, alCambiar, equipo }: { abierta: boolean; al
       descripcion={
         equipo
           ? `Costó ${formatoPesos(equipo.costo)} el ${formatoFecha(equipo.fecha_compra)}.`
-          : 'Para un equipo comprado antes de llevar las compras en la app. No genera comprobante: su valor entra con los saldos iniciales.'
+          : 'Para un equipo comprado antes de llevar las compras en la app. No genera comprobante: su valor entra con la apertura (Configuración › Arranque).'
       }
     >
       <form

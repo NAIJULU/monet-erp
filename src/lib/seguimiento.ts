@@ -164,8 +164,8 @@ export const PUNTO_ARRANQUE: Record<ClaveArranque, { titulo: string; ayuda: stri
     enlace: '/ajustes',
   },
   apertura: {
-    titulo: 'Saldos de apertura listos',
-    ayuda: 'La contadora tiene los saldos y los aportes para registrarlos el primer día.',
+    titulo: 'Apertura preparada',
+    ayuda: 'El dinero, el inventario y los equipos con que arranca, aportados por los socios. Se registra sola como AP-1.',
   },
 }
 
@@ -183,7 +183,7 @@ export function avisosOficial(lista: Pick<ListaArranque, 'faltan' | 'manuales'>)
   if (lista.faltan > 0) r.push(`Faltan ${plural(lista.faltan, 'punto', 'puntos')} de la lista de arranque.`)
   if (lista.manuales > 0) {
     r.push(
-      `Se ${lista.manuales === 1 ? 'borra' : 'borran'} ${plural(lista.manuales, 'asiento hecho a mano', 'asientos hechos a mano')} en la práctica (apertura, notas o aportes). No se vuelven a crear solos.`,
+      `Se ${lista.manuales === 1 ? 'borra' : 'borran'} ${plural(lista.manuales, 'asiento hecho a mano', 'asientos hechos a mano')} en la práctica (notas o aportes). No se vuelven a crear solos; la apertura guiada sí.`,
     )
   }
   return r

@@ -65,8 +65,11 @@ export function InventarioValorizado() {
             Inventario inicial{inicio ? ` al ${formatoFecha(inicio)}` : ''}: {formatoPesos(inicial)}
           </AlertTitle>
           <AlertDescription>
-            Es lo que ya había antes de empezar la contabilidad. No se contabiliza solo: la contadora lo incluye en el asiento de
-            apertura, por la cuenta de cada renglón.
+            Es lo que ya había antes de empezar la contabilidad. Entra a los libros con la{' '}
+            <Link to="/contabilidad?vista=configuracion" className="font-medium text-primary underline">
+              apertura
+            </Link>
+            , por la cuenta de cada renglón.
           </AlertDescription>
         </Alert>
       )}

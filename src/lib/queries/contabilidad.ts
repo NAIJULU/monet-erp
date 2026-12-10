@@ -272,6 +272,8 @@ export function useAuxiliar(desde: string, hasta: string, cuentaId: number | nul
 export interface ResultadoCola {
   contabilizados: number
   con_error: number
+  /** Solo al reiniciar: si la apertura de ese día quedó registrada (null si no había). */
+  apertura?: boolean | null
 }
 
 /** Vuelve a intentar todo lo que está por contabilizar. */
