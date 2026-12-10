@@ -61,3 +61,11 @@ export function motivoParaMostrar(f: Pick<FacturaRecibida, 'motivo' | 'detalle' 
  */
 export const sePuedeRevisar = (f: Pick<FacturaRecibida, 'estado' | 'motivo' | 'xml_path'>): boolean =>
   !!f.xml_path && (f.estado === 'por_confirmar' || (f.estado === 'rechazada' && (f.motivo === 'otro_nit' || f.motivo === 'consumidor_final')))
+
+/**
+ * Una factura por confirmar de un NIT que no es proveedor conocido: cualquiera
+ * puede mandar un correo con apariencia de factura, así que se pide confirmarla.
+ */
+export function avisoProveedorNuevo(f: Pick<FacturaRecibida, 'estado' | 'tercero_id'>): string | null {
+  return f.estado === 'por_confirmar' && f.tercero_id === null ? 'Proveedor nuevo: confirma que la factura sea real antes de registrarla.' : null
+}

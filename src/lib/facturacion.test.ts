@@ -6,6 +6,7 @@ import {
   estadoParaMostrar,
   interpretarRespuesta,
   procesarDocumento,
+  puedeFacturar,
   sumarDias,
   tipoDocumentoVenta,
   tocaIntentar,
@@ -611,5 +612,21 @@ describe('lo que ve la operadora', () => {
     expect(sumarDias('2027-01-31', 1)).toBe('2027-02-01')
     expect(sumarDias('2027-12-20', 30)).toBe('2028-01-19')
     expect(sumarDias('2028-02-28', 1)).toBe('2028-02-29')
+  })
+})
+
+describe('unit:fe-03 quién puede mandar a emitir', () => {
+  it('la administración y las operadoras con pedidos, compras, contabilidad o ferias; no la contadora', () => {
+    const op = { rol: 'operador', activo: true }
+    expect(puedeFacturar({ rol: 'admin', activo: true })).toBe(true)
+    expect(puedeFacturar({ ...op, perm_pedidos: true })).toBe(true)
+    expect(puedeFacturar({ ...op, perm_ferias: true })).toBe(true)
+    expect(puedeFacturar({ ...op, perm_compras: true })).toBe(true)
+    expect(puedeFacturar({ ...op, perm_contabilidad: true })).toBe(true)
+    expect(puedeFacturar(op)).toBe(false)
+    expect(puedeFacturar({ rol: 'contador', activo: true })).toBe(false)
+    expect(puedeFacturar({ rol: 'mayorista', activo: true })).toBe(false)
+    expect(puedeFacturar({ rol: 'admin', activo: false })).toBe(false)
+    expect(puedeFacturar(null)).toBe(false)
   })
 })

@@ -19,8 +19,11 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import {
   type AdjuntoCorreo,
   clasificarAdjuntos,
+  CUFE_REPETIDO,
   datosParaBandeja,
+  guardarSinPisar,
   hayQueDescargar,
+  MAX_ADJUNTOS,
   leerAdjuntos,
   leerCorreo,
   rutasDeCorreo,
@@ -51,8 +54,30 @@ async function pedirResend(ruta: string): Promise<unknown> {
 async function descargar(url: string): Promise<Uint8Array | null> {
   const r = await fetch(url, { signal: AbortSignal.timeout(ESPERA_MS) })
   if (!r.ok) throw new Error(`No se pudo descargar un adjunto (${r.status}).`)
-  const bytes = new Uint8Array(await r.arrayBuffer())
-  return bytes.length > MAX_ARCHIVO ? null : bytes
+  // Si dice que pesa más de la cuenta, ni se baja; si no lo dice, se corta al pasar el tope.
+  const declarado = Number(r.headers.get('content-length') ?? '')
+  if (Number.isFinite(declarado) && declarado > MAX_ARCHIVO) {
+    await r.body?.cancel()
+    return null
+  }
+  if (!r.body) return null
+  const partes: Uint8Array[] = []
+  let total = 0
+  for await (const parte of r.body) {
+    total += parte.length
+    if (total > MAX_ARCHIVO) {
+      await r.body.cancel().catch(() => {})
+      return null
+    }
+    partes.push(parte)
+  }
+  const bytes = new Uint8Array(total)
+  let i = 0
+  for (const p of partes) {
+    bytes.set(p, i)
+    i += p.length
+  }
+  return bytes
 }
 
 Deno.serve(async (req) => {
@@ -85,7 +110,7 @@ Deno.serve(async (req) => {
     const correo = leerCorreo(correoId, await pedirResend(ruta))
     const enResend = leerAdjuntos(await pedirResend(`${ruta}/attachments`))
     const adjuntos: AdjuntoCorreo[] = []
-    for (const a of enResend) {
+    for (const a of enResend.slice(0, MAX_ADJUNTOS)) {
       const bytes = a.url && hayQueDescargar(a) ? await descargar(a.url) : null
       adjuntos.push({ id: a.id, nombre: a.nombre, tipo: a.tipo, tamano: bytes ? bytes.length : a.tamano, bytes })
     }
@@ -97,17 +122,40 @@ Deno.serve(async (req) => {
       const rutas: { xml: string | null; pdf: string | null } = { xml: null, pdf: null }
       if (fila.tipo === 'factura') {
         const { xml, pdf } = rutasDeCorreo(fila.archivo.factura.cufe)
-        const subidaXml = await servicio.storage
-          .from('facturas')
-          .upload(xml, fila.archivo.xml, { contentType: 'application/xml', upsert: true })
-        if (subidaXml.error) throw subidaXml.error
+        // Nunca se reemplaza un archivo guardado: si ya estaba con otro
+        // contenido, la fila no apunta a él y la base decide (repetida).
+        const bajar = async (balde: string, ruta: string) => {
+          const { data } = await servicio.storage.from(balde).download(ruta)
+          return data ? new Uint8Array(await data.arrayBuffer()) : null
+        }
+        const xmlGuardado = await guardarSinPisar(
+          fila.archivo.xml,
+          () => servicio.storage.from('facturas').upload(xml, fila.archivo.xml, { contentType: 'application/xml', upsert: false }),
+          () => bajar('facturas', xml),
+        )
+        if (xmlGuardado === 'distinto') {
+          // Otro XML con el CUFE de uno ya guardado: se deja el de antes y esta
+          // fila queda rechazada, a la vista, sin tocar el soporte.
+          const { data, error } = await servicio.rpc('recibir_factura_correo', {
+            p_datos: datosParaBandeja(correo, { tipo: 'ilegible', adjunto: fila.adjunto, detalle: `${fila.detalle}: ${CUFE_REPETIDO}` }, rutas),
+          })
+          if (error) throw error
+          resultados.push(data)
+          continue
+        }
         rutas.xml = xml
-        if (fila.archivo.pdf) {
-          const subidaPdf = await servicio.storage
-            .from('comprobantes')
-            .upload(pdf, fila.archivo.pdf.bytes, { contentType: 'application/pdf', upsert: true })
-          // Sin el PDF la factura igual sirve: el XML es el soporte.
-          if (!subidaPdf.error) rutas.pdf = pdf
+        const elPdf = fila.archivo.pdf
+        if (elPdf) {
+          try {
+            const pdfGuardado = await guardarSinPisar(
+              elPdf.bytes,
+              () => servicio.storage.from('comprobantes').upload(pdf, elPdf.bytes, { contentType: 'application/pdf', upsert: false }),
+              () => bajar('comprobantes', pdf),
+            )
+            if (pdfGuardado !== 'distinto') rutas.pdf = pdf
+          } catch {
+            // Sin el PDF la factura igual sirve: el XML es el soporte.
+          }
         }
       }
       const { data, error } = await servicio.rpc('recibir_factura_correo', { p_datos: datosParaBandeja(correo, fila, rutas) })

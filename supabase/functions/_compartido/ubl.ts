@@ -278,6 +278,10 @@ const empiezaCon = (bytes: Uint8Array, firma: number[]) => firma.every((b, i) =>
 const ES_PDF = [0x25, 0x50, 0x44, 0x46] // %PDF
 const ES_ZIP = [0x50, 0x4b, 0x03, 0x04] // PK..
 
+/** Lo máximo que se abre de un ZIP: archivos XML o PDF y su peso ya abierto. */
+export const MAX_ARCHIVOS_ZIP = 20
+export const MAX_PESO_ZIP = 20 * 1024 * 1024
+
 /**
  * Lee el archivo que eligió la persona. Lo reconoce por su contenido, no por
  * la extensión. Si no se puede usar, lanza `ErrorFactura` con el motivo.
@@ -291,12 +295,27 @@ export function leerArchivoFactura(bytes: Uint8Array): ArchivoFactura {
     return { factura: leerFactura(raiz), xml: bytes, pdf: null }
   }
 
+  // Un ZIP pequeño puede abrirse en gigas («bomba»): se cuentan los archivos que
+  // se van a abrir y lo que dicen pesar, y se para antes de abrirlos.
   let archivos: Record<string, Uint8Array>
+  let abiertos = 0
+  let pesoAbierto = 0
+  let demasiado = false
   try {
     archivos = unzipSync(bytes, {
-      filter: (a) => /\.(xml|pdf)$/i.test(a.name) && !a.name.startsWith('__MACOSX/') && a.originalSize <= MAX_ARCHIVO,
+      filter: (a) => {
+        if (!/\.(xml|pdf)$/i.test(a.name) || a.name.startsWith('__MACOSX/') || a.originalSize > MAX_ARCHIVO) return false
+        abiertos += 1
+        pesoAbierto += a.originalSize
+        if (abiertos > MAX_ARCHIVOS_ZIP || pesoAbierto > MAX_PESO_ZIP) {
+          demasiado = true
+          throw new Error('ZIP demasiado grande')
+        }
+        return true
+      },
     })
   } catch {
+    if (demasiado) throw new ErrorFactura('Ese ZIP trae demasiados archivos o pesa demasiado al abrirlo. Carga solo el ZIP de una factura.')
     throw new ErrorFactura('No pude abrir ese ZIP. Descárgalo otra vez del correo del proveedor.')
   }
   const facturas: { xml: Uint8Array; raiz: Nodo }[] = []

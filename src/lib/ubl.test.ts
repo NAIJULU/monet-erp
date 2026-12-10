@@ -155,6 +155,17 @@ describe('archivos que no se pueden cargar', () => {
     expect(motivo(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 9, 9, 9, 9]))).toMatch(/No pude abrir ese ZIP/)
   })
 
+  it('unit:ubl-zip: un ZIP con demasiados archivos o que pesa demasiado al abrirlo', () => {
+    const DEMASIADO = /demasiados archivos o pesa demasiado/
+    const muchos = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`f${i}.xml`, strToU8('<x/>')]))
+    expect(motivo(zipSync(muchos))).toMatch(DEMASIADO)
+    const ceros = new Uint8Array(7 * 1024 * 1024)
+    expect(motivo(zipSync({ 'a.xml': ceros, 'b.xml': ceros, 'c.pdf': ceros }))).toMatch(DEMASIADO)
+    // Veinte archivos todavía se abren (y aquí no hay factura).
+    const veinte = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`f${i}.xml`, strToU8('<x/>')]))
+    expect(motivo(zipSync(veinte))).toMatch(/no trae una factura electrónica/)
+  })
+
   it('un archivo de más de 10 MB', () => {
     expect(motivo(new Uint8Array(10 * 1024 * 1024 + 1))).toBe('El archivo pesa más de 10 MB.')
   })

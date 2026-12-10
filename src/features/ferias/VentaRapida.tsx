@@ -65,7 +65,7 @@ export function VentaRapida({
           />
           {fecha !== hoy && <Badge variant="warning">Día anterior</Badge>}
           {fechaSugerida && fecha === hoy && !deshabilitada && (
-            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => alCambiarFecha(fechaSugerida)}>
+            <Button type="button" variant="link" size="sm" className="min-h-11 px-0" onClick={() => alCambiarFecha(fechaSugerida)}>
               Usar la fecha del evento ({formatoFecha(fechaSugerida)})
             </Button>
           )}
@@ -82,16 +82,21 @@ export function VentaRapida({
                   type="button"
                   disabled={deshabilitada}
                   onClick={() => cambiar(p.presentacion_id, 1)}
-                  aria-label={`Agregar ${p.producto} · ${p.presentacion} a ${formatoPesos(p.precio_unitario)}`}
                   className={cn(
                     'relative flex min-h-20 flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors active:scale-[0.98] disabled:opacity-50',
                     n > 0 ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted',
                   )}
                 >
-                  <span className="font-medium leading-tight">{p.producto}</span>
+                  {/* El nombre que oye el lector empieza por lo que se ve: «Agregar Envuelto · Unidad a $ 8.000». */}
+                  <span className="font-medium leading-tight">
+                    <span className="sr-only">Agregar </span>
+                    {p.producto}
+                    <span className="sr-only"> · {p.presentacion} a</span>
+                  </span>
                   <span className="text-sm text-muted-foreground">{formatoPesos(p.precio_unitario)}</span>
                   {n > 0 && (
                     <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                      <span className="sr-only">, van </span>
                       {n}
                     </span>
                   )}
@@ -108,11 +113,11 @@ export function VentaRapida({
                 <li key={l.producto.presentacion_id} className="flex items-center justify-between gap-2">
                   <span className="min-w-0 flex-1 truncate">{l.producto.producto}</span>
                   <span className="flex items-center gap-1" role="group" aria-label={`Cantidad de ${l.producto.producto}`}>
-                    <Button variant="outline" size="icon-sm" aria-label={`Quitar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, -1)}>
+                    <Button variant="outline" size="icon" aria-label={`Quitar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, -1)}>
                       <Minus />
                     </Button>
                     <span className="w-8 text-center font-semibold tabular-nums">{l.cantidad}</span>
-                    <Button variant="outline" size="icon-sm" aria-label={`Agregar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, 1)}>
+                    <Button variant="outline" size="icon" aria-label={`Agregar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, 1)}>
                       <Plus />
                     </Button>
                   </span>
@@ -125,7 +130,6 @@ export function VentaRapida({
                 <Button
                   key={m.id}
                   type="button"
-                  size="sm"
                   role="radio"
                   aria-checked={metodoActual === m.id}
                   variant={metodoActual === m.id ? 'default' : 'outline'}

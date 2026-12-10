@@ -250,3 +250,35 @@ export function datosParaBandeja(correo: CorreoRecibido, fila: FilaBandeja, ruta
 
 /** Dónde se guardan los archivos de una factura que llegó por correo. */
 export const rutasDeCorreo = (cufe: string) => ({ xml: `correo/${cufe}.xml`, pdf: `correo/${cufe}.pdf` })
+
+/** Lo que dice la bandeja cuando llega otro archivo con el CUFE de uno ya guardado. */
+export const CUFE_REPETIDO = 'ya había otro archivo con el mismo CUFE y se dejó el de antes. Revisa que esta factura sea real.'
+
+/** Cuántos adjuntos de un correo se miran como máximo. */
+export const MAX_ADJUNTOS = 10
+
+export const mismosBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i])
+
+/** ¿El error de Storage dice que el archivo ya estaba? */
+export function yaExisteEnStorage(error: unknown): boolean {
+  const e = error as { statusCode?: unknown; status?: unknown; message?: unknown } | null
+  return String(e?.statusCode ?? e?.status ?? '') === '409' || /already exists|duplicate/i.test(String(e?.message ?? ''))
+}
+
+/**
+ * Guarda un archivo sin reemplazar nunca el que ya estaba: el soporte de una
+ * factura registrada no se puede cambiar con otro correo que traiga su CUFE.
+ * «igual» = ya estaba con el mismo contenido (un reintento); «distinto» = ya
+ * estaba con otro contenido, y se deja el de antes.
+ */
+export async function guardarSinPisar(
+  bytes: Uint8Array,
+  subir: () => Promise<{ error: unknown }>,
+  bajar: () => Promise<Uint8Array | null>,
+): Promise<'nuevo' | 'igual' | 'distinto'> {
+  const { error } = await subir()
+  if (!error) return 'nuevo'
+  if (!yaExisteEnStorage(error)) throw error
+  const antes = await bajar()
+  return antes && mismosBytes(antes, bytes) ? 'igual' : 'distinto'
+}

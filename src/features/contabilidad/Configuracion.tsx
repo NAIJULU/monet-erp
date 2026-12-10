@@ -244,9 +244,9 @@ function ListaDeArranque({ items, admin, fecha }: { items: ItemArranque[]; admin
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-border p-3" aria-label="Lista de arranque">
       <div>
-        <h3 className="font-medium">
+        <h2 className="font-medium">
           Antes de iniciar la oficial: {hechos} de {items.length} listos
-        </h3>
+        </h2>
         <p className="text-sm text-muted-foreground">Para el {formatoFecha(fecha)}. No es obligatorio, pero evita sorpresas en los primeros libros.</p>
       </div>
       <ul className="divide-y divide-border text-sm">
@@ -274,7 +274,7 @@ function ListaDeArranque({ items, admin, fecha }: { items: ItemArranque[]; admin
                 <p className="text-xs text-muted-foreground">{punto.ayuda}</p>
               </div>
               {!item.hecho && (punto.enlace || item.clave === 'apertura') && (
-                <Link to={item.clave === 'apertura' ? `/contabilidad?vista=configuracion&apertura=${fecha}` : punto.enlace!} className="shrink-0 text-primary underline-offset-4 hover:underline">
+                <Link to={item.clave === 'apertura' ? `/contabilidad?vista=configuracion&apertura=${fecha}` : punto.enlace!} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-primary underline-offset-4 hover:underline">
                   Ir
                 </Link>
               )}

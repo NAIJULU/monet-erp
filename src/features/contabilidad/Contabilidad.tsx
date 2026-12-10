@@ -1,6 +1,8 @@
 import { FlaskConical, Percent } from 'lucide-react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { ListaCargando } from '@/components/EstadosCarga'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -9,16 +11,22 @@ import { formatoFecha } from '@/lib/formato'
 import { editaContabilidad } from '@/lib/permisos'
 import { useAjustesContables, useColaPendiente } from '@/lib/queries/contabilidad'
 import { useEquipos, useImpuestosPorProducto } from '@/lib/queries/impuestos'
-import { Cierre } from './Cierre'
-import { Comprobantes } from './Comprobantes'
-import { Conciliacion } from './Conciliacion'
-import { Configuracion } from './Configuracion'
 import { Equipos, sinVidaUtil } from './Equipos'
-import { EstadosFinancieros } from './EstadosFinancieros'
-import { Libros } from './Libros'
 import { PorContabilizar } from './PorContabilizar'
-import { Seguimiento } from './Seguimiento'
-import { Terceros } from './Terceros'
+
+// Cada pestaña se descarga cuando se abre (la de pendientes y la de equipos van con la página).
+function pestana<P extends object>(cargar: () => Promise<Record<string, unknown>>, nombre: string) {
+  return lazy(() => cargar().then((m) => ({ default: m[nombre] as ComponentType<P> })))
+}
+type ConEdita = { edita: boolean }
+const Cierre = pestana<ConEdita>(() => import('./Cierre'), 'Cierre')
+const Comprobantes = pestana<ConEdita>(() => import('./Comprobantes'), 'Comprobantes')
+const Conciliacion = pestana<ConEdita>(() => import('./Conciliacion'), 'Conciliacion')
+const Configuracion = pestana<ConEdita>(() => import('./Configuracion'), 'Configuracion')
+const EstadosFinancieros = pestana<object>(() => import('./EstadosFinancieros'), 'EstadosFinancieros')
+const Libros = pestana<ConEdita>(() => import('./Libros'), 'Libros')
+const Seguimiento = pestana<object>(() => import('./Seguimiento'), 'Seguimiento')
+const Terceros = pestana<ConEdita>(() => import('./Terceros'), 'Terceros')
 
 const VISTAS = ['pendientes', 'seguimiento', 'comprobantes', 'libros', 'conciliacion', 'estados', 'cierre', 'terceros', 'equipos', 'configuracion'] as const
 
@@ -96,34 +104,34 @@ export function Contabilidad() {
           <TabsTrigger value="configuracion">Configuración</TabsTrigger>
         </TabsList>
         <TabsContent value="pendientes">
-          <PorContabilizar edita={edita} />
+          <Suspense fallback={<ListaCargando />}><PorContabilizar edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="seguimiento">
-          <Seguimiento />
+          <Suspense fallback={<ListaCargando />}><Seguimiento /></Suspense>
         </TabsContent>
         <TabsContent value="comprobantes">
-          <Comprobantes edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Comprobantes edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="libros">
-          <Libros edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Libros edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="conciliacion">
-          <Conciliacion edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Conciliacion edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="estados">
-          <EstadosFinancieros />
+          <Suspense fallback={<ListaCargando />}><EstadosFinancieros /></Suspense>
         </TabsContent>
         <TabsContent value="cierre">
-          <Cierre edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Cierre edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="terceros">
-          <Terceros edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Terceros edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="equipos">
-          <Equipos edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Equipos edita={edita} /></Suspense>
         </TabsContent>
         <TabsContent value="configuracion">
-          <Configuracion edita={edita} />
+          <Suspense fallback={<ListaCargando />}><Configuracion edita={edita} /></Suspense>
         </TabsContent>
       </Tabs>
     </>

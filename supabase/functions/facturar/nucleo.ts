@@ -454,3 +454,22 @@ export async function procesarDocumento(datos: DatosDocumento, instapos: Instapo
 export function totalDe(solicitud: SolicitudInstapos): number {
   return solicitud.items.reduce((s, i) => s + centavos(redondear(i.unit_price * i.quantity, 2)), 0) / 100
 }
+
+/**
+ * Quién puede mandar a emitir o reintentar documentos: la administración y las
+ * operadoras con un permiso que los muestra (pedidos, compras, contabilidad o
+ * ferias). La contadora solo lee.
+ */
+export interface PerfilFacturacion {
+  rol: string
+  activo: boolean
+  perm_pedidos?: boolean | null
+  perm_compras?: boolean | null
+  perm_contabilidad?: boolean | null
+  perm_ferias?: boolean | null
+}
+export function puedeFacturar(p: PerfilFacturacion | null | undefined): boolean {
+  if (!p?.activo) return false
+  if (p.rol === 'admin') return true
+  return p.rol === 'operador' && Boolean(p.perm_pedidos || p.perm_compras || p.perm_contabilidad || p.perm_ferias)
+}

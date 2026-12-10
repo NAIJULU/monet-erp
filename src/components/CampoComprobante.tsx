@@ -24,6 +24,8 @@ export function CampoComprobante({
         ref={ref}
         id={id}
         type="file"
+        aria-label={etiqueta}
+        tabIndex={-1}
         accept={TIPOS_COMPROBANTE.join(',')}
         className="sr-only"
         onChange={(e) => {
@@ -42,7 +44,7 @@ export function CampoComprobante({
             <p className="truncate font-medium">{archivo.name}</p>
             <p className="text-muted-foreground">{formatoNumero(archivo.size / 1024, 0)} KB · se sube al guardar</p>
           </div>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Quitar archivo" onClick={() => alCambiar(null)}>
+          <Button type="button" variant="ghost" size="icon" aria-label="Quitar archivo" onClick={() => alCambiar(null)}>
             <X />
           </Button>
         </div>

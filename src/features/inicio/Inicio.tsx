@@ -191,7 +191,7 @@ function TarjetaLista({
         </CardTitle>
         {descripcion && <CardDescription>{descripcion}</CardDescription>}
         <CardAction>
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost">
             <Link to={enlace}>
               {textoEnlace}
               <ChevronRight data-icon="inline-end" />
@@ -558,10 +558,10 @@ function TarjetaPorConfirmar() {
             ))}
           </ul>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button asChild size="sm">
+            <Button asChild>
               <Link to="/productos">Revisar recetas</Link>
             </Button>
-            <Button asChild size="sm" variant="outline">
+            <Button asChild variant="outline">
               <Link to="/clientes?vista=precios">Revisar precios</Link>
             </Button>
           </div>

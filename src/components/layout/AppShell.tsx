@@ -85,7 +85,7 @@ export function AppShell() {
                 to={item.ruta}
                 end={item.ruta === '/' || item.ruta === '/portal'}
                 className={cn(
-                  'flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.7rem] font-medium text-muted-foreground',
+                  'flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted-foreground',
                   esActiva(item.ruta, pathname) && 'text-primary',
                 )}
               >
@@ -99,7 +99,7 @@ export function AppShell() {
               type="button"
               onClick={() => setMasAbierto(true)}
               className={cn(
-                'flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 text-[0.7rem] font-medium text-muted-foreground',
+                'flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted-foreground',
                 masActivo && 'text-primary',
               )}
             >

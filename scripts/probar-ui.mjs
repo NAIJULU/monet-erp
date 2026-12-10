@@ -8,7 +8,9 @@ import { createRequire } from 'node:module'
 import { archivoXml, archivoZip, cufeDePrueba, xmlFactura } from './factura-de-prueba.mjs'
 import { CLAVE, simularSupabase } from './supabase-simulado.mjs'
 
-const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const requerir = createRequire(import.meta.url)
+const { chromium, devices } = requerir('playwright')
+const { AxeBuilder } = requerir('@axe-core/playwright')
 
 const PUERTO = 4179
 const BASE = `http://localhost:${PUERTO}`
@@ -116,6 +118,16 @@ function mesPasado() {
   return { anio, mes, dia, fin: dia(new Date(Date.UTC(anio, mes, 0)).getUTCDate()), dmy: (iso) => iso.split('-').reverse().join('/') }
 }
 const archivoCsv = (nombre, renglones) => ({ name: nombre, mimeType: 'text/csv', buffer: Buffer.from(renglones.join('\r\n'), 'utf8') })
+
+/** ui:a11y-01: solo las violaciones serias o críticas de WCAG 2.1 A/AA rompen la prueba. */
+async function revisarAxe(p, pantalla) {
+  await p.waitForTimeout(700)
+  const r = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  const graves = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  if (graves.length) {
+    throw new Error(`${pantalla}: ${graves.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`).join('; ')}`)
+  }
+}
 
 async function nuevoContexto(navegador, opciones) {
   const contexto = await navegador.newContext(opciones)
@@ -307,7 +319,7 @@ try {
     await p.screenshot({ path: `${CAPTURAS}/08-envuelto-confirmado-movil.png`, fullPage: true })
 
     await verificar('editar una línea envía el valor nuevo', async () => {
-      await p.getByRole('button', { name: 'Editar Leche' }).click()
+      await p.getByRole('button', { name: /^Editar Leche\b/ }).click()
       await p.getByLabel('Valor por helado').fill('35')
       await p.getByRole('button', { name: 'Guardar', exact: true }).click()
       await visible(p, 'Línea guardada.')
@@ -317,7 +329,7 @@ try {
       await p.getByText(/^\$\s?2\.251,67$/).first().waitFor()
     })
     await verificar('quitar una línea pide confirmación', async () => {
-      await p.getByRole('button', { name: 'Editar Cuerda' }).click()
+      await p.getByRole('button', { name: /^Editar Cuerda\b/ }).click()
       await p.getByRole('button', { name: 'Quitar de la receta' }).click()
       await p.getByRole('alertdialog').getByText('¿Quitar Cuerda de la receta?').waitFor()
       await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
@@ -1194,7 +1206,7 @@ try {
       await p.keyboard.press('Escape')
     })
     await verificar('ajustes: cambiar permisos de una cuenta', async () => {
-      await p.getByRole('button', { name: 'Editar Laura Feria' }).click()
+      await p.getByRole('button', { name: /^Editar Laura Feria\b/ }).click()
       await p.getByLabel(/^Inventario/).click()
       await p.getByRole('button', { name: 'Guardar', exact: true }).click()
       await visible(p, 'Cuenta actualizada. Los cambios aplican de inmediato.')
@@ -1202,7 +1214,7 @@ try {
       if (patch?.cuerpo.perm_inventario !== true || patch.cuerpo.perm_ferias !== true) throw new Error(JSON.stringify(patch))
     })
     await verificar('ajustes: no se puede desactivar la propia cuenta', async () => {
-      await p.getByRole('button', { name: 'Editar Dueña Monet' }).click()
+      await p.getByRole('button', { name: /^Editar Dueña Monet\b/ }).click()
       if (!(await p.getByLabel(/Cuenta activa/).isDisabled())) throw new Error('se puede desactivar a sí misma')
       await p.keyboard.press('Escape')
     })
@@ -4213,6 +4225,75 @@ try {
       await visible(p, 'Cuentas confirmadas.')
       if (db.exogena_cuentas.some((c) => c.formato === '1001' && !c.confirmado)) throw new Error('quedaron cuentas del 1001 sin confirmar')
     })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Fase 14: accesibilidad (axe) en las pantallas que más se usan, en celular
+  // =========================================================================
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    sembrarEvento(db)
+    await p.goto(`${BASE}/ingresar`)
+    await verificar('ui:a11y-01 Ingresar sin violaciones serias', () => revisarAxe(p, 'Ingresar'))
+    await ingresar(p, 'admin@monet.test')
+    await p.getByRole('heading', { name: /Dueña/ }).waitFor({ timeout: 5000 })
+    const pantallas = [
+      ['Inicio', '/', /Dueña/],
+      ['Pedidos', '/pedidos', 'Pedidos'],
+      ['Inventario', '/inventario', 'Inventario'],
+      ['Compras', '/compras', 'Compras'],
+      ['Finanzas', '/finanzas', 'Ingresos y gastos'],
+      ['Feria', '/ferias/1', 'Feria del Llano'],
+      ['Contabilidad', '/contabilidad', 'Contabilidad'],
+      ['Contabilidad › Seguimiento', '/contabilidad?vista=seguimiento', 'Contabilidad'],
+      ['Contabilidad › Configuración', '/contabilidad?vista=configuracion', 'Contabilidad'],
+      ['Ajustes', '/ajustes', 'Ajustes'],
+    ]
+    for (const [nombre, ruta, titulo] of pantallas) {
+      await verificar(`ui:a11y-01 ${nombre} sin violaciones serias`, async () => {
+        await p.goto(`${BASE}${ruta}`)
+        await p.getByRole('heading', { name: titulo, level: 1 }).first().waitFor({ timeout: 8000 })
+        await revisarAxe(p, nombre)
+      })
+    }
+    await verificar('ui:a11y-01 una hoja que sube desde abajo toma el foco y lo devuelve al cerrar', async () => {
+      await p.goto(`${BASE}/inventario`)
+      const boton = p.getByRole('button', { name: 'Registrar producción' }).first()
+      await boton.click()
+      const hoja = p.getByRole('dialog')
+      await hoja.waitFor()
+      await p.waitForTimeout(500)
+      if (!(await hoja.evaluate((h) => h.contains(document.activeElement)))) throw new Error('el foco no entró a la hoja')
+      await p.keyboard.press('Tab')
+      if (!(await hoja.evaluate((h) => h.contains(document.activeElement)))) throw new Error('Tab salió de la hoja')
+      await p.keyboard.press('Escape')
+      await hoja.waitFor({ state: 'detached' })
+      await p.waitForTimeout(300)
+      if (!(await boton.evaluate((b) => b === document.activeElement))) throw new Error('el foco no volvió al botón')
+    })
+    await verificar('ui:a11y-01 los botones de la venta en feria miden al menos 44 px', async () => {
+      await p.goto(`${BASE}/ferias/1`)
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      for (const nombre of [/^Quitar uno de/, /^Agregar uno de/]) {
+        const caja = await p.getByRole('button', { name: nombre }).first().boundingBox()
+        if (!caja || caja.height < 44 || caja.width < 44) throw new Error(`${nombre}: ${JSON.stringify(caja)}`)
+      }
+      const pago = await p.getByRole('radiogroup', { name: 'Método de pago' }).getByRole('radio').first().boundingBox()
+      if (!pago || pago.height < 44) throw new Error(`método de pago: ${JSON.stringify(pago)}`)
+    })
+    await contexto.close()
+  }
+  {
+    const { contexto, p } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'pargo@monet.test')
+    for (const [nombre, ruta] of [['Portal', '/portal'], ['Portal › Precios', '/portal/precios']]) {
+      await verificar(`ui:a11y-01 ${nombre} sin violaciones serias`, async () => {
+        await p.goto(`${BASE}${ruta}`)
+        await p.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 8000 })
+        await revisarAxe(p, nombre)
+      })
+    }
     await contexto.close()
   }
 

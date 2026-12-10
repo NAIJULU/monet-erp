@@ -14,7 +14,7 @@ export function DisenoAcceso({
   pie?: ReactNode
 }) {
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4 py-10">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4 py-10">
       {/* Detalle decorativo de hoja: solo en accesos, nunca detrás de datos. */}
       <svg
         aria-hidden="true"
@@ -30,13 +30,15 @@ export function DisenoAcceso({
         <MarcaGrande />
         <Card className="shadow-sm">
           <CardHeader>
-            <CardTitle className="font-heading text-xl">{titulo}</CardTitle>
+            <CardTitle className="font-heading text-xl">
+              <h1>{titulo}</h1>
+            </CardTitle>
             {descripcion && <CardDescription>{descripcion}</CardDescription>}
           </CardHeader>
           <CardContent>{children}</CardContent>
         </Card>
         {pie && <div className="text-center text-sm text-muted-foreground">{pie}</div>}
       </div>
-    </div>
+    </main>
   )
 }
