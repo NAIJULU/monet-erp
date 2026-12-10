@@ -12,7 +12,7 @@ export const CLAVES_PEDIDOS = {
 
 const SELECT_LINEAS =
   'pedido_lineas(id, presentacion_id, cantidad, precio_unitario, precio_manual, subtotal, presentaciones(nombre, productos(nombre)), reglas_precio(nombre))'
-const SELECT_PEDIDO = `id, cliente_id, fecha_pedido, fecha_solicitada, estado, notas, origen, total, precio_pendiente, clientes(nombre), ${SELECT_LINEAS}`
+const SELECT_PEDIDO = `id, cliente_id, fecha_pedido, fecha_solicitada, estado, notas, origen, total, precio_pendiente, facturar_a, clientes(nombre), ${SELECT_LINEAS}`
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function aLinea(l: any): LineaPedido {
@@ -42,6 +42,7 @@ function aPedido(p: any): Pedido {
     origen: p.origen,
     total: num(p.total) ?? 0,
     precio_pendiente: Boolean(p.precio_pendiente),
+    facturar_a: p.facturar_a ?? null,
     lineas: lista(p.pedido_lineas).map(aLinea).sort((a, b) => a.id - b.id),
     historial: lista(p.pedido_historial)
       .map((h: any) => ({ id: h.id, estado_anterior: h.estado_anterior, estado_nuevo: h.estado_nuevo, nota: h.nota, creado_en: h.creado_en }))
@@ -120,6 +121,8 @@ function useInvalidarPedidos() {
       qc.invalidateQueries({ queryKey: ['inicio'] }),
       // Entregar o reabrir un pedido mueve el inventario de producto terminado.
       qc.invalidateQueries({ queryKey: ['inventario'] }),
+      // Y, con la facturación encendida, deja lista la factura por pedir.
+      qc.invalidateQueries({ queryKey: ['facturacion'] }),
     ])
 }
 

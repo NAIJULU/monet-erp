@@ -6,3 +6,7 @@ project_id = "monet-erp"
 # antes de hacer cualquier cosa; la verificación del gateway no es necesaria
 # y falla con las claves de firma nuevas (asimétricas).
 verify_jwt = false
+
+[functions.facturar]
+# Igual que la anterior: la función valida el token y el perfil ella misma.
+verify_jwt = false

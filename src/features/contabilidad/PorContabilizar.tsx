@@ -10,6 +10,7 @@ import { mensajeError } from '@/lib/errores'
 import { formatoFechaHora } from '@/lib/formato'
 import { useColaPendiente, useMatriz, useProcesarCola } from '@/lib/queries/contabilidad'
 import { contar } from '@/lib/texto'
+import { DocumentosElectronicos } from './DocumentosElectronicos'
 
 /** Registros que la operación ya guardó pero que aún no tienen comprobante, con su motivo. */
 export function PorContabilizar({ edita }: { edita: boolean }) {
@@ -32,11 +33,14 @@ export function PorContabilizar({ edita }: { edita: boolean }) {
 
   if (cola.data.length === 0) {
     return (
-      <EstadoVacio
-        icono={CircleCheck}
-        titulo="Todo está contabilizado"
-        descripcion="Cada gasto, pago, entrega y venta de feria ya tiene su comprobante."
-      />
+      <div className="flex flex-col gap-6">
+        <EstadoVacio
+          icono={CircleCheck}
+          titulo="Todo está contabilizado"
+          descripcion="Cada gasto, pago, entrega y venta de feria ya tiene su comprobante."
+        />
+        <DocumentosElectronicos edita={edita} />
+      </div>
     )
   }
 
@@ -82,6 +86,7 @@ export function PorContabilizar({ edita }: { edita: boolean }) {
           )
         })}
       </ul>
+      <DocumentosElectronicos edita={edita} />
     </div>
   )
 }

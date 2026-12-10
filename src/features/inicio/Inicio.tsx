@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, ChevronRight, ClipboardList, Factory, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { Banknote, ChevronRight, ClipboardList, Factory, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -16,11 +16,13 @@ import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from '@/lib/form
 import { margenPorProducto, resumenVentas } from '@/lib/informes'
 import { useEstadoCola } from '@/lib/offline/hooks'
 import { etiquetaEntrega } from '@/lib/pedidos'
-import { esAdmin, tienePermiso } from '@/lib/permisos'
+import { estadoParaMostrar } from '@/lib/facturacion'
+import { esAdmin, tienePermiso, veContabilidad } from '@/lib/permisos'
 import { useCatalogo } from '@/lib/queries/catalogo'
 import { usePagosCompras, useSaldosProveedores } from '@/lib/queries/compras'
 import { useAjustesContables } from '@/lib/queries/contabilidad'
 import { useEstadosPedido } from '@/lib/queries/clientes'
+import { useDocumentosAbiertos } from '@/lib/queries/facturacion'
 import { useEventos } from '@/lib/queries/ferias'
 import { useMovimientosFinancieros } from '@/lib/queries/finanzas'
 import { useInformeVentas } from '@/lib/queries/informes'
@@ -67,6 +69,7 @@ export function Inicio() {
           {verFinanzas && <TarjetaEfectivo />}
           {verCompras && <TarjetaPorPagar />}
           {verFerias && <TarjetaFerias />}
+          <TarjetaFacturas verContabilidad={veContabilidad(perfil)} />
           {admin && <TarjetaPorConfirmar />}
         </div>
         {!admin && !verPedidos && !verInventario && !verFerias && !verFinanzas && !verCompras && (
@@ -408,6 +411,39 @@ async function contar(consulta: PromiseLike<{ count: number | null; error: unkno
   // Sin conteo no se puede afirmar que no haya pendientes: mejor error que "Listo".
   if (count === null) throw new Error('El servidor no devolvió el conteo')
   return count
+}
+
+/** Facturas que no salieron: les falta un dato o la DIAN las rechazó. Solo aparece si hay alguna. */
+function TarjetaFacturas({ verContabilidad }: { verContabilidad: boolean }) {
+  const abiertos = useDocumentosAbiertos()
+  const conProblema = (abiertos.data ?? []).filter((d) => d.estado === 'rechazado' || d.estado === 'falta_dato')
+  if (conProblema.length === 0) return null
+  const ruta = (d: (typeof conProblema)[number]) =>
+    d.origen === 'pedido' ? `/pedidos/${d.pedido_id}` : d.origen === 'cobro_feria' ? `/ferias/${d.evento_id}` : `/compras/${d.compra_id}`
+  return (
+    <TarjetaLista
+      titulo="Facturas por revisar"
+      icono={ReceiptText}
+      tono="alerta"
+      descripcion="La venta ya quedó guardada; a la factura le falta algo para salir."
+      enlace={verContabilidad ? '/contabilidad#documentos-electronicos' : '/pedidos'}
+      textoEnlace={verContabilidad ? 'Ver todas' : 'Pedidos'}
+    >
+      <ul className="divide-y divide-border" data-lista="facturas-por-revisar">
+        {conProblema.slice(0, 5).map((d) => (
+          <li key={d.id} className="py-2.5">
+            <Link to={ruta(d)} className="flex flex-col gap-0.5 text-sm">
+              <span className="font-medium">
+                {d.referencia} · {estadoParaMostrar(d).titulo}
+              </span>
+              {d.motivo && <span className="text-muted-foreground">{d.motivo}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {conProblema.length > 5 && <p className="mt-2 text-sm text-muted-foreground">Y {conProblema.length - 5} más.</p>}
+    </TarjetaLista>
+  )
 }
 
 /** Datos sin confirmar que impiden calcular costos y márgenes con certeza. */

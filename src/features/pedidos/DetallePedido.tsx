@@ -21,6 +21,7 @@ import { usePedido } from '@/lib/queries/pedidos'
 import type { LineaPedido } from '@/lib/tipos'
 import { CambioEstado } from './CambioEstado'
 import { Compartir } from './Compartir'
+import { TarjetaFactura } from './TarjetaFactura'
 import { TarjetaPagos } from './TarjetaPagos'
 import { FormularioEntrega } from './FormularioEntrega'
 import { FormularioLineaPedido } from './FormularioLineaPedido'
@@ -162,6 +163,7 @@ export function DetallePedido() {
           </div>
 
           <div className="flex flex-col gap-4">
+            <TarjetaFactura pedido={p} />
             {puedeFinanzas && <TarjetaPagos pedido={p} admin={admin} />}
             <NotasInternas
               entidad="pedido"

@@ -289,6 +289,18 @@ describe('cierre de mes y de año', () => {
     ])
   })
 
+  it('unit:fe-02 con la facturación encendida, una venta sin factura o un documento sin venta impiden cerrar', () => {
+    expect(bloqueosCierreMes({ ...mes, ventas_sin_factura: 0, facturas_sin_venta: 0 })).toEqual([])
+    expect(bloqueosCierreMes({ ...mes, ventas_sin_factura: 1, facturas_sin_venta: 2 })).toEqual([
+      'Hay una venta del mes sin su factura.',
+      'Hay 2 documentos electrónicos sin su venta o su compra.',
+    ])
+    expect(bloqueosCierreMes({ ...mes, ventas_sin_factura: 3, facturas_sin_venta: 1 })).toEqual([
+      'Hay 3 ventas del mes sin su factura.',
+      'Hay un documento electrónico sin su venta o su compra.',
+    ])
+  })
+
   it('el año se cierra terminado, con sus meses cerrados y en orden', () => {
     expect(bloqueosCierreAnio(anio)).toEqual([])
     expect(bloqueosCierreAnio({ ...anio, terminado: false, meses_abiertos: 1, anio_anterior_abierto: 2026, cuentas_inactivas: ['413505 Ventas'] })).toEqual([

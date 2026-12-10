@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { NOMBRE_TIPO_CLIENTE } from '@/lib/etiquetas'
 import { useGuardarCliente } from '@/lib/queries/clientes'
+import { useAjustesFacturacion } from '@/lib/queries/facturacion'
 import { textoONulo } from '@/lib/texto'
 import type { Cliente } from '@/lib/tipos'
 
@@ -25,6 +26,7 @@ const esquema = z.object({
   direccion: z.string().max(200),
   ciudad: z.string().max(80),
   condiciones: z.string().max(1000),
+  plazo_dias: z.union([z.literal(''), z.string().trim().regex(/^\d{1,3}$/, 'Escribe los días en números.')]),
   activo: z.boolean(),
 })
 type Datos = z.infer<typeof esquema>
@@ -53,6 +55,7 @@ export function FormularioCliente({
       direccion: cliente?.direccion ?? '',
       ciudad: cliente?.ciudad ?? '',
       condiciones: cliente?.condiciones ?? '',
+      plazo_dias: cliente?.plazo_dias === null || cliente?.plazo_dias === undefined ? '' : String(cliente.plazo_dias),
       activo: cliente?.activo ?? true,
     })
     guardar.reset()
@@ -60,6 +63,9 @@ export function FormularioCliente({
   }, [abierta])
 
   const e = form.formState.errors
+  // El plazo solo se usa para la factura electrónica de las ventas a crédito.
+  const ajustesFactura = useAjustesFacturacion().data
+  const conFactura = Boolean(ajustesFactura?.activa)
   const enviar = form.handleSubmit((d) =>
     guardar.mutate(
       {
@@ -72,6 +78,7 @@ export function FormularioCliente({
         direccion: textoONulo(d.direccion),
         ciudad: textoONulo(d.ciudad),
         condiciones: textoONulo(d.condiciones),
+        ...(conFactura ? { plazo_dias: d.plazo_dias === '' ? null : Number(d.plazo_dias) } : {}),
         activo: d.activo,
       },
       {
@@ -147,6 +154,19 @@ export function FormularioCliente({
               internas.
             </FieldDescription>
           </Field>
+          {conFactura && (
+            <Field data-invalid={Boolean(e.plazo_dias)}>
+              <FieldLabel htmlFor="c-plazo">Días de plazo para pagar (opcional)</FieldLabel>
+              <Input id="c-plazo" inputMode="numeric" maxLength={3} aria-invalid={Boolean(e.plazo_dias)} {...form.register('plazo_dias')} />
+              <FieldDescription>
+                Cuando se le entrega sin cobrar, la factura sale a crédito con este plazo.{' '}
+                {ajustesFactura?.plazo_credito_dias !== null && ajustesFactura?.plazo_credito_dias !== undefined
+                  ? `Vacío: ${ajustesFactura.plazo_credito_dias} días, el plazo general.`
+                  : 'Vacío: el plazo general.'}
+              </FieldDescription>
+              <FieldError errors={[e.plazo_dias]} />
+            </Field>
+          )}
           {cliente && (
             <Controller
               control={form.control}

@@ -27,6 +27,8 @@ export interface Tercero {
   nombre: string
   direccion: string | null
   municipio: string | null
+  /** Código del municipio (cinco números), para los documentos electrónicos. */
+  municipio_codigo?: string | null
   telefono: string | null
   correo: string | null
   es_cliente: boolean

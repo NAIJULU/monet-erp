@@ -43,7 +43,7 @@ function useInvalidarCompras() {
   const qc = useQueryClient()
   return () =>
     Promise.all(
-      [CLAVES_COMPRAS.todo, ['inventario'], ['insumos'], ['catalogo'], ['finanzas'], ['tesoreria'], ['contabilidad'], ['impuestos'], ['inicio']].map((queryKey) =>
+      [CLAVES_COMPRAS.todo, ['inventario'], ['insumos'], ['catalogo'], ['finanzas'], ['tesoreria'], ['contabilidad'], ['impuestos'], ['inicio'], ['facturacion']].map((queryKey) =>
         qc.invalidateQueries({ queryKey }),
       ),
     )

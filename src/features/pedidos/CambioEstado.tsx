@@ -18,6 +18,7 @@ import { mensajeError } from '@/lib/errores'
 import { fechaBogota } from '@/lib/ferias'
 import { formatoFecha, hoyBogota } from '@/lib/formato'
 import { useEstadosPedido } from '@/lib/queries/clientes'
+import { documentoVigente, facturacionAplica, useAjustesFacturacion, useDocumentosDe, useElegirDestinatario } from '@/lib/queries/facturacion'
 import { useCambiarEstado } from '@/lib/queries/pedidos'
 import type { EstadoPedido, Pedido } from '@/lib/tipos'
 
@@ -38,10 +39,21 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
   const otros = activos.filter((e) => e.codigo !== pedido.estado && e.codigo !== siguiente?.codigo)
   const esCancelacion = destino?.color === 'danger'
 
+  // Con la facturación encendida, al entregar se elige a nombre de quién va la factura.
+  const ajustesFactura = useAjustesFacturacion()
+  const documentos = useDocumentosDe('pedido', pedido.id, Boolean(ajustesFactura.data?.activa))
+  const elegir = useElegirDestinatario()
+  const [facturarA, setFacturarA] = useState<'cliente' | 'consumidor_final' | null>(null)
+  const yaEnviada = ['pendiente', 'aceptado'].includes(documentoVigente(documentos.data)?.estado ?? '')
+  const pideFactura =
+    Boolean(destino?.descuenta_inventario) && pedido.total > 0 && !yaEnviada && fecha !== '' && facturacionAplica(ajustesFactura.data, fecha)
+
   const abrir = (e: EstadoPedido) => {
     setNota('')
     setFecha(hoy)
+    setFacturarA(pedido.facturar_a ?? null)
     cambiar.reset()
+    elegir.reset()
     setDestino(e)
   }
 
@@ -78,14 +90,22 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
         titulo={esCancelacion ? `¿Cancelar el pedido #${pedido.id}?` : `¿Pasar a ${destino?.nombre.toLowerCase()}?`}
         textoConfirmar={esCancelacion ? 'Cancelar pedido' : `Marcar como ${destino?.nombre.toLowerCase()}`}
         peligrosa={esCancelacion}
-        pendiente={cambiar.isPending}
-        error={cambiar.isError ? mensajeError(cambiar.error) : null}
-        alConfirmar={() => {
+        pendiente={cambiar.isPending || elegir.isPending}
+        error={elegir.isError ? mensajeError(elegir.error) : cambiar.isError ? mensajeError(cambiar.error) : null}
+        alConfirmar={async () => {
           if (!destino) return
           if (esCancelacion && !nota.trim()) return toast.error('Escribe el motivo de la cancelación.')
           if (!fecha) return toast.error('Elige la fecha del cambio.')
           if (fecha > hoy) return toast.error('La fecha del cambio no puede ser futura.')
           if (fecha < fechaPedido) return toast.error(`La fecha no puede ser anterior a la del pedido (${formatoFecha(fechaPedido)}).`)
+          if (pideFactura) {
+            if (!facturarA) return toast.error('Elige a nombre de quién va la factura.')
+            try {
+              await elegir.mutateAsync({ pedidoId: pedido.id, facturarA })
+            } catch {
+              return
+            }
+          }
           cambiar.mutate(
             { pedidoId: pedido.id, estado: destino.codigo, nota: nota.trim() || null, fecha: otroDia ? fecha : null },
             {
@@ -122,6 +142,32 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
                   : 'Cámbiala si pasó un día anterior.'}
               </p>
             </div>
+            {pideFactura && (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="mb-1.5 text-sm font-medium text-foreground">¿A nombre de quién va la factura?</legend>
+                {(
+                  [
+                    ['cliente', pedido.cliente],
+                    ['consumidor_final', 'Consumidor final'],
+                  ] as const
+                ).map(([valor, texto]) => (
+                  <label
+                    key={valor}
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-foreground has-checked:border-primary has-checked:bg-primary/5"
+                  >
+                    <input
+                      type="radio"
+                      name="facturar-a"
+                      className="size-4 accent-primary"
+                      checked={facturarA === valor}
+                      onChange={() => setFacturarA(valor)}
+                    />
+                    {texto}
+                  </label>
+                ))}
+                <p className="text-xs">La factura se pide sola al entregar. Si falla, el pedido queda entregado igual y se vuelve a intentar.</p>
+              </fieldset>
+            )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="nota-estado" className="text-foreground">
                 {esCancelacion ? 'Motivo (obligatorio)' : 'Nota (opcional)'}

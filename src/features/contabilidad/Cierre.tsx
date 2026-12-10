@@ -218,6 +218,11 @@ function RevisarMes({ mes, alCerrar }: { mes: MesDelAnio | null; alCerrar: () =>
                     Ver lo que falta por contabilizar
                   </Link>
                 )}
+                {(r.ventas_sin_factura ?? 0) + (r.facturas_sin_venta ?? 0) > 0 && (
+                  <Link className="mt-1 block font-medium underline underline-offset-4" to="/contabilidad#documentos-electronicos">
+                    Ver los documentos electrónicos pendientes
+                  </Link>
+                )}
               </AlertDescription>
             </Alert>
           )}

@@ -12,7 +12,7 @@ export const CLAVES_CLIENTES = {
   estados: ['estados-pedido'] as const,
 }
 
-const SELECT_CLIENTE = 'id, nombre, tipo, contacto, telefono, correo, direccion, ciudad, condiciones, activo'
+const SELECT_CLIENTE = 'id, nombre, tipo, contacto, telefono, correo, direccion, ciudad, condiciones, plazo_dias, activo'
 
 export function useClientes() {
   return useQuery({

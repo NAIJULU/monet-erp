@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { digitoVerificacion, NOMBRE_TIPO_DOCUMENTO, type Tercero } from '@/lib/contabilidad'
 import { formatoFecha } from '@/lib/formato'
+import { useAjustesFacturacion } from '@/lib/queries/facturacion'
 import { useGuardarTercero } from '@/lib/queries/contabilidad'
 import { textoONulo } from '@/lib/texto'
 
@@ -23,6 +24,7 @@ const esquema = z
     numero_documento: z.string().trim().max(30),
     direccion: z.string().max(200),
     municipio: z.string().max(80),
+    municipio_codigo: z.union([z.literal(''), z.string().trim().regex(/^\d{5}$/, 'Son cinco números, por ejemplo 05001.')]),
     telefono: z.string().max(40),
     correo: z.union([z.literal(''), z.string().trim().email('Revisa el correo.')]),
     es_cliente: z.boolean(),
@@ -96,6 +98,7 @@ export function FormularioTercero({
       numero_documento: tercero?.numero_documento ?? '',
       direccion: tercero?.direccion ?? '',
       municipio: tercero?.municipio ?? '',
+      municipio_codigo: tercero?.municipio_codigo ?? '',
       telefono: tercero?.telefono ?? '',
       correo: tercero?.correo ?? '',
       es_cliente: tercero?.es_cliente ?? iniciales?.es_cliente ?? false,
@@ -115,6 +118,8 @@ export function FormularioTercero({
   }, [abierta])
 
   const e = form.formState.errors
+  // El código del municipio solo hace falta para los documentos electrónicos.
+  const conFactura = Boolean(useAjustesFacturacion().data?.activa)
   const tipo = form.watch('tipo_documento')
   const numero = (form.watch('numero_documento') ?? '').replace(/[.\s]/g, '')
   const dv = tipo === 'NIT' && /^\d{5,15}$/.test(numero) ? digitoVerificacion(numero) : null
@@ -130,6 +135,7 @@ export function FormularioTercero({
         digito_verificacion: d.tipo_documento === 'NIT' && documento ? digitoVerificacion(documento) : null,
         direccion: textoONulo(d.direccion),
         municipio: textoONulo(d.municipio),
+        ...(conFactura ? { municipio_codigo: textoONulo(d.municipio_codigo) } : {}),
         telefono: textoONulo(d.telefono),
         correo: textoONulo(d.correo),
         es_cliente: d.es_cliente,
@@ -276,6 +282,21 @@ export function FormularioTercero({
               <Input id="t-municipio" {...form.register('municipio')} />
             </Field>
           </div>
+          {conFactura && (
+            <Field data-invalid={Boolean(e.municipio_codigo)}>
+              <FieldLabel htmlFor="t-municipio-codigo">Código del municipio (opcional)</FieldLabel>
+              <Input
+                id="t-municipio-codigo"
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="05001"
+                aria-invalid={Boolean(e.municipio_codigo)}
+                {...form.register('municipio_codigo')}
+              />
+              <FieldDescription>Los cinco números con que la DIAN identifica el municipio. Sale en la factura electrónica.</FieldDescription>
+              <FieldError errors={[e.municipio_codigo]} />
+            </Field>
+          )}
           <Field>
             <FieldLabel htmlFor="t-notas">Notas</FieldLabel>
             <Textarea id="t-notas" rows={2} {...form.register('notas')} />

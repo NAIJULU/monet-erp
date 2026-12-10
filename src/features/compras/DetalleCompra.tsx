@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, ExternalLink, FileCheck, HandCoins, SearchX, Trash2, UserPen } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, FileCheck, HandCoins, SearchX, Send, Trash2, UserPen } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import { CampoComprobante } from '@/components/CampoComprobante'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { EstadoVacio } from '@/components/EstadoVacio'
+import { EstadoDocumento } from '@/components/facturacion/EstadoDocumento'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -17,7 +18,7 @@ import { Label } from '@/components/ui/label'
 import { usePerfil } from '@/lib/auth'
 import { NOMBRE_SOPORTE, precioEnUnidad, textoPrecio, unidadDePrecio, type PagoCompra } from '@/lib/compras'
 import { mensajeError } from '@/lib/errores'
-import { formatoCosto, formatoFecha, formatoFechaHora, formatoPesos } from '@/lib/formato'
+import { formatoCosto, formatoFecha, formatoFechaHora, formatoPesos, hoyBogota } from '@/lib/formato'
 import { AVISOS_DE_SOPORTE, esPendiente, textoAviso, textoBaseRetencion } from '@/lib/impuestos'
 import { formatoCantidad } from '@/lib/inventario'
 import { editaContabilidad, tienePermiso, veContabilidad } from '@/lib/permisos'
@@ -30,6 +31,7 @@ import {
   useProveedores,
   useResolverAvisoCompra,
 } from '@/lib/queries/compras'
+import { documentoVigente, useAjustesFacturacion, useDocumentosDe, usePedirDocumentoSoporte } from '@/lib/queries/facturacion'
 import { enlaceComprobante } from '@/lib/queries/finanzas'
 import { AvisosCompra } from './AvisosCompra'
 import { DialogoAnular } from './DialogoAnular'
@@ -58,6 +60,12 @@ export function DetalleCompra() {
   const [numeroSoporte, setNumeroSoporte] = useState('')
   const [avisoARevisar, setAvisoARevisar] = useState<string | null>(null)
   const [completando, setCompletando] = useState(false)
+  // Documento soporte electrónico (con la facturación encendida).
+  const ajustesFactura = useAjustesFacturacion()
+  const documentos = useDocumentosDe('compra', id)
+  const pedirSoporte = usePedirDocumentoSoporte()
+  const [pidiendo, setPidiendo] = useState(false)
+  const [pagoHasta, setPagoHasta] = useState('')
 
   const registra = tienePermiso(perfil.data, 'compras')
   const proveedores = useProveedores(registra)
@@ -95,6 +103,10 @@ export function DetalleCompra() {
   const proveedor = proveedores.data?.find((p) => p.id === c.tercero_id)
   const descontadas = c.retenciones.filter((x) => x.descontada)
   const asumidas = c.retenciones.filter((x) => !x.descontada)
+  const docSoporte = documentoVigente(documentos.data)
+  const soportesAnulados = (documentos.data ?? []).filter((d) => d.anulado_en !== null)
+  const puedePedirSoporte =
+    puedeAnular && Boolean(ajustesFactura.data?.activa) && (!docSoporte || ['por_solicitar', 'falta_dato', 'rechazado'].includes(docSoporte.estado))
 
   const verSoporte = async () => {
     if (!c.soporte_path) return
@@ -145,6 +157,20 @@ export function DetalleCompra() {
                       Completar datos de {c.proveedor}
                     </Button>
                   ),
+                  puedePedirSoporte && a === 'pendiente_documento_soporte' && (
+                    <Button
+                      key="pedir"
+                      size="sm"
+                      onClick={() => {
+                        setPagoHasta(docSoporte?.pago_hasta ?? '')
+                        pedirSoporte.reset()
+                        setPidiendo(true)
+                      }}
+                    >
+                      <Send data-icon="inline-start" />
+                      {docSoporte ? 'Pedir de nuevo el documento soporte' : 'Pedir documento soporte'}
+                    </Button>
+                  ),
                   puedeAnular && AVISOS_DE_SOPORTE.includes(a) && (
                     <Button
                       key="soporte"
@@ -169,6 +195,20 @@ export function DetalleCompra() {
                 return botones.length > 0 ? <div className="flex flex-wrap gap-2">{botones}</div> : null
               }}
             />
+          </CardContent>
+        </Card>
+      )}
+
+      {(docSoporte || soportesAnulados.length > 0) && (
+        <Card className="mb-4" data-tarjeta="documento-soporte">
+          <CardHeader>
+            <CardTitle className="text-lg">Documento soporte electrónico</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {docSoporte && <EstadoDocumento doc={docSoporte} puedeReintentar={puedeAnular} />}
+            {soportesAnulados.map((d) => (
+              <EstadoDocumento key={d.id} doc={d} />
+            ))}
           </CardContent>
         </Card>
       )}
@@ -412,6 +452,48 @@ export function DetalleCompra() {
       <FormularioPagoCompra abierta={pagando} alCambiar={setPagando} compra={c} />
       <FormularioProveedor abierta={completando} alCambiar={setCompletando} proveedor={proveedor} />
 
+      <ConfirmarAccion
+        abierta={pidiendo}
+        alCambiar={(v) => !v && setPidiendo(false)}
+        titulo="¿Pedir el documento soporte?"
+        textoConfirmar="Pedir documento soporte"
+        pendiente={pedirSoporte.isPending}
+        error={pedirSoporte.isError ? mensajeError(pedirSoporte.error) : null}
+        alConfirmar={() => {
+          if (c.saldo > 0 && !pagoHasta) return toast.error('Indica hasta cuándo se paga la compra.')
+          pedirSoporte.mutate(
+            { compraId: c.id, pagoHasta: c.saldo > 0 ? pagoHasta : null },
+            {
+              onSuccess: () => {
+                toast.success('Documento soporte pedido. Aquí verás cuando esté listo.')
+                setPidiendo(false)
+              },
+            },
+          )
+        }}
+        descripcion={
+          <div className="flex flex-col gap-3">
+            <p>
+              Se le pide a la DIAN, por InstaPOS, el documento soporte de esta compra a <strong>{c.proveedor}</strong> por{' '}
+              <strong>{formatoPesos(c.total)}</strong>. Revisa antes que los renglones y el proveedor estén bien: una vez aceptado solo se
+              corrige con una nota de ajuste.
+            </p>
+            {c.saldo > 0 && (
+              <div className="flex flex-col gap-1.5 text-foreground">
+                <Label htmlFor="soporte-pago-hasta">¿Hasta cuándo se paga?</Label>
+                <Input
+                  id="soporte-pago-hasta"
+                  type="date"
+                  min={hoyBogota()}
+                  value={pagoHasta}
+                  onChange={(ev) => setPagoHasta(ev.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Aún se deben {formatoPesos(c.saldo)}: el documento sale a crédito con esa fecha.</p>
+              </div>
+            )}
+          </div>
+        }
+      />
       <ConfirmarAccion
         abierta={marcando}
         alCambiar={(v) => !v && setMarcando(false)}
