@@ -20,6 +20,8 @@ import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { useSoportesComprobante } from '@/lib/queries/compras'
 import { useComprobantes, useReversarComprobante } from '@/lib/queries/contabilidad'
 import { coincide, contar } from '@/lib/texto'
+import { nombreDocumento } from '@/lib/facturacion'
+import { useDocumentoDeComprobante } from '@/lib/queries/facturacion'
 import { FormularioAporte, FormularioNota } from './AsientoGuiado'
 import { FormularioTercero } from './FormularioTercero'
 
@@ -162,6 +164,9 @@ function DetalleComprobante({
   const ruta = c ? rutaOrigen(c.origen_tabla, c.origen_id) : null
   // El comprobante de una compra (o de su pago) lleva a los archivos de esa compra.
   const soportes = useSoportesComprobante(c?.id ?? null, c?.origen_tabla === 'compras' || c?.origen_tabla === 'compra_pagos').data ?? null
+  // CA 9.1: la factura (o el documento soporte) de la venta o compra que originó el comprobante.
+  const conDocumento = c !== null && ['pedidos', 'evento_ventas', 'compras'].includes(c.origen_tabla ?? '')
+  const documento = useDocumentoDeComprobante(c?.id ?? null, conDocumento).data ?? null
   const cerrar = () => {
     setReversando(false)
     setMotivo('')
@@ -219,6 +224,17 @@ function DetalleComprobante({
             )}
             {c.origen_tabla !== null && `. ${COMO_DESHACER[c.origen_tabla] ?? 'Para corregirlo, cambia o borra ese registro: el comprobante se reversa solo.'}`}
           </p>
+          {documento && documento.estado === 'aceptado' && (
+            <p className="text-sm text-muted-foreground" data-documento-electronico={documento.id}>
+              {nombreDocumento(documento.tipo, c.origen_tabla === 'compras' ? 'compra' : 'pedido')} electrónico:{' '}
+              <span className="font-medium text-foreground">{documento.numero ?? 'sin número'}</span>
+              {documento.cufe && (
+                <span className="block break-all text-xs">
+                  {c.origen_tabla === 'compras' ? 'CUDS' : 'CUFE'}: <span className="font-mono">{documento.cufe}</span>
+                </span>
+              )}
+            </p>
+          )}
           {soportes && (soportes.xml_path || soportes.soporte_path) && (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Soportes del comprobante">
               {soportes.xml_path && (

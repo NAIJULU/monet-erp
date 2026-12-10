@@ -440,6 +440,10 @@ export interface RevisionCierre {
   equipos_sin_datos: { id: number; descripcion: string }[]
   /** Bancos sin una conciliación cerrada que llegue al fin del mes. Avisa, no bloquea. */
   bancos_sin_conciliar: { id: number; nombre: string; conciliado_hasta: string | null }[]
+  /** Con la facturación electrónica encendida: ventas del mes sin su documento aceptado. Bloquea. */
+  ventas_sin_factura?: number
+  /** Documentos aceptados cuya venta o compra ya no está o cambió. Bloquea. */
+  facturas_sin_venta?: number
 }
 
 export interface RevisionAnio {
@@ -468,6 +472,16 @@ export function bloqueosCierreMes(r: RevisionCierre): string[] {
       ? [r.por_contabilizar === 1 ? 'Hay un registro por contabilizar.' : `Hay ${r.por_contabilizar} registros por contabilizar.`]
       : []),
     ...(r.anteriores_abiertos > 0 ? ['Hay meses anteriores sin cerrar: se cierran en orden.'] : []),
+    ...((r.ventas_sin_factura ?? 0) > 0
+      ? [r.ventas_sin_factura === 1 ? 'Hay una venta del mes sin su factura.' : `Hay ${r.ventas_sin_factura} ventas del mes sin su factura.`]
+      : []),
+    ...((r.facturas_sin_venta ?? 0) > 0
+      ? [
+          r.facturas_sin_venta === 1
+            ? 'Hay un documento electrónico sin su venta o su compra.'
+            : `Hay ${r.facturas_sin_venta} documentos electrónicos sin su venta o su compra.`,
+        ]
+      : []),
   ]
 }
 

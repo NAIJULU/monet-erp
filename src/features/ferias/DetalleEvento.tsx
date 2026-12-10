@@ -20,6 +20,7 @@ import { formatoFecha, formatoFechaHora, formatoNumero, formatoPesos, hoyBogota 
 import { encolarVentas, itemAGasto, itemAVenta } from '@/lib/offline/cola'
 import { useCola, usePaquete } from '@/lib/offline/hooks'
 import { avisarCola } from '@/lib/offline/useSincronizacion'
+import { DocumentosEvento } from './DocumentosEvento'
 import { esAdmin, tienePermiso } from '@/lib/permisos'
 import { useCatalogo } from '@/lib/queries/catalogo'
 import { useActualizarEvento, useActualizarPaquete } from '@/lib/queries/ferias'
@@ -117,6 +118,7 @@ export function DetalleEvento() {
         metodo_pago_id: metodoId,
         vendido_en: vendidoEn,
         grupo,
+        renglones_grupo: lineas.length,
       })),
     )
     avisarCola()
@@ -219,6 +221,7 @@ export function DetalleEvento() {
               )}
             </CardContent>
           </Card>
+          <DocumentosEvento eventoId={eventoId} habilitado={enLinea} />
         </div>
 
         <Card>

@@ -541,6 +541,59 @@ begin
 end $$;
 rollback;
 
+\echo '== db:fe-02 Ventas de antes de encender: se piden una por una'
+begin;
+select pruebas.con_empezar();
+select pruebas.ser('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+do $$
+declare
+  v_pedido bigint;
+  v_grupo uuid := gen_random_uuid();
+  v_doc bigint;
+  v_control jsonb;
+begin
+  -- Se venden con la facturación apagada…
+  v_pedido := pruebas.fe_entregar(pruebas.con_dia(2, 10), null);
+  perform pruebas.fe_vender(v_grupo, 2, 1, (pruebas.con_dia(2, 11)::text || ' 12:00:00-05')::timestamptz);
+  perform pruebas.con_falla(format($f$select public.pedir_factura_venta('pedido', %s)$f$, v_pedido), '%no le toca%',
+    'apagada: no se pide la factura de ninguna venta');
+  -- …y después se enciende con una fecha «desde» anterior a esas ventas.
+  perform pruebas.fe_encender();
+  perform pruebas.afirmar(pruebas.fe_cuantos(v_pedido) = 0 and (pruebas.fe_cobro(v_grupo)).id is null,
+    'encender no pide solas las facturas de las ventas anteriores');
+end $$;
+do $$
+declare
+  v_pedido bigint := (select max(id) from public.pedidos);
+  v_grupo uuid := (select grupo from public.evento_ventas order by id desc limit 1);
+  v_control jsonb := public.control_facturacion();
+  v_doc bigint;
+begin
+  perform pruebas.afirmar(exists (
+      select 1 from jsonb_array_elements(v_control -> 'ventas_sin_factura') x
+      where x ->> 'referencia' = 'Pedido #' || v_pedido and x ->> 'documento_id' is null)
+    and exists (
+      select 1 from jsonb_array_elements(v_control -> 'ventas_sin_factura') x
+      where x ->> 'origen' = 'cobro_feria' and (x ->> 'grupo')::uuid = v_grupo and x ->> 'documento_id' is null),
+    'pero el control las muestra, sin documento');
+
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000f1');
+  perform pruebas.con_falla(format($f$select public.pedir_factura_venta('pedido', %s)$f$, v_pedido), '%',
+    'quien no lleva la contabilidad no las pide');
+  perform pruebas.ser('00000000-0000-0000-0000-00000000000a');
+  v_doc := public.pedir_factura_venta('pedido', v_pedido);
+  perform pruebas.afirmar((pruebas.fe_doc(v_doc)).estado = 'por_solicitar' and (pruebas.fe_doc(v_doc)).pedido_id = v_pedido
+    and (pruebas.fe_doc(v_doc)).fecha_venta = pruebas.con_dia(2, 10), 'pedirla crea el documento del pedido, con la fecha de la venta');
+  perform pruebas.afirmar(public.pedir_factura_venta('pedido', v_pedido) = v_doc and pruebas.fe_cuantos(v_pedido) = 1,
+    'pedirla dos veces no crea dos');
+  v_doc := public.pedir_factura_venta('cobro_feria', p_evento_id => pruebas.feria(), p_grupo => v_grupo);
+  perform pruebas.afirmar(v_doc = (pruebas.fe_cobro(v_grupo)).id and (pruebas.fe_doc(v_doc)).total = 16000,
+    'y la del cobro de feria, con su total');
+  perform pruebas.con_falla($f$select public.pedir_factura_venta('compra', 1)$f$, '%Solo las ventas%', 'las compras no se piden así');
+end $$;
+rollback;
+
 \echo '== db:fe-03 Documento soporte de una compra'
 begin;
 select pruebas.con_empezar();

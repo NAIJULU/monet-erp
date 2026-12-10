@@ -465,6 +465,46 @@ begin
 end;
 $$;
 
+-- Una venta que quedó sin documento (por ejemplo, una de los días entre la
+-- fecha «desde» y el momento en que se encendió la facturación). Nunca se piden
+-- solas: quien lleva la contabilidad decide una por una.
+create function privado.pedir_factura_venta(p_origen text, p_pedido_id bigint, p_evento_id bigint, p_grupo uuid)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pedido public.pedidos;
+  v_fecha date;
+  v_id bigint;
+begin
+  perform privado.exigir_edicion_contable();
+  if p_origen = 'pedido' then
+    select p.* into v_pedido
+    from public.pedidos p join public.estados_pedido e on e.codigo = p.estado and e.descuenta_inventario
+    where p.id = p_pedido_id
+    for update of p;
+    if not found or v_pedido.total <= 0 then
+      raise exception 'El pedido no está entregado.' using errcode = 'P0001';
+    end if;
+    v_fecha := privado.fecha_venta_pedido(p_pedido_id);
+    if not privado.facturacion_aplica(v_fecha) then
+      raise exception 'A esta venta no le toca documento electrónico.' using errcode = 'P0001';
+    end if;
+    return privado.abrir_documento('pedido', p_pedido_id, null, null, null, v_fecha, v_pedido.total, 'Pedido #' || p_pedido_id);
+  elsif p_origen = 'cobro_feria' then
+    perform privado.refrescar_cobro_feria(p_evento_id, p_grupo);
+    v_id := privado.documento_vivo('cobro_feria', null, p_evento_id, p_grupo, null);
+    if v_id is null then
+      raise exception 'A esta venta no le toca documento electrónico.' using errcode = 'P0001';
+    end if;
+    return v_id;
+  end if;
+  raise exception 'Solo las ventas se piden así.' using errcode = 'P0001';
+end;
+$$;
+
 -- El documento se anuló con una nota hecha en InstaPOS (Monet no las emite).
 -- Si la venta sigue en pie, queda lista para pedir un documento nuevo.
 create function privado.marcar_documento_anulado(p_id bigint, p_nota text)
@@ -1194,6 +1234,11 @@ returns void
 language sql security invoker set search_path = ''
 as $$ select privado.marcar_documento_anulado(p_id, p_nota); $$;
 
+create function public.pedir_factura_venta(p_origen text, p_pedido_id bigint default null, p_evento_id bigint default null, p_grupo uuid default null)
+returns bigint
+language sql security invoker set search_path = ''
+as $$ select privado.pedir_factura_venta(p_origen, p_pedido_id, p_evento_id, p_grupo); $$;
+
 create function public.guardar_ajustes_facturacion(p_datos jsonb)
 returns void
 language sql security invoker set search_path = ''
@@ -1232,6 +1277,7 @@ revoke all on all functions in schema privado from public, anon;
 grant execute on function
   privado.elegir_destinatario_factura(bigint, text), privado.pedir_documento_soporte(bigint, date),
   privado.reintentar_documento(bigint), privado.marcar_documento_anulado(bigint, text),
+  privado.pedir_factura_venta(text, bigint, bigint, uuid),
   privado.guardar_ajustes_facturacion(jsonb), privado.control_facturacion(integer, integer),
   privado.documento_de_comprobante(bigint)
 to authenticated, service_role;
@@ -1243,12 +1289,14 @@ to service_role;
 revoke all on function
   public.elegir_destinatario_factura(bigint, text), public.pedir_documento_soporte(bigint, date),
   public.reintentar_documento(bigint), public.marcar_documento_anulado(bigint, text),
+  public.pedir_factura_venta(text, bigint, bigint, uuid),
   public.guardar_ajustes_facturacion(jsonb), public.control_facturacion(integer, integer),
   public.documento_de_comprobante(bigint)
 from public, anon;
 grant execute on function
   public.elegir_destinatario_factura(bigint, text), public.pedir_documento_soporte(bigint, date),
   public.reintentar_documento(bigint), public.marcar_documento_anulado(bigint, text),
+  public.pedir_factura_venta(text, bigint, bigint, uuid),
   public.guardar_ajustes_facturacion(jsonb), public.control_facturacion(integer, integer),
   public.documento_de_comprobante(bigint)
 to authenticated;

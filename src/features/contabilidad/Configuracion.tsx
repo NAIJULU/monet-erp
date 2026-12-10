@@ -15,6 +15,7 @@ import { esAdmin } from '@/lib/permisos'
 import { useAjustesContables, useReiniciarContabilidad } from '@/lib/queries/contabilidad'
 import { CajaYBancos } from './CajaYBancos'
 import { Catalogo } from './Catalogo'
+import { Facturacion } from './Facturacion'
 import { Impuestos } from './Impuestos'
 import { Mapeo } from './Mapeo'
 import { Matriz } from './Matriz'
@@ -26,6 +27,7 @@ const APARTADOS = [
   ['mapeo', 'A qué cuenta va cada cosa'],
   ['tesoreria', 'Caja y bancos'],
   ['impuestos', 'Impuestos'],
+  ['facturacion', 'Facturación electrónica'],
   ['estados', 'Estados financieros'],
   ['catalogo', 'Catálogo de cuentas'],
   ['matriz', 'Reglas'],
@@ -70,6 +72,7 @@ export function Configuracion({ edita }: { edita: boolean }) {
       {apartado === 'mapeo' && <Mapeo edita={edita} />}
       {apartado === 'tesoreria' && <CajaYBancos edita={edita} />}
       {apartado === 'impuestos' && <Impuestos edita={edita} />}
+      {apartado === 'facturacion' && <Facturacion />}
       {apartado === 'estados' && <Renglones edita={edita} />}
       {apartado === 'catalogo' && <Catalogo edita={edita} />}
       {apartado === 'matriz' && <Matriz edita={edita} />}

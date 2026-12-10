@@ -13,6 +13,8 @@ export interface VentaEvento {
   metodo_pago_id: number | null
   vendido_en: string
   grupo: string | null
+  /** Cuántos renglones tiene el cobro: así se sabe cuándo llegó completo para facturarlo. */
+  renglones_grupo?: number | null
   estado: EstadoLocal
   error?: string | null
 }

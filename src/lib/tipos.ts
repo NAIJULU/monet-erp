@@ -76,6 +76,8 @@ export interface Cliente {
   direccion: string | null
   ciudad: string | null
   condiciones: string | null
+  /** Días para pagar una venta a crédito; nulo usa el plazo general. */
+  plazo_dias?: number | null
   activo: boolean
 }
 
@@ -147,6 +149,8 @@ export interface Pedido {
   origen: 'interno' | 'portal'
   total: number
   precio_pendiente: boolean
+  /** A nombre de quién va la factura; nulo mientras no se elija. */
+  facturar_a?: 'cliente' | 'consumidor_final' | null
   lineas: LineaPedido[]
   historial: EventoPedido[]
 }
