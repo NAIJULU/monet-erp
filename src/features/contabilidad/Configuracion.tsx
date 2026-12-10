@@ -1,10 +1,11 @@
-import { CalendarCheck, FlaskConical } from 'lucide-react'
+import { CalendarCheck, CircleCheck, CircleDashed, FlaskConical } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,8 @@ import { mensajeError } from '@/lib/errores'
 import { formatoFecha } from '@/lib/formato'
 import { esAdmin } from '@/lib/permisos'
 import { useAjustesContables, useReiniciarContabilidad } from '@/lib/queries/contabilidad'
+import { useListaArranque, useMarcarArranque } from '@/lib/queries/seguimiento'
+import { avisosOficial, PUNTO_ARRANQUE, tituloPunto, type ItemArranque } from '@/lib/seguimiento'
 import { CajaYBancos } from './CajaYBancos'
 import { Catalogo } from './Catalogo'
 import { ConfigExogena } from './ConfigExogena'
@@ -91,15 +94,20 @@ function Arranque() {
   const reiniciar = useReiniciarContabilidad()
   const [fecha, setFecha] = useState('')
   const [confirmar, setConfirmar] = useState<'practica' | 'oficial' | null>(null)
+  const [entiendo, setEntiendo] = useState(false)
 
   useEffect(() => {
     if (ajustes.data) setFecha(ajustes.data.fecha_inicio_contable)
   }, [ajustes.data])
 
+  const enPractica = ajustes.data?.estado === 'practica'
+  const lista = useListaArranque(fecha || null, enPractica && Boolean(fecha))
+
   if (ajustes.isPending) return <ListaCargando filas={1} />
   if (ajustes.isError) return <ErrorCarga error={ajustes.error} alReintentar={() => ajustes.refetch()} />
   if (!ajustes.data) return null
   const oficial = ajustes.data.estado === 'oficial'
+  const avisos = lista.data ? avisosOficial(lista.data) : []
 
   const ejecutar = () =>
     reiniciar.mutate(
@@ -109,6 +117,9 @@ function Arranque() {
           toast.success(
             `${confirmar === 'oficial' ? 'Contabilidad oficial iniciada' : 'Práctica reiniciada'}: ${r.contabilizados} contabilizados` +
               (r.con_error > 0 ? `, ${r.con_error} por revisar.` : '.'),
+            confirmar === 'oficial'
+              ? { description: 'Ahora registra con la contadora la apertura y los aportes, en Comprobantes.', duration: 15000 }
+              : undefined,
           )
           setConfirmar(null)
         },
@@ -130,6 +141,8 @@ function Arranque() {
       </CardHeader>
       {!oficial && (
         <CardContent className="flex flex-col gap-4">
+          {lista.data && <ListaDeArranque items={lista.data.items} admin={admin} fecha={fecha} />}
+          {lista.isError && <ErrorCarga error={lista.error} alReintentar={() => lista.refetch()} />}
           {admin ? (
             <>
               <Field className="sm:max-w-xs">
@@ -143,7 +156,13 @@ function Arranque() {
                 <Button variant="outline" onClick={() => setConfirmar('practica')} disabled={!fecha}>
                   Reiniciar la práctica desde esta fecha
                 </Button>
-                <Button onClick={() => setConfirmar('oficial')} disabled={!fecha}>
+                <Button
+                  onClick={() => {
+                    setEntiendo(false)
+                    setConfirmar('oficial')
+                  }}
+                  disabled={!fecha}
+                >
                   Iniciar la contabilidad oficial
                 </Button>
               </div>
@@ -172,6 +191,19 @@ function Arranque() {
               <p className="mt-2">
                 <strong>No tiene vuelta atrás:</strong> después no se puede volver a práctica ni cambiar la fecha de inicio.
               </p>
+              {avisos.length > 0 && (
+                <>
+                  <ul className="mt-2 list-disc pl-5 text-foreground">
+                    {avisos.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                  <label className="mt-3 flex items-start gap-2 text-foreground">
+                    <Checkbox checked={entiendo} onCheckedChange={(v) => setEntiendo(v === true)} className="mt-0.5" />
+                    <span>Entiendo y quiero iniciar igual.</span>
+                  </label>
+                </>
+              )}
             </>
           ) : (
             <p>
@@ -183,9 +215,59 @@ function Arranque() {
         textoConfirmar={confirmar === 'oficial' ? 'Sí, iniciar la oficial' : 'Reiniciar la práctica'}
         peligrosa={confirmar === 'oficial'}
         pendiente={reiniciar.isPending}
+        bloqueada={confirmar === 'oficial' && (lista.isPending || (avisos.length > 0 && !entiendo))}
         error={reiniciar.isError ? mensajeError(reiniciar.error) : null}
         alConfirmar={ejecutar}
       />
     </Card>
+  )
+}
+
+/** Lo que conviene tener listo antes de iniciar la oficial en la fecha elegida. */
+function ListaDeArranque({ items, admin, fecha }: { items: ItemArranque[]; admin: boolean; fecha: string }) {
+  const marcar = useMarcarArranque()
+  const hechos = items.filter((i) => i.hecho).length
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-border p-3" aria-label="Lista de arranque">
+      <div>
+        <h3 className="font-medium">
+          Antes de iniciar la oficial: {hechos} de {items.length} listos
+        </h3>
+        <p className="text-sm text-muted-foreground">Para el {formatoFecha(fecha)}. No es obligatorio, pero evita sorpresas en los primeros libros.</p>
+      </div>
+      <ul className="divide-y divide-border text-sm">
+        {items.map((item) => {
+          const punto = PUNTO_ARRANQUE[item.clave]
+          return (
+            <li key={item.clave} className="flex items-start gap-3 py-2">
+              {item.manual && admin ? (
+                <Checkbox
+                  className="mt-0.5"
+                  aria-label={punto.titulo}
+                  checked={item.hecho}
+                  disabled={marcar.isPending}
+                  onCheckedChange={(v) =>
+                    marcar.mutate({ clave: item.clave, hecho: v === true }, { onError: (e) => toast.error(mensajeError(e)) })
+                  }
+                />
+              ) : item.hecho ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-label="Listo" />
+              ) : (
+                <CircleDashed className="mt-0.5 size-4 shrink-0 text-warning" aria-label="Falta" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className={item.hecho ? 'text-muted-foreground' : 'font-medium'}>{tituloPunto(item)}</p>
+                <p className="text-xs text-muted-foreground">{punto.ayuda}</p>
+              </div>
+              {!item.hecho && punto.enlace && (
+                <Link to={punto.enlace} className="shrink-0 text-primary underline-offset-4 hover:underline">
+                  Ir
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

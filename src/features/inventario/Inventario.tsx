@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ChevronRight, ClipboardCheck, Factory, PackageMinus, ShoppingBasket, TriangleAlert } from 'lucide-react'
+import { ArrowDownToLine, ChevronRight, ClipboardCheck, ClipboardList, Factory, PackageMinus, ShoppingBasket, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -18,6 +18,7 @@ import { usePedidos } from '@/lib/queries/pedidos'
 import { coincide } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { HistorialCosto } from '@/features/productos/HistorialCosto'
+import { ContarTodo } from './ContarTodo'
 import { FormularioMovimiento, type ModoMovimiento } from './FormularioMovimiento'
 import { FormularioProduccion } from './FormularioProduccion'
 import { ListaMovimientos } from './ListaMovimientos'
@@ -38,6 +39,18 @@ export function Inventario() {
   const [itemAbierto, setItemAbierto] = useState<ItemInventario | null>(null)
 
   const items = existencias.data ?? { productos: [], insumos: [] }
+  // «?contar=todo» abre el conteo completo (lo enlaza la lista de arranque).
+  const contandoTodo = puedeInventario && params.get('contar') === 'todo'
+  const contarTodo = (v: boolean) =>
+    setParams(
+      (antes) => {
+        const p = new URLSearchParams(antes)
+        if (v) p.set('contar', 'todo')
+        else p.delete('contar')
+        return p
+      },
+      { replace: true },
+    )
   const abrir = (a: Accion, clave?: string) => {
     setItemAbierto(null)
     setAccion({ ...a, clave })
@@ -77,9 +90,15 @@ export function Inventario() {
               <ClipboardCheck data-icon="inline-start" />
               Ajustar por conteo
             </Button>
+            <Button variant="outline" onClick={() => contarTodo(true)}>
+              <ClipboardList data-icon="inline-start" />
+              Contar todo
+            </Button>
           </>
         )}
       </div>
+
+      <ContarTodo abierta={contandoTodo && !existencias.isPending} alCambiar={contarTodo} items={items} />
 
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'movimientos' ? { vista: v } : {}, { replace: true })}>
         <TabsList className="mb-4 w-full sm:w-auto">

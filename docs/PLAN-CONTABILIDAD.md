@@ -957,6 +957,37 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 
 **Riesgos conocidos:** cualquier correo al dominio del buzón cae en «Otros correos» (se descarta a mano); la forma de los adjuntos de Resend se confirmó contra su API, pero la primera factura real dirá si algún proveedor manda formatos que el lector no conoce (quedan en «Rechazadas» con el motivo).
 
+### Fase 12 — Práctica con seguimiento diario y preparación del arranque
+
+**Alcance.** Diciembre y enero se registra todo en práctica, sin factura electrónica; a comienzos de febrero llegan la SAS, la contabilidad oficial y la factura electrónica (fase 9). Esta fase da con qué seguir esos dos meses y con qué preparar el arranque.
+
+**Decisiones del dueño (2026-12-10).** Se reinicia la práctica y los datos reales empiezan el lunes 14 de diciembre de 2026; antes se borran los movimientos de prueba de producción (pedido, gasto, compras, producción, inventario, feria, traslado, equipo de prueba y bandeja de correo). Seguimiento con un tablero diario. La lista de arranque y el conteo completo entran en esta fase.
+
+**Migración.** `20261225090000_cont_f12_seguimiento.sql`. **Archivos.** `src/features/contabilidad/Seguimiento.tsx` · `src/features/inventario/ContarTodo.tsx` · `src/features/contabilidad/Configuracion.tsx` (lista de arranque) · `src/features/inicio/Inicio.tsx` (tarjeta) · `src/lib/seguimiento.ts` · `src/lib/queries/seguimiento.ts` · `supabase/tests/seguimiento.test.sql`.
+
+| CA | Dado / Cuando / Entonces | Prueba |
+|---|---|---|
+| 12.1 | Dado un día con registros, cuando la administración abre Seguimiento, entonces ve lo de ese día (ventas, cobros, gastos, compras, producción, mermas, conteos, cierres de caja) y puede marcarlo revisado o sin movimiento; la contadora solo lo lee. | db:seg-01 · unit:seg-01 · ui:seg-01 |
+| 12.2 | Dado el conteo de todo el inventario, cuando se guarda, entonces cada diferencia es un ajuste por conteo y nada más; si algo falla no queda nada a medias; antes del inicio no se contabiliza. | db:seg-02 · ui:seg-01 |
+| 12.3 | Dada la fecha de la oficial, cuando se abre el arranque, entonces la lista dice qué falta; al iniciar con faltantes o con asientos hechos a mano, la app lo avisa y pide confirmarlo. | db:seg-03 · unit:seg-01 · ui:seg-01 |
+
+**Estado: ejecutada el 2026-12-10** (CA 12.1 a 12.3). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde.
+
+**Qué quedó.**
+
+- **Seguimiento** (Contabilidad › Seguimiento): «Lo pendiente» arriba y un renglón por día (hasta 60 días atrás, desde el inicio). Inicio de la administración: cómo quedó ayer y cuántos días de la semana faltan por revisar.
+- **Contar todo** (Inventario): el conteo completo en una pantalla; solo las diferencias quedan como ajustes «Conteo físico completo», por el mismo camino y al mismo costo que «Ajustar por conteo».
+- **Lista de arranque** (Configuración › Arranque): diez puntos que revisa la app y cuatro que marca la administración. No bloquea: la confirmación de la oficial avisa lo que falta y cuántos asientos hechos a mano se borran.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| «Cuentas sin renglón» cuenta solo las cuentas con movimiento. | Las cuentas del catálogo que nadie usa no cambian los estados; contarlas dejaría el punto siempre pendiente. |
+| La lista no impide iniciar la oficial. | La administración decide; la app avisa y pide confirmarlo. |
+
+**Riesgos conocidos:** un conteo de arranque de un insumo sin compras ni costo de referencia entra con costo estimado en cero, como cualquier ajuste por conteo (fase 4); conviene registrar las compras o el costo de referencia de esos insumos. La apertura y el aporte en especie siguen a mano, a la espera de C-5.
+
 ## 8. Matriz de cumplimiento
 
 | Requisito o norma | Fase | Prueba que lo demuestra |
@@ -1050,7 +1081,7 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 | D-4 | ¿En qué banco estará la cuenta y qué archivo de extracto entrega? | **Resuelta para la app (2026-12-10):** aún no hay banco; la conciliación lee cualquier Excel o CSV y recuerda las columnas. Al elegir el banco, preferir uno con descarga en Excel o CSV | Nada |
 | D-5 | ¿La dueña tendrá salario u honorarios por producir? | Sí, para que su trabajo sea costo; decidirlo con la contadora | Fase 4 |
 | D-6 | ¿Habrá venta directa al consumidor en el local de Restrepo? | Decirlo ya: cambia el impuesto (T-2). Si aplica el impuesto al consumo, se agrega como otro impuesto de venta en Configuración, sin tocar código | Configurar la fase 6 |
-| D-7 | ¿A qué buzón se reenviará el correo del RUT? | Un buzón solo para facturas | Fase 11 |
+| D-7 | ¿A qué buzón se reenviará el correo del RUT? | **Resuelta en parte (2026-12-10):** buzón en Resend; mientras tanto se reenvía todo el correo. Queda pendiente un dominio propio para un buzón solo de facturas | Nada (la fase 11 ya funciona) |
 
 ### Para la asesora (María)
 
@@ -1104,7 +1135,7 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 ## Verificación de cierre
 
 - **¿Todos los R están en la matriz?** Sí: R1 a R24 y T1 tienen fase y prueba en §8. R23 tiene además una prueba condicional.
-- **¿Cada fase tiene criterios verificables?** Sí: las 11 fases tienen criterios Dado/Cuando/Entonces con identificador de prueba y requisito asociado.
+- **¿Cada fase tiene criterios verificables?** Sí: las 12 fases tienen criterios Dado/Cuando/Entonces con identificador de prueba y requisito asociado.
 - **¿Queda alguna afirmación normativa sin fuente leída?** Sí, estas quedan para confirmar con la asesora o la contadora:
   1. Que el helado vendido por el fabricante esté gravado con IVA al 19 % es una inferencia; no hay norma que lo diga expresamente (T-1).
   2. Fecha exacta desde la que volvieron a regir las bases de 10 y 2 UVT, y que no exista sentencia de fondo (T-7).

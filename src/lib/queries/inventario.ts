@@ -213,6 +213,32 @@ export function useRegistrarMovimiento() {
   })
 }
 
+/** Lo contado de un ítem, en su unidad base. */
+export interface LineaConteo {
+  item: Pick<ItemInventario, 'tipo' | 'id'>
+  contado: number
+}
+
+/** El conteo de todo el inventario: un ajuste por cada diferencia, en un solo paso. */
+export function useRegistrarTomaFisica() {
+  const qc = useQueryClient()
+  const invalidar = useInvalidarInventario()
+  return useMutation({
+    mutationFn: async (d: { fecha: string; lineas: LineaConteo[]; clientUuid: string }) => {
+      const { data, error } = await supabase.rpc('registrar_toma_fisica', {
+        p_fecha: d.fecha,
+        p_lineas: d.lineas.map((l) =>
+          l.item.tipo === 'insumo' ? { insumo_id: l.item.id, contado: l.contado } : { presentacion_id: l.item.id, contado: l.contado },
+        ),
+        p_client_uuid: d.clientUuid,
+      })
+      if (error) throw error
+      return data as { toma_id: number; ajustes: number; repetido: boolean }
+    },
+    onSettled: () => Promise.all([invalidar(), qc.invalidateQueries({ queryKey: ['contabilidad'] })]),
+  })
+}
+
 // -----------------------------------------------------------------------------
 // Inventario valorizado (fase 4 de contabilidad). Solo administración y contabilidad.
 // -----------------------------------------------------------------------------

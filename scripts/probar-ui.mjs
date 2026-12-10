@@ -1437,7 +1437,7 @@ try {
       await p.getByRole('button', { name: 'Reglas' }).click()
       await visible(p, 'Pago de un pedido')
       if (await p.getByRole('switch').count()) throw new Error('puede cambiar reglas')
-      const nuevas = escrituras.slice(antes).filter((e) => !['mapa_contable', 'informe_balance_prueba', 'informe_auxiliar'].includes(e.tabla))
+      const nuevas = escrituras.slice(antes).filter((e) => !['mapa_contable', 'informe_balance_prueba', 'informe_auxiliar', 'lista_arranque'].includes(e.tabla))
       if (nuevas.length) throw new Error(JSON.stringify(nuevas))
     })
     await contexto.close()
@@ -3156,6 +3156,89 @@ try {
   }
 
   // =========================================================================
+  // Contabilidad, fase 12: seguimiento diario, conteo completo y lista de arranque
+  // =========================================================================
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('ui:seg-01 el tablero muestra cada día y la administración lo marca revisado', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=seguimiento`)
+      await p.getByText('Lo pendiente').waitFor()
+      const dias = p.getByRole('list', { name: 'Días' })
+      await dias.waitFor()
+      await p.getByRole('button', { name: /^Por revisar \(\d+\)$/, pressed: true }).waitFor()
+      await dias.getByRole('button', { name: 'Marcar' }).first().click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByRole('radio', { name: /Revisado/ }).click()
+      await hoja.getByLabel('Nota (opcional)').fill('Todo cuadra')
+      await hoja.getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Día marcado: revisado.')
+      const m = db.seguimiento_dias.find((x) => x.fecha === haceDias(0))
+      if (!m || m.estado !== 'revisado' || m.nota !== 'Todo cuadra') throw new Error(JSON.stringify(db.seguimiento_dias))
+      await p.getByRole('button', { name: 'Todos' }).click()
+      await dias.getByText(/Revisado por .*«Todo cuadra»/).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/65-seguimiento-movil.png` })
+    })
+    await verificar('ui:seg-01 «Contar todo» guarda solo las diferencias como ajustes', async () => {
+      const existe = (campo, id) => db.movimientos_inventario.filter((m) => m[campo] === id).reduce((s, m) => s + m.cantidad, 0)
+      const pr = db.presentaciones.find((x) => x.activo !== false && Number.isInteger(existe('presentacion_id', x.id)))
+      const producto = db.productos.find((x) => x.id === pr.producto_id)
+      const insumo = db.insumos.find((i) => i.activo !== false && i.tipo !== 'proceso' && i.unidad_base && Number.isInteger(existe('insumo_id', i.id)))
+      const antes = db.movimientos_inventario.length
+      await p.goto(`${BASE}/inventario`)
+      await p.getByRole('button', { name: 'Contar todo' }).click()
+      await p.waitForURL(`${BASE}/inventario?contar=todo`)
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel(`Contado de ${producto.nombre} ${pr.nombre}`).fill(String(existe('presentacion_id', pr.id) + 2))
+      await hoja.getByLabel(new RegExp(`^Contado de ${insumo.nombre}`)).fill(String(existe('insumo_id', insumo.id)))
+      await hoja.getByText(/Contaste 2 de \d+\. 1 con diferencia\./).waitFor()
+      await hoja.getByRole('button', { name: 'Revisar' }).click()
+      const confirmar = p.getByRole('alertdialog')
+      await confirmar.getByRole('list', { name: 'Diferencias del conteo' }).getByText(producto.nombre).waitFor()
+      await confirmar.getByText('1 producto coincide.').waitFor()
+      await confirmar.getByRole('button', { name: 'Guardar el conteo' }).click()
+      await visible(p, 'Conteo guardado: 1 ajuste.')
+      const nuevos = db.movimientos_inventario.slice(antes)
+      if (db.tomas_fisicas.length !== 1 || nuevos.length !== 1 || nuevos[0].cantidad !== 2 || nuevos[0].toma_id !== db.tomas_fisicas[0].id
+        || nuevos[0].presentacion_id !== pr.id || nuevos[0].motivo !== 'Conteo físico completo') throw new Error(JSON.stringify({ tomas: db.tomas_fisicas, nuevos }))
+      await p.waitForURL(`${BASE}/inventario`)
+    })
+    await verificar('ui:seg-01 la lista de arranque se marca y la oficial avisa lo que falta antes de iniciar', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=configuracion`)
+      const lista = p.getByRole('region', { name: 'Lista de arranque' })
+      await lista.getByText(/Antes de iniciar la oficial: \d+ de 14 listos/).waitFor()
+      await lista.getByText('Conteo de todo el inventario').waitFor()
+      await lista.getByRole('checkbox', { name: 'Usuarios revisados' }).click()
+      await p.waitForFunction(() => true)
+      for (let i = 0; i < 20 && !db.arranque_marcas.some((m) => m.clave === 'usuarios'); i++) await p.waitForTimeout(100)
+      if (!db.arranque_marcas.some((m) => m.clave === 'usuarios')) throw new Error('no marcó usuarios')
+      await lista.getByRole('checkbox', { name: 'Usuarios revisados', checked: true }).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/66-lista-arranque-movil.png` })
+      await p.getByRole('button', { name: 'Iniciar la contabilidad oficial' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText(/Faltan \d+ puntos de la lista de arranque\./).waitFor()
+      const iniciar = dialogo.getByRole('button', { name: 'Sí, iniciar la oficial' })
+      if (await iniciar.isEnabled()) throw new Error('deja iniciar sin marcar que entiende lo que falta')
+      await dialogo.getByRole('checkbox').click()
+      await p.waitForFunction(() => true)
+      if (!(await iniciar.isEnabled())) throw new Error('no deja iniciar tras marcar que entiende')
+      await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+      if (db.ajustes_contables[0].estado !== 'practica') throw new Error('inició la oficial')
+    })
+    await verificar('ui:seg-01 Inicio muestra a la administración cómo quedó ayer', async () => {
+      await p.goto(`${BASE}/`)
+      await p.getByText('Seguimiento del día').waitFor()
+      await p.getByText(/^Ayer: /).waitFor()
+      await p.locator('[data-tarjeta="seguimiento"]').waitFor()
+    })
+
+    await contexto.close()
+  }
+
+  // =========================================================================
   // Contabilidad, fase 7: equipos, cierre de mes y estados financieros
   // =========================================================================
   {
@@ -3501,14 +3584,14 @@ try {
     await ingresar(p, 'admin@monet.test')
     await p.waitForURL(`${BASE}/`)
 
-    await verificar('ui:con-01 la pestaña Conciliación cabe con las otras ocho y muestra solo los bancos', async () => {
+    await verificar('ui:con-01 la pestaña Conciliación cabe con las otras nueve y muestra solo los bancos', async () => {
       await p.goto(`${BASE}/contabilidad`)
       await p.getByRole('tab', { name: 'Conciliación' }).click()
       await visible(p, 'Todavía no se ha conciliado.')
       await visible(p, 'Descarga del banco los movimientos del mes en Excel o CSV y cárgalos aquí.')
       await noVisible(p, 'Caja menor (efectivo)')
       const pestanas = p.getByRole('tab')
-      if ((await pestanas.count()) !== 9) throw new Error(`hay ${await pestanas.count()} pestañas`)
+      if ((await pestanas.count()) !== 10) throw new Error(`hay ${await pestanas.count()} pestañas`)
       const ultima = await pestanas.last().boundingBox()
       if (ultima.x + ultima.width > 1280) throw new Error('las pestañas no caben en el computador')
     })

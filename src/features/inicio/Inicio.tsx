@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, ChevronRight, ClipboardList, Factory, Inbox, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { Banknote, CalendarDays, ChevronRight, ClipboardList, Factory, Inbox, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -29,7 +29,9 @@ import { useMovimientosFinancieros } from '@/lib/queries/finanzas'
 import { useInformeVentas } from '@/lib/queries/informes'
 import { useExistencias } from '@/lib/queries/inventario'
 import { usePedidos } from '@/lib/queries/pedidos'
+import { useSeguimiento } from '@/lib/queries/seguimiento'
 import { useSaldosTesoreria } from '@/lib/queries/tesoreria'
+import { estadoDia, NOMBRE_ESTADO_DIA, pideRevision, rangoSeguimiento, registrosDelDia, sumarDias } from '@/lib/seguimiento'
 import { efectivoPorConsignar } from '@/lib/tesoreria'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
@@ -64,6 +66,7 @@ export function Inicio() {
       <div className="flex flex-col gap-6">
         {admin && <ResumenNegocio />}
         <div className="grid gap-4 md:grid-cols-2">
+          {admin && <TarjetaSeguimiento />}
           {verPedidos && <TarjetaPedidosPendientes />}
           {verPedidos && verInventario && <TarjetaPorProducir />}
           {verInventario && <TarjetaAlertas />}
@@ -369,6 +372,39 @@ function TarjetaPorPagar() {
 }
 
 /** Facturas que llegaron por correo y esperan confirmación. Solo aparece si hay alguna. */
+/** Cómo quedó ayer y cuántos días de la última semana faltan por revisar (solo la administración). */
+function TarjetaSeguimiento() {
+  const ajustes = useAjustesContables()
+  const hoy = hoyBogota()
+  const ayer = sumarDias(hoy, -1)
+  const rango = ajustes.data ? rangoSeguimiento(ajustes.data.fecha_inicio_contable, ayer, 7) : null
+  const seguimiento = useSeguimiento(rango, Boolean(ajustes.data))
+  const dias = seguimiento.data?.dias ?? []
+  const diaAyer = dias.find((d) => d.fecha === ayer)
+  if (!rango || !diaAyer) return null
+  const porRevisar = dias.filter(pideRevision).length
+  const estado = estadoDia(diaAyer)
+  const n = registrosDelDia(diaAyer)
+  return (
+    <TarjetaLista
+      titulo="Seguimiento del día"
+      icono={CalendarDays}
+      descripcion={`Ayer: ${n === 0 ? 'no se registró nada' : plural(n, 'registro')} · ${NOMBRE_ESTADO_DIA[estado].toLowerCase()}`}
+      enlace="/contabilidad?vista=seguimiento"
+      textoEnlace={porRevisar > 0 ? 'Revisar' : 'Ver'}
+      tono={porRevisar > 0 ? 'alerta' : undefined}
+    >
+      <p className="text-sm text-muted-foreground" data-tarjeta="seguimiento">
+        {porRevisar === 0
+          ? 'Los últimos días están revisados.'
+          : porRevisar === 1
+            ? 'Hay 1 día de la última semana por revisar.'
+            : `Hay ${porRevisar} días de la última semana por revisar.`}
+      </p>
+    </TarjetaLista>
+  )
+}
+
 function TarjetaCorreo() {
   const bandeja = useBandeja('por_confirmar')
   const lista = bandeja.data ?? []

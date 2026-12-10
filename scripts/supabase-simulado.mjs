@@ -355,6 +355,10 @@ function datosIniciales() {
     facturas: [],
     // --- Facturas por correo (fase 11): la bandeja y los archivos que sube la función ---
     facturas_recibidas: [],
+    // Fase 12: seguimiento diario, conteos completos y lista de arranque.
+    seguimiento_dias: [],
+    tomas_fisicas: [],
+    arranque_marcas: [],
     proveedor_items: [],
     estados_pedido: [
       ['recibido', 'Recibido', 10, 'info'], ['confirmado', 'Confirmado', 20, 'primary'], ['en_produccion', 'En producción', 30, 'warning'],
@@ -3324,6 +3328,103 @@ export async function simularSupabase(contexto) {
         }
         return responder(i.id)
       }
+      // --- Fase 12: seguimiento, conteo completo y lista de arranque ----------------
+      if (fn === 'seguimiento_dias') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        const { p_desde: desde, p_hasta: hasta } = args
+        if (!desde || !hasta || hasta < desde) return responder({ code: '22023', message: 'Revisa las fechas: la final no puede ser anterior a la inicial.' }, 400)
+        const conteo = (filas, total = () => 0) => ({ n: filas.length, total: filas.reduce((s, f) => s + Number(total(f)), 0) })
+        const dias = []
+        for (let f = hasta; f >= desde; ) {
+          const marca = db.seguimiento_dias.find((m) => m.fecha === f)
+          const feria = db.evento_ventas.filter((v) => feDia(v.vendido_en ?? v.creado_en) === f)
+          const grupos = new Set(feria.map((v) => v.grupo ?? `id${v.id}`))
+          dias.push({
+            fecha: f,
+            ventas_pedidos: conteo(db.pedidos.filter((x) => entregado(x) && fechaVentaPedido(x) === f), (x) => x.total),
+            ventas_feria: { n: grupos.size, total: feria.reduce((s, v) => s + Number(v.total), 0) },
+            ingresos: conteo(db.movimientos_financieros.filter((m) => m.fecha === f && m.tipo === 'ingreso'), (m) => m.valor),
+            gastos: conteo(db.movimientos_financieros.filter((m) => m.fecha === f && m.tipo === 'gasto'), (m) => m.valor),
+            compras: conteo(db.compras.filter((c) => c.fecha === f && c.estado === 'registrada'), (c) => c.total),
+            producciones: db.producciones.filter((x) => x.fecha === f).length,
+            mermas: db.movimientos_inventario.filter((m) => m.fecha === f && m.tipo === 'merma').length,
+            conteos: db.movimientos_inventario.filter((m) => m.fecha === f && m.tipo === 'ajuste').length,
+            arqueos: db.arqueos_caja.filter((a) => a.fecha === f).length,
+            marca: marca ? { estado: marca.estado, nota: marca.nota, en: marca.marcado_en,
+              por: Object.values(cuentas).find((u) => u.id === marca.marcado_por)?.perfil?.nombre || null } : null,
+          })
+          const d = new Date(`${f}T12:00:00Z`)
+          d.setUTCDate(d.getUTCDate() - 1)
+          f = d.toISOString().slice(0, 10)
+        }
+        return responder({ hoy: hoy(), inicio: db.ajustes_contables[0].fecha_inicio_contable, dias })
+      }
+      if (fn === 'marcar_dia') {
+        if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración marca los días revisados.')
+        if (!args.p_fecha || args.p_fecha > hoy()) return responder({ code: '22023', message: 'No se puede marcar un día que no ha llegado.' }, 400)
+        db.seguimiento_dias = db.seguimiento_dias.filter((m) => m.fecha !== args.p_fecha)
+        if (args.p_estado) {
+          db.seguimiento_dias.push({ fecha: args.p_fecha, estado: args.p_estado, nota: args.p_nota?.trim() || null,
+            marcado_por: cuentas[correoActual].id, marcado_en: new Date().toISOString() })
+        }
+        return responder(null)
+      }
+      if (fn === 'registrar_toma_fisica') {
+        if (!puede('inventario')) return sinPermiso('No tienes permiso para contar el inventario.')
+        const previa = args.p_client_uuid && db.tomas_fisicas.find((t) => t.client_uuid === args.p_client_uuid)
+        if (previa) return responder({ toma_id: previa.id, ajustes: previa.ajustes, repetido: true })
+        if (!args.p_fecha || args.p_fecha > hoy()) return responder({ code: '22023', message: 'La fecha del conteo no puede ser futura.' }, 400)
+        const lineas = args.p_lineas ?? []
+        if (lineas.length === 0) return responder({ code: '22023', message: 'Escribe lo que contaste de al menos un producto.' }, 400)
+        if (lineas.some((l) => !(l.contado >= 0))) return responder({ code: '22023', message: 'Lo contado no puede ser negativo.' }, 400)
+        const toma = { id: sigId('tomas_fisicas'), fecha: args.p_fecha, items_contados: lineas.length, ajustes: 0, client_uuid: args.p_client_uuid ?? null,
+          creado_por: cuentas[correoActual].id, creado_en: new Date().toISOString() }
+        db.tomas_fisicas.push(toma)
+        for (const l of lineas) {
+          const campo = l.insumo_id ? 'insumo_id' : 'presentacion_id'
+          const cambio = Math.round((l.contado - existencia(campo, l[campo])) * 10000) / 10000
+          if (cambio === 0) continue
+          const m = movimiento({ tipo: 'ajuste', fecha: args.p_fecha, [campo]: l[campo], cantidad: cambio, motivo: 'Conteo físico completo', toma_id: toma.id,
+            creado_por: cuentas[correoActual].id })
+          if (m) toma.ajustes++
+        }
+        return responder({ toma_id: toma.id, ajustes: toma.ajustes, repetido: false })
+      }
+      if (fn === 'lista_arranque') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        const fecha = args.p_fecha ?? hoy()
+        const anio = Number(fecha.slice(0, 4))
+        const menos3 = (() => { const d = new Date(`${fecha}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 3); return d.toISOString().slice(0, 10) })()
+        const sinImpuesto = db.productos.filter((p) => p.activo !== false && ['pedido', 'feria'].some((canal) =>
+          db.impuestos_venta.some((i) => i.activo !== false && !respuestaVigente(p.id, canal, i.id, null)))).length
+        const reglas = db.reglas_contables.filter((r) => r.activo !== false && r.por_confirmar).length
+        const cola = db.cola_contable.filter((q) => ['pendiente', 'error'].includes(q.estado)).length
+        const items = [
+          { clave: 'nit', manual: false, hecho: Boolean(db.ajustes_negocio[0].nit?.trim()) },
+          { clave: 'marco', manual: false, hecho: db.ajustes_contables[0].marco_contable !== 'por_definir' },
+          { clave: 'uvt', manual: false, anio, hecho: db.uvt.some((u) => u.anio === anio && u.confirmado) },
+          { clave: 'renta', manual: false, hecho: Boolean(db.ajustes_tributarios[0].tarifa_renta_confirmada) },
+          { clave: 'iva_descontable', manual: false, hecho: db.ajustes_tributarios[0].iva_descontable !== 'por_definir' },
+          { clave: 'impuestos_productos', manual: false, faltan: sinImpuesto, hecho: sinImpuesto === 0 },
+          { clave: 'reglas', manual: false, faltan: reglas, hecho: reglas === 0 },
+          { clave: 'renglones', manual: false, faltan: 0, hecho: true },
+          { clave: 'por_contabilizar', manual: false, faltan: cola, hecho: cola === 0 },
+          { clave: 'conteo', manual: false, hecho: db.tomas_fisicas.some((t) => t.fecha >= menos3 && t.fecha <= fecha) },
+          ...['catalogo', 'regimen', 'usuarios', 'apertura'].map((clave) => {
+            const m = db.arranque_marcas.find((x) => x.clave === clave)
+            return { clave, manual: true, hecho: Boolean(m), en: m?.marcado_en ?? null }
+          }),
+        ]
+        return responder({ fecha, estado: db.ajustes_contables[0].estado, items, faltan: items.filter((i) => !i.hecho).length,
+          manuales: db.comprobantes.filter((k) => !k.origen_tabla && !k.reversa_de).length })
+      }
+      if (fn === 'marcar_arranque') {
+        if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración marca la lista de arranque.')
+        if (!['catalogo', 'regimen', 'usuarios', 'apertura'].includes(args.p_clave)) return responder({ code: '22023', message: 'Ese punto de la lista no se marca a mano.' }, 400)
+        db.arranque_marcas = db.arranque_marcas.filter((m) => m.clave !== args.p_clave)
+        if (args.p_hecho) db.arranque_marcas.push({ clave: args.p_clave, marcado_por: cuentas[correoActual].id, marcado_en: new Date().toISOString() })
+        return responder(null)
+      }
       if (fn === 'descartar_factura_recibida') {
         if (!puede('compras')) return regla('No tienes permiso para registrar compras.')
         const r = db.facturas_recibidas.find((x) => x.id === args.p_id)
@@ -3698,7 +3799,9 @@ export async function simularSupabase(contexto) {
     escrituras.push({ metodo, tabla, params: Object.fromEntries(params), cuerpo })
     const LIBROS = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'eventos_contables',
       'traslados_tesoreria', 'arqueos_caja', 'extractos_bancarios', 'extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas']
-    if (tabla === 'facturas_recibidas') return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
+    if (['facturas_recibidas', 'seguimiento_dias', 'tomas_fisicas', 'arranque_marcas'].includes(tabla)) {
+      return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
+    }
     const CONFIG_CONTABLE = ['cuentas_contables', 'reglas_contables', 'cuentas_tesoreria', 'ajustes_contables', 'terceros']
     if (perfilActual().rol === 'contador' || LIBROS.includes(tabla) || (CONFIG_CONTABLE.includes(tabla) && !puede('contabilidad'))) {
       return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
