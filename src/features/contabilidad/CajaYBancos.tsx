@@ -227,7 +227,7 @@ function DiasConciliacion({ edita }: { edita: boolean }) {
               {!valido && <FieldError>Entre 0 y 15 días.</FieldError>}
             </Field>
             <Button type="submit" className="self-start" disabled={!valido || dias === actual.dias_conciliacion || guardar.isPending}>
-              {guardar.isPending ? 'Guardando…' : 'Guardar'}
+              {guardar.isPending ? 'Guardando…' : 'Guardar los días'}
             </Button>
           </form>
         ) : (

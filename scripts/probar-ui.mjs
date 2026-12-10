@@ -3473,6 +3473,8 @@ try {
       if ((await libros.getByRole('listitem').count()) !== 3) throw new Error('libros sin cruzar')
       await visible(p, /2 movimientos del banco por explicar \(\$\s?498\.280\)\./)
       if (await p.getByRole('button', { name: 'Cerrar la conciliación' }).isEnabled()) throw new Error('deja cerrar con movimientos sin explicar')
+      await p.getByRole('heading', { name: 'Contabilidad', exact: true }).scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
       await capturaLimpia(p, { path: `${CAPTURAS}/84-conciliacion-escritorio.png`, fullPage: true })
     })
     await verificar('ui:con-01 el 4×1000 se registra desde aquí, confirmando la cuenta la primera vez', async () => {
@@ -3661,6 +3663,8 @@ try {
       if (saldoDe('130505') !== -100000 || saldoDe('111005') !== 2100000) throw new Error(`cartera ${saldoDe('130505')} banco ${saldoDe('111005')}`)
       await p.getByRole('button', { name: 'Resumen', exact: true }).click()
       await visible(p, 'Cuadra: el saldo del extracto es el de los libros con sus partidas.')
+      await p.getByRole('heading', { name: 'Contabilidad', exact: true }).scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
       await capturaLimpia(p, { path: `${CAPTURAS}/88-conciliacion-movil.png`, fullPage: true })
     })
     await verificar('ui:con-02 deshacer borra el pago que se registró desde aquí y el movimiento vuelve a quedar sin origen', async () => {
