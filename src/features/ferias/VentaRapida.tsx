@@ -82,16 +82,21 @@ export function VentaRapida({
                   type="button"
                   disabled={deshabilitada}
                   onClick={() => cambiar(p.presentacion_id, 1)}
-                  aria-label={`Agregar ${p.producto} · ${p.presentacion} a ${formatoPesos(p.precio_unitario)}`}
                   className={cn(
                     'relative flex min-h-20 flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors active:scale-[0.98] disabled:opacity-50',
                     n > 0 ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted',
                   )}
                 >
-                  <span className="font-medium leading-tight">{p.producto}</span>
+                  {/* El nombre que oye el lector empieza por lo que se ve: «Agregar Envuelto · Unidad a $ 8.000». */}
+                  <span className="font-medium leading-tight">
+                    <span className="sr-only">Agregar </span>
+                    {p.producto}
+                    <span className="sr-only"> · {p.presentacion} a</span>
+                  </span>
                   <span className="text-sm text-muted-foreground">{formatoPesos(p.precio_unitario)}</span>
                   {n > 0 && (
                     <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                      <span className="sr-only">, van </span>
                       {n}
                     </span>
                   )}

@@ -176,9 +176,12 @@ function Lista<T>({ titulo, descripcion, filas, alAgregar, render }: { titulo: s
 function Fila({ texto, detalle, inactivo, alEditar }: { texto: string; detalle?: React.ReactNode; inactivo?: boolean; alEditar: () => void }) {
   return (
     <li>
-      <button type="button" onClick={alEditar} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none" aria-label={`Editar ${texto}`}>
+      <button type="button" onClick={alEditar} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none">
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{texto}</span>
+          <span className="block font-medium">
+            <span className="sr-only">Editar </span>
+            {texto}
+          </span>
           {detalle && <span className="block text-sm text-muted-foreground">{detalle}</span>}
         </span>
         {inactivo && <Badge variant="neutral">Inactivo</Badge>}

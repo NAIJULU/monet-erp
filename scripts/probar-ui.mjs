@@ -319,7 +319,7 @@ try {
     await p.screenshot({ path: `${CAPTURAS}/08-envuelto-confirmado-movil.png`, fullPage: true })
 
     await verificar('editar una línea envía el valor nuevo', async () => {
-      await p.getByRole('button', { name: 'Editar Leche' }).click()
+      await p.getByRole('button', { name: /^Editar Leche\b/ }).click()
       await p.getByLabel('Valor por helado').fill('35')
       await p.getByRole('button', { name: 'Guardar', exact: true }).click()
       await visible(p, 'Línea guardada.')
@@ -329,7 +329,7 @@ try {
       await p.getByText(/^\$\s?2\.251,67$/).first().waitFor()
     })
     await verificar('quitar una línea pide confirmación', async () => {
-      await p.getByRole('button', { name: 'Editar Cuerda' }).click()
+      await p.getByRole('button', { name: /^Editar Cuerda\b/ }).click()
       await p.getByRole('button', { name: 'Quitar de la receta' }).click()
       await p.getByRole('alertdialog').getByText('¿Quitar Cuerda de la receta?').waitFor()
       await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
@@ -1206,7 +1206,7 @@ try {
       await p.keyboard.press('Escape')
     })
     await verificar('ajustes: cambiar permisos de una cuenta', async () => {
-      await p.getByRole('button', { name: 'Editar Laura Feria' }).click()
+      await p.getByRole('button', { name: /^Editar Laura Feria\b/ }).click()
       await p.getByLabel(/^Inventario/).click()
       await p.getByRole('button', { name: 'Guardar', exact: true }).click()
       await visible(p, 'Cuenta actualizada. Los cambios aplican de inmediato.')
@@ -1214,7 +1214,7 @@ try {
       if (patch?.cuerpo.perm_inventario !== true || patch.cuerpo.perm_ferias !== true) throw new Error(JSON.stringify(patch))
     })
     await verificar('ajustes: no se puede desactivar la propia cuenta', async () => {
-      await p.getByRole('button', { name: 'Editar Dueña Monet' }).click()
+      await p.getByRole('button', { name: /^Editar Dueña Monet\b/ }).click()
       if (!(await p.getByLabel(/Cuenta activa/).isDisabled())) throw new Error('se puede desactivar a sí misma')
       await p.keyboard.press('Escape')
     })
@@ -4243,7 +4243,7 @@ try {
       ['Pedidos', '/pedidos', 'Pedidos'],
       ['Inventario', '/inventario', 'Inventario'],
       ['Compras', '/compras', 'Compras'],
-      ['Finanzas', '/finanzas', 'Finanzas'],
+      ['Finanzas', '/finanzas', 'Ingresos y gastos'],
       ['Feria', '/ferias/1', 'Feria del Llano'],
       ['Contabilidad', '/contabilidad', 'Contabilidad'],
       ['Contabilidad › Seguimiento', '/contabilidad?vista=seguimiento', 'Contabilidad'],

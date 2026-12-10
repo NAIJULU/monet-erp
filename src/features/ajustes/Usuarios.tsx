@@ -56,10 +56,12 @@ export function Usuarios() {
               type="button"
               onClick={() => setEditando(p)}
               className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none"
-              aria-label={`Editar ${p.nombre || p.correo}`}
             >
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="font-medium">{p.nombre || 'Sin nombre'}</p>
+                <p className="font-medium">
+                  <span className="sr-only">Editar </span>
+                  {p.nombre || 'Sin nombre'}
+                </p>
                 <p className="truncate text-sm text-muted-foreground">{p.correo}</p>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant={p.rol === 'admin' ? 'default' : 'neutral'}>{NOMBRE_ROL[p.rol]}</Badge>

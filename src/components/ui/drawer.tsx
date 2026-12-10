@@ -46,11 +46,15 @@ function DrawerContent({
   className,
   children,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+  // Sin un DrawerTrigger, Radix no sabe a dónde devolver el foco: se recuerda aquí.
+  const anterior = React.useRef<HTMLElement | null>(null)
   // El foco entra a la hoja (no al primer campo, para no abrir el teclado del
   // celular): así Tab no recorre lo de atrás y al cerrar vuelve a donde estaba.
   const enfocarHoja = (e: Event) => {
+    if (document.activeElement instanceof HTMLElement) anterior.current = document.activeElement
     onOpenAutoFocus?.(e)
     if (e.defaultPrevented) return
     e.preventDefault()
@@ -66,6 +70,14 @@ function DrawerContent({
           className
         )}
         onOpenAutoFocus={enfocarHoja}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e)
+          const volver = anterior.current
+          anterior.current = null
+          if (e.defaultPrevented || !volver?.isConnected) return
+          e.preventDefault()
+          volver.focus({ preventScroll: true })
+        }}
         {...props}
       >
         <div className="mx-auto mt-4 hidden h-1 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
