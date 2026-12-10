@@ -25,6 +25,7 @@ import { TarjetaFactura } from './TarjetaFactura'
 import { TarjetaPagos } from './TarjetaPagos'
 import { FormularioEntrega } from './FormularioEntrega'
 import { FormularioLineaPedido } from './FormularioLineaPedido'
+import { MARCA } from '@/lib/marca'
 
 export function DetallePedido() {
   const { pedidoId } = useParams()
@@ -168,7 +169,7 @@ export function DetallePedido() {
             <NotasInternas
               entidad="pedido"
               entidadId={p.id}
-              descripcion="Solo las ve el equipo de Monet. Nunca aparecen en el portal ni en el resumen del cliente."
+              descripcion={`Solo las ve el equipo de ${MARCA.nombre}. Nunca aparecen en el portal ni en el resumen del cliente.`}
             />
             <Card>
               <CardHeader>

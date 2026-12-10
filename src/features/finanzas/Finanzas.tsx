@@ -17,11 +17,12 @@ import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { esAdmin, tienePermiso, veCompras } from '@/lib/permisos'
 import { usePagosCompras } from '@/lib/queries/compras'
 import { useVentasFeriaPeriodo } from '@/lib/queries/ferias'
-import { useMovimientosFinancieros } from '@/lib/queries/finanzas'
+import { useCategorias, useMovimientosFinancieros, USOS } from '@/lib/queries/finanzas'
 import { coincide } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { DetalleMovimiento } from './DetalleMovimiento'
 import { FormularioFinanciero, type ValoresIniciales } from './FormularioFinanciero'
+import { MARCA } from '@/lib/marca'
 
 
 export function Finanzas() {
@@ -51,6 +52,8 @@ export function Finanzas() {
         tipo: registrar,
         concepto: params.get('concepto') ?? undefined,
         valor: params.get('valor') ? Number(params.get('valor')) : null,
+        categoria_id: params.get('categoria_id') ? Number(params.get('categoria_id')) : null,
+        uso: USOS.find((u) => u === params.get('uso')),
         categoria: params.get('categoria') ?? undefined,
         pedido_id: params.get('pedido') ? Number(params.get('pedido')) : null,
       },
@@ -66,16 +69,18 @@ export function Finanzas() {
         .filter((m) => coincide(`${m.concepto} ${m.categoria ?? ''} ${m.metodo_pago ?? ''}`, busqueda)),
     [movimientos.data, tipo, busqueda],
   )
-  // Las ventas de ferias son ingresos de caja: se suman como filas de solo lectura.
+  // Las ventas de ferias son ingresos de caja: se suman como filas de solo lectura, con el nombre de su categoría.
+  const categorias = useCategorias()
+  const categoriaFeria = categorias.data?.find((c) => c.uso === 'venta_feria')?.nombre ?? 'Ventas en ferias'
   const feriaVisibles = ingresosFeria
     .filter(() => tipo !== 'gasto')
-    .filter((g) => coincide(`${g.concepto} Ventas en ferias ${g.metodo_pago ?? ''}`, busqueda))
+    .filter((g) => coincide(`${g.concepto} ${categoriaFeria} ${g.metodo_pago ?? ''}`, busqueda))
   const comoMovimiento = (g: IngresoFeria): MovimientoFinanciero => ({
     id: -1,
     fecha: g.fecha,
     tipo: 'ingreso',
     categoria_id: null,
-    categoria: 'Ventas en ferias y eventos',
+    categoria: categoriaFeria,
     concepto: `${g.concepto} (${g.unidades} und)`,
     valor: g.valor,
     metodo_pago_id: null,
@@ -124,7 +129,7 @@ export function Finanzas() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `monet-ingresos-gastos-${rango.desde}_a_${rango.hasta}.csv`
+    a.download = `${MARCA.prefijoArchivo}-ingresos-gastos-${rango.desde}_a_${rango.hasta}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }

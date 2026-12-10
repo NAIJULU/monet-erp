@@ -7,6 +7,7 @@ import { TarjetaPedido } from '@/components/pedidos/TarjetaPedido'
 import { Button } from '@/components/ui/button'
 import { useEstadosPedido } from '@/lib/queries/clientes'
 import { usePedidos } from '@/lib/queries/pedidos'
+import { MARCA } from '@/lib/marca'
 
 export function PortalPedidos() {
   const pedidos = usePedidos()
@@ -27,7 +28,7 @@ export function PortalPedidos() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Mis pedidos" descripcion="Tus pedidos a Monet, con totales y estados." acciones={datos.length ? nuevo : undefined} />
+      <EncabezadoPagina titulo="Mis pedidos" descripcion={`Tus pedidos a ${MARCA.nombre}, con totales y estados.`} acciones={datos.length ? nuevo : undefined} />
       {pedidos.isPending ? (
         <ListaCargando />
       ) : pedidos.isError ? (
@@ -36,7 +37,7 @@ export function PortalPedidos() {
         <EstadoVacio
           icono={ClipboardList}
           titulo="Aún no tienes pedidos"
-          descripcion="Pide en pocos toques; Monet te confirma por aquí."
+          descripcion={`Pide en pocos toques; ${MARCA.nombre} te confirma por aquí.`}
           accion={nuevo}
         />
       ) : (

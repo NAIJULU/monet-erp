@@ -16,6 +16,7 @@ import { mensajeError } from '@/lib/errores'
 import { hoyBogota } from '@/lib/formato'
 import { formatoCantidad, resumirPlan, TEXTO_OMISION } from '@/lib/inventario'
 import type { ItemInventario } from '@/lib/queries/inventario'
+import { useAjustesNegocio } from '@/lib/queries/ajustes'
 import { useRegistrarProduccion, useVistaPreviaProduccion } from '@/lib/queries/inventario'
 import { tienePermiso } from '@/lib/permisos'
 import { textoONulo } from '@/lib/texto'
@@ -38,6 +39,7 @@ export function FormularioProduccion({
   const registrar = useRegistrarProduccion()
   const navigate = useNavigate()
   const { data: perfil } = usePerfil()
+  const categoriaProcesos = useAjustesNegocio().data?.categoria_procesos_id ?? null
   const puedeFinanzas = tienePermiso(perfil, 'finanzas')
   const [clave, setClave] = useState<string | null>(null)
   const [cantidad, setCantidad] = useState<number | null>(null)
@@ -96,7 +98,7 @@ export function FormularioProduccion({
           if (procesos === 'delegados' && !r.repetido) {
             const q = new URLSearchParams({
               registrar: 'gasto',
-              categoria: 'Procesos delegados (cucuruchos, envoltura)',
+              ...(categoriaProcesos ? { categoria_id: String(categoriaProcesos) } : {}),
               concepto: `Hechura y envoltura · producción #${r.produccion_id} (${cantidad} ${producto!.nombre})`,
             })
             toast.info('Los procesos se hicieron por fuera: registra su pago.', {

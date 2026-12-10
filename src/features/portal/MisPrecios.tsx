@@ -11,6 +11,7 @@ import { mensajeError } from '@/lib/errores'
 import { formatoPesos } from '@/lib/formato'
 import { describirRango } from '@/lib/precios'
 import { supabase } from '@/lib/supabase'
+import { MARCA } from '@/lib/marca'
 
 interface ReglaVisible {
   id: number
@@ -38,7 +39,7 @@ export function MisPrecios() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Mis precios" descripcion="Precios acordados con Monet para tu negocio." />
+      <EncabezadoPagina titulo="Mis precios" descripcion={`Precios acordados con ${MARCA.nombre} para tu negocio.`} />
       {precios.isPending ? (
         <div className="space-y-3">
           <Skeleton className="h-20 w-full" />
@@ -57,7 +58,7 @@ export function MisPrecios() {
         <EstadoVacio
           icono={Tag}
           titulo="Aún no hay precios registrados"
-          descripcion="Monet te confirmará el precio de cada pedido. Si tienes un acuerdo, pídele que lo registre."
+          descripcion={`${MARCA.nombre} te confirmará el precio de cada pedido. Si tienes un acuerdo, pídele que lo registre.`}
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

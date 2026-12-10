@@ -34,6 +34,7 @@ import { useEstadosFinancieros } from '@/lib/queries/estados'
 import { cn } from '@/lib/utils'
 import { Notas } from './Notas'
 import { Pastillas } from './Pastillas'
+import { MARCA } from '@/lib/marca'
 
 const TITULO: Record<EstadoFinanciero, string> = {
   situacion: 'Estado de situación financiera',
@@ -132,7 +133,7 @@ export function EstadosFinancieros() {
         <Card className="print:border-0 print:shadow-none">
           <CardHeader className="text-center">
             <p className="text-sm font-medium">
-              {negocio.data?.nombre ?? 'Alimentos Monet'}
+              {negocio.data?.nombre ?? MARCA.nombre}
               {negocio.data?.nit ? ` · NIT ${negocio.data.nit}` : ''}
             </p>
             <h2 className="font-heading text-xl font-semibold">{TITULO[estado]}</h2>

@@ -1,4 +1,5 @@
 // Traduce errores de Supabase a mensajes claros en español.
+import { MARCA } from '@/lib/marca'
 
 interface ErrorConCodigo {
   code?: string
@@ -15,8 +16,8 @@ const MENSAJES_AUTH: Record<string, string> = {
   weak_password: 'La contraseña es muy débil. Usa al menos 8 caracteres combinando letras y números.',
   same_password: 'La nueva contraseña debe ser diferente a la anterior.',
   session_not_found: 'Tu sesión terminó. Ingresa de nuevo.',
-  user_banned: 'Esta cuenta está bloqueada. Habla con la administración de Monet.',
-  signup_disabled: 'El registro está cerrado. Las cuentas las crea Monet.',
+  user_banned: `Esta cuenta está bloqueada. Habla con la administración de ${MARCA.nombre}.`,
+  signup_disabled: `El registro está cerrado. Las cuentas las crea ${MARCA.nombre}.`,
 }
 
 const MENSAJES_DB: Record<string, string> = {

@@ -267,7 +267,7 @@ export interface CorrespondenciasInstapos {
   metodos: { id: number; nombre: string; nombre_instapos: string | null }[]
 }
 
-/** Cómo se llaman en InstaPOS los impuestos y los medios de pago de Monet. */
+/** Cómo se llaman en InstaPOS los impuestos y los medios de pago del negocio. */
 export function useCorrespondenciasInstapos(habilitado = true) {
   return useQuery({
     queryKey: CLAVES_FACTURACION.correspondencias,

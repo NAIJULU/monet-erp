@@ -19,6 +19,7 @@ import { precioAplicable } from '@/lib/precios'
 import { useReglasPrecio } from '@/lib/queries/clientes'
 import { useCrearPedidoPortal, usePresentacionesActivas } from '@/lib/queries/pedidos'
 import { textoONulo } from '@/lib/texto'
+import { MARCA } from '@/lib/marca'
 
 export function PortalNuevo() {
   const { data: perfil } = usePerfil()
@@ -62,7 +63,7 @@ export function PortalNuevo() {
             cantidades={cantidades}
             alCambiarCantidad={(id, n) => setCantidades((c) => ({ ...c, [id]: n }))}
             precioDe={precioDe}
-            textoSinPrecio="Precio por confirmar con Monet"
+            textoSinPrecio={`Precio por confirmar con ${MARCA.nombre}`}
           />
           {error && <FieldError>{error}</FieldError>}
         </Field>
@@ -73,7 +74,7 @@ export function PortalNuevo() {
         <Field>
           <FieldLabel htmlFor="pn-notas">Notas (opcional)</FieldLabel>
           <Textarea id="pn-notas" rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Horario de entrega, dirección…" />
-          <FieldDescription>Monet verá estas notas con tu pedido.</FieldDescription>
+          <FieldDescription>{MARCA.nombre} verá estas notas con tu pedido.</FieldDescription>
         </Field>
       </FieldGroup>
 
@@ -105,7 +106,7 @@ export function PortalNuevo() {
       <ConfirmarAccion
         abierta={revisando}
         alCambiar={setRevisando}
-        titulo="¿Enviar este pedido a Monet?"
+        titulo={`¿Enviar este pedido a ${MARCA.nombre}?`}
         textoConfirmar="Enviar pedido"
         pendiente={crear.isPending}
         error={crear.isError ? mensajeError(crear.error) : null}
@@ -118,7 +119,7 @@ export function PortalNuevo() {
             },
             {
               onSuccess: (id) => {
-                toast.success(`Pedido #${id} enviado. Monet te lo confirmará por aquí.`)
+                toast.success(`Pedido #${id} enviado. ${MARCA.nombre} te lo confirmará por aquí.`)
                 navigate(`/portal/pedidos/${id}`, { replace: true })
               },
             },
@@ -141,7 +142,7 @@ export function PortalNuevo() {
               {resumen.sinPrecio > 0 && ' más los productos con precio por confirmar'}
             </p>
             {fecha && <p>Para el {formatoFecha(fecha, 'larga')}.</p>}
-            <p>Podrás cancelarlo mientras Monet no lo haya confirmado.</p>
+            <p>Podrás cancelarlo mientras {MARCA.nombre} no lo haya confirmado.</p>
           </div>
         }
       />

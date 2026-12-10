@@ -96,6 +96,28 @@ select pruebas.afirmar(not has_function_privilege('anon', 'public.exogena(intege
   'sin sesión no se consulta nada');
 select pruebas.afirmar((select count(*) = 8 and bool_and(not confirmado) and bool_and(fuente like 'R227 art. 1.3.5.%')
   from public.exogena_formatos), 'los ocho formatos llegan por confirmar, con su artículo');
+
+\echo '== Fase 10b: la propuesta de cuentas se puede volver a correr; la categoría de procesos es un ajuste'
+begin;
+do $$
+declare
+  v_antes integer := (select count(*) from public.exogena_cuentas);
+  v_nuevas integer;
+begin
+  update public.exogena_cuentas set confirmado = true, concepto = '5005'
+  where id = (select min(e.id) from public.exogena_cuentas e where e.formato = '1001' and e.columna = 'valor');
+  v_nuevas := privado.proponer_cuentas_exogena();
+  perform pruebas.afirmar((select count(*) from public.exogena_cuentas) = v_antes + v_nuevas
+    and privado.proponer_cuentas_exogena() = 0, 'volver a proponer no duplica cuentas');
+  perform pruebas.afirmar((select count(*) = 1 from public.exogena_cuentas where confirmado and concepto = '5005'),
+    'ni toca lo que ya se confirmó');
+end $$;
+rollback;
+select pruebas.afirmar(not has_function_privilege('authenticated', 'privado.proponer_cuentas_exogena()', 'execute'),
+  'solo las semillas proponen cuentas');
+select pruebas.afirmar((select a.categoria_procesos_id = c.id from public.ajustes_negocio a, public.categorias_finanzas c
+  where c.tipo = 'gasto' and c.nombre = 'Procesos delegados (cucuruchos, envoltura)'),
+  'Monet sigue registrando los procesos por fuera en «Procesos delegados»');
 select pruebas.afirmar((select count(*) > 0 and bool_and(not confirmado) and bool_and(fuente like 'R227 art. 1.3.5.%')
   from public.exogena_conceptos), 'los conceptos llegan por confirmar, con su artículo');
 select pruebas.afirmar((select count(*) > 0 and bool_and(not confirmado) from public.exogena_cuentas),

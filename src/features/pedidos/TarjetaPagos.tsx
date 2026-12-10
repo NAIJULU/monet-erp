@@ -20,7 +20,7 @@ export function TarjetaPagos({ pedido, admin }: { pedido: Pedido; admin: boolean
       registrar: 'ingreso',
       pedido: String(pedido.id),
       concepto: `Pago pedido #${pedido.id} · ${pedido.cliente}`,
-      categoria: 'Ventas a mayoristas',
+      uso: 'cobro_pedido',
       ...(saldo > 0 ? { valor: String(saldo) } : {}),
     })
     navigate(`/finanzas?${q}`)

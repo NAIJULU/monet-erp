@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth'
 import { DisenoAcceso } from './DisenoAcceso'
 import { FormularioContrasena } from './FormularioContrasena'
+import { MARCA } from '@/lib/marca'
 
 /**
  * Llega aquí desde el enlace de recuperación o de invitación. supabase-js toma
@@ -31,7 +32,7 @@ export function Restablecer() {
         <FormularioContrasena
           textoBoton="Guardar contraseña"
           alGuardar={() => {
-            toast.success('Contraseña guardada. Ya puedes usar Monet.')
+            toast.success(`Contraseña guardada. Ya puedes usar ${MARCA.nombre}.`)
             navigate('/', { replace: true })
           }}
         />

@@ -14,13 +14,15 @@ export interface AjustesNegocio {
   correo: string | null
   ciudad: string | null
   nota_costos: string | null
+  /** Categoría de gasto donde se registra el pago de los procesos hechos por fuera. */
+  categoria_procesos_id?: number | null
 }
 
 export function useAjustesNegocio() {
   return useQuery({
     queryKey: CLAVES_AJUSTES.negocio,
     queryFn: async () => {
-      const { data, error } = await supabase.from('ajustes_negocio').select('nombre, nit, telefono, correo, ciudad, nota_costos').maybeSingle()
+      const { data, error } = await supabase.from('ajustes_negocio').select('nombre, nit, telefono, correo, ciudad, nota_costos, categoria_procesos_id').maybeSingle()
       if (error) throw error
       return data as AjustesNegocio | null
     },

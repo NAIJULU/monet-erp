@@ -190,7 +190,7 @@ function datosIniciales() {
     evento_productos: [],
     evento_ventas: [],
     bitacora: [],
-    ajustes_negocio: [{ id: 1, nombre: 'Monet', nit: null, telefono: null, correo: null, ciudad: null, nota_costos: 'La dueña prepara la mezcla; su mano de obra no está incluida en los costos.' }],
+    ajustes_negocio: [{ id: 1, nombre: 'Monet', nit: null, telefono: null, correo: null, ciudad: null, nota_costos: 'La dueña prepara la mezcla; su mano de obra no está incluida en los costos.', categoria_procesos_id: 6 }],
     categorias_finanzas: [
       ['Ventas a mayoristas', 'ingreso'], ['Ventas en ferias y eventos', 'ingreso'], ['Otros ingresos', 'ingreso'],
       ['Insumos', 'gasto'], ['Empaques', 'gasto'], ['Procesos delegados (cucuruchos, envoltura)', 'gasto'],

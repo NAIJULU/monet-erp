@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { DisenoAcceso } from './DisenoAcceso'
+import { MARCA } from '@/lib/marca'
 
 const esquema = z.object({
   correo: z.string().trim().min(1, 'Escribe tu correo.').email('Revisa el correo; no parece válido.'),
@@ -44,7 +45,7 @@ export function Recuperar() {
           <MailCheck />
           <AlertTitle>Revisa tu correo</AlertTitle>
           <AlertDescription>
-            Si <strong>{form.getValues('correo')}</strong> tiene una cuenta en Monet, recibirás un enlace en unos
+            Si <strong>{form.getValues('correo')}</strong> tiene una cuenta en {MARCA.nombre}, recibirás un enlace en unos
             minutos. Revisa también la carpeta de spam.
           </AlertDescription>
         </Alert>

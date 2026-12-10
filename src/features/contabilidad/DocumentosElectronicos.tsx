@@ -17,6 +17,7 @@ import {
   usePedirFacturaVenta,
 } from '@/lib/queries/facturacion'
 import { contar } from '@/lib/texto'
+import { MARCA } from '@/lib/marca'
 
 const rutaVenta = (v: VentaSinFactura) => (v.origen === 'pedido' ? `/pedidos/${v.pedido_id}` : `/ferias/${v.evento_id}`)
 
@@ -73,7 +74,7 @@ export function DocumentosElectronicos({ edita }: { edita: boolean }) {
                       <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
                       <div className="flex flex-col gap-1.5">
                         <p className="text-sm">
-                          No se ha pedido su factura. Si ya se hizo por fuera de Monet, cambia la fecha «desde» en Configuración; si no, pídela.
+                          No se ha pedido su factura. Si ya se hizo por fuera de {MARCA.nombre}, cambia la fecha «desde» en Configuración; si no, pídela.
                         </p>
                         {edita && (
                           <div>
@@ -184,7 +185,7 @@ export function DocumentosElectronicos({ edita }: { edita: boolean }) {
         descripcion={
           <div className="flex flex-col gap-3">
             <p>
-              Monet no hace notas crédito ni de ajuste: se hacen en InstaPOS. Aquí solo se anota su número para que el documento deje de
+              {MARCA.nombre} no hace notas crédito ni de ajuste: se hacen en InstaPOS. Aquí solo se anota su número para que el documento deje de
               contar. Si la venta sigue en pie, queda lista para pedir una factura nueva.
             </p>
             <div className="flex flex-col gap-1.5 text-foreground">

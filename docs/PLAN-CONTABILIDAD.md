@@ -155,7 +155,7 @@ Abreviaturas de archivo: `ESQ` = `supabase/migrations/20261129140000_esquema.sql
 | R21 | Parcial | Dos CSV (`src/lib/finanzas.ts:56-74`, `src/features/informes/Informes.tsx:113-129`); roles solo `admin|operador|mayorista` (`ESQ:72`). |
 | R22 | Falta | Sin activos, capital ni cuentas de cobro. |
 | R23 | Parcial | Entrega y cobro van separados y el saldo solo se ve en el pedido (`src/features/pedidos/TarjetaPagos.tsx:12-66`); no hay consignación. |
-| R24 | Parcial | Una empresa por despliegue (`ESQ:36`); catálogos operativos editables en Ajustes. |
+| R24 | Parcial | Una empresa por despliegue (`ESQ:36`); catálogos operativos editables en Ajustes. (Fase 10b: semillas por negocio y guía en `docs/NUEVO-NEGOCIO.md`.) |
 
 ### 3.2 Exigencias normativas
 
@@ -871,7 +871,7 @@ InstaPOS siempre envía estos documentos a la DIAN (su modo «ágil» no aplica)
 | 10.2 (R20) | Dados terceros sin dirección o documento, cuando se abre la pantalla, entonces se listan para completar. | unit:exo-01 |
 | 10.3 (R24) | Dada una base vacía, cuando se aplican las migraciones con una semilla de otro negocio, entonces la app opera con su catálogo, matriz e impuestos sin cambiar código. | db:gen-01 |
 
-La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, paquete por negocio** (CA 10.3, pendiente, con su propio plan).
+La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, paquete por negocio** (CA 10.3).
 
 **Estado 10a: ejecutada el 2026-12-10** (CA 10.1 y 10.2). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/exogena.test.sql` (db:exo-01 y 02, estructura y configuración), `src/lib/exogena.test.ts` (unit:exo-01 y 02) y `scripts/probar-ui.mjs` (ui:exo-01). Migración: `20261222090000_cont_f10_exogena.sql`.
 
@@ -905,6 +905,26 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 **Riesgos conocidos:** el IVA llevado al costo también está dentro del pago deducible (la contadora decide si lo separa); un comprobante con dos terceros sin tercero en la línea queda «sin identificar»; los ingresos de pedidos sin tercero del cliente quedan «sin identificar».
 
 **Para presentar la exógena de 2027 (en 2028):** confirmar la UVT de 2027; en Configuración › Exógena llenar los códigos y confirmar formatos, conceptos y cuentas contra la especificación técnica del año; completar los terceros de la lista; asignar lo sin identificar; descargar y pasar por el prevalidador.
+
+**Estado 10b: ejecutada el 2026-12-10** (CA 10.3). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` (con una segunda base para la panadería) y `npm run test:ui` en verde. Pruebas: `supabase/tests/negocio.test.sql` (db:gen-01 y 02), el bloque «Fase 10b» de `supabase/tests/exogena.test.sql`, `src/lib/marca.test.ts` (unit:gen-01) y `scripts/probar-ui.mjs` (ui:gen-01). Migración: `20261223090000_cont_f10b_negocio.sql`. Guía: `docs/NUEVO-NEGOCIO.md`.
+
+**Decisiones del dueño (2026-12-10).** Se generalizan el nombre y las categorías; la palabra «helado» se queda y la guía la anota como límite. La prueba usa una panadería inventada, que es también la plantilla.
+
+**Qué quedó.**
+
+- **Semillas.** Las migraciones siguen sembrando a Monet (no se tocan las ya aplicadas). Un negocio nuevo corre después `scripts/sembrar-negocio.sh`, que en una transacción aplica `supabase/semillas/heladeria/quitar.sql` (quita productos, insumos, clientes, precios, categorías, ICA y las cuentas de los helados) y la semilla del negocio (`supabase/semillas/panaderia-ejemplo/semilla.sql` es la plantilla, con datos inventados y su impuesto e ICA sin confirmar). `quitar.sql` se niega si la base ya tiene movimientos.
+- **Migración.** `ajustes_negocio.categoria_procesos_id` (en Monet apunta a «Procesos delegados») y `privado.proponer_cuentas_exogena()`, la propuesta de la 10a convertida en función para correrla sobre el catálogo nuevo.
+- **Pantalla.** El nombre y el lema salen de `VITE_NEGOCIO_NOMBRE` y `VITE_NEGOCIO_LEMA` (`src/lib/marca.ts`), con «Monet» por defecto: logo, título, manifiesto, mensajes, portal, resumen del pedido y nombres de los CSV. Las categorías ya no se buscan por nombre: el pago de un pedido abre con la de `uso = cobro_pedido`, el de los procesos hechos por fuera con la del ajuste, y las ventas de feria muestran el nombre de la de `uso = venta_feria`.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| La categoría de procesos por fuera es un ajuste (`ajustes_negocio.categoria_procesos_id`) y no un `uso` nuevo. | Las compras solo aceptan gastos de categorías con `uso = libre`; un uso nuevo habría sacado «Procesos delegados» de las compras de Monet. |
+| La semilla de ejemplo no trae tarifas de retención propias. | Las que siembran las migraciones son generales y llegan por confirmar; no hace falta inventar otras. |
+| La marca vive en `marca-base.ts` (puro) y `marca.ts`. | `vite.config.ts` corre en Node y necesita la parte sin `import.meta.env`. |
+
+**Límites conocidos:** el vocabulario y la base de costo «por helado», los canales fijos (mayorista y feria), el ahorro de $800 en `src/lib/negocio.ts`, el manual, los iconos y las claves de almacenamiento local siguen siendo de Monet.
 
 ### Fase 11 — Lectura automática del correo (R6-escalón 3)
 
@@ -944,7 +964,7 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 | R21 Revisión con lectura y exportes | 1, 7 | db:cont-07 · ui:cont-02 · ui:ef-01 |
 | R22 Cuentas de cobro, capital y activos | 1, 3, 7 | db:cont-08 · db:com-05 · db:ef-04 · ui:ef-01 |
 | R23 Contado o consignación | 1, 4 | db:cont-10 · db:inv-09 (condicional) |
-| R24 Parametrizable para otros negocios | 10 | db:gen-01 |
+| R24 Parametrizable para otros negocios | 10 | db:gen-01 · db:gen-02 · unit:gen-01 · ui:gen-01 |
 | T1 Energía de producción: gasto o costo | 4 | db:inv-07 |
 | N1-N8 Grupo y versión del marco | 7 | unit:ef-02 |
 | N9 Devengo | 1 | db:cont-10 |

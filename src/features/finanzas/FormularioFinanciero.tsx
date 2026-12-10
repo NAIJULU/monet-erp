@@ -20,7 +20,7 @@ import type { MovimientoFinanciero, TipoFinanciero } from '@/lib/finanzas'
 import { formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
 import { tienePermiso } from '@/lib/permisos'
 import { useProveedoresParaGasto } from '@/lib/queries/exogena'
-import { useCategorias, useGuardarMovimientoFinanciero, useMetodosPago } from '@/lib/queries/finanzas'
+import { type Categoria, useCategorias, useGuardarMovimientoFinanciero, useMetodosPago } from '@/lib/queries/finanzas'
 import { usePedidos } from '@/lib/queries/pedidos'
 import { cn } from '@/lib/utils'
 import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
@@ -47,6 +47,9 @@ export interface ValoresIniciales {
   tipo?: TipoFinanciero
   concepto?: string
   valor?: number | null
+  /** La categoría, por su id o por su uso. Por nombre solo llegan los enlaces viejos. */
+  categoria_id?: number | null
+  uso?: Categoria['uso']
   categoria?: string
   pedido_id?: number | null
 }
@@ -77,9 +80,12 @@ export function FormularioFinanciero({
   useEffect(() => {
     if (!abierta) return
     const tipo = movimiento?.tipo ?? iniciales?.tipo ?? 'gasto'
-    const categoria = iniciales?.categoria
-      ? (categorias.data?.find((c) => c.nombre === iniciales.categoria && c.tipo === tipo)?.id ?? null)
-      : null
+    const delTipo = (categorias.data ?? []).filter((c) => c.tipo === tipo)
+    const categoria =
+      (iniciales?.categoria_id ? delTipo.find((c) => c.id === iniciales.categoria_id)?.id : undefined) ??
+      (iniciales?.uso ? delTipo.find((c) => c.uso === iniciales.uso && c.activo)?.id : undefined) ??
+      (iniciales?.categoria ? delTipo.find((c) => c.nombre === iniciales.categoria)?.id : undefined) ??
+      null
     form.reset({
       tipo,
       fecha: movimiento?.fecha ?? hoyBogota(),

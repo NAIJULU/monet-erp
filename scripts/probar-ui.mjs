@@ -2499,6 +2499,13 @@ try {
       }
       cuadra()
     })
+    await verificar('ui:gen-01 el pago de los procesos por fuera abre con la categoría elegida en los ajustes', async () => {
+      await p.getByRole('button', { name: 'Registrar pago' }).click()
+      await p.waitForURL(/\/finanzas/)
+      await p.getByLabel('Categoría', { exact: true }).getByText('Procesos delegados (cucuruchos, envoltura)').waitFor()
+      if (!(await p.getByLabel('Concepto', { exact: true }).inputValue()).startsWith('Hechura y envoltura · producción #')) throw new Error('concepto sin prellenar')
+      await p.keyboard.press('Escape')
+    })
     await verificar('ui:inv-01 el insumo muestra su historial de costo: cuál se acabó y cuál está en uso', async () => {
       const historial = await abrirInsumo('Leche')
       await historial.getByText('Se gasta primero lo más antiguo.').waitFor()

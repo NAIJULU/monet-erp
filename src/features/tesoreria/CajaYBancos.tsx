@@ -21,6 +21,7 @@ import { DetalleTraslado } from './DetalleTraslado'
 import { FormularioArqueo } from './FormularioArqueo'
 import { FormularioConsignacion } from './FormularioConsignacion'
 import { MovimientosCuenta } from './MovimientosCuenta'
+import { MARCA } from '@/lib/marca'
 
 /**
  * Cuánta plata hay en la caja y en el banco, y por qué. Desde aquí se registra
@@ -76,7 +77,7 @@ export function CajaYBancos({ soloLectura = false }: { soloLectura?: boolean }) 
 
   const descargar = () => {
     const filas = qc.getQueryData<MovimientoTesoreria[]>(CLAVES_TESORERIA.movimientos(cuenta.id, rango.desde, rango.hasta))
-    if (filas) descargarCSV(`monet-${cuenta.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${rango.desde}_a_${rango.hasta}.csv`, csvMovimientosTesoreria(filas))
+    if (filas) descargarCSV(`${MARCA.prefijoArchivo}-${cuenta.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${rango.desde}_a_${rango.hasta}.csv`, csvMovimientosTesoreria(filas))
   }
 
   return (

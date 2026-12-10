@@ -93,8 +93,10 @@ export interface Categoria {
    * 'cobro_pedido' exige el pedido; 'venta_feria' se contabiliza sola y no se registra a mano;
    * 'compra' (insumos y empaques) se registra en Compras, no como gasto suelto.
    */
-  uso: 'libre' | 'cobro_pedido' | 'venta_feria' | 'compra'
+  uso: (typeof USOS)[number]
 }
+
+export const USOS = ['libre', 'cobro_pedido', 'venta_feria', 'compra'] as const
 
 export function useCategorias() {
   return useQuery({
