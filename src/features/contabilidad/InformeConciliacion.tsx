@@ -24,7 +24,7 @@ export function InformeConciliacion({ c }: { c: Conciliacion }) {
             ? `Conciliación cerrada${c.extracto.cerrada_en ? ` el ${formatoFecha(c.extracto.cerrada_en)}` : ''}.`
             : 'Se actualiza a medida que explicas los movimientos del banco.'}
         </CardDescription>
-        <CardAction className="flex gap-2 print:hidden">
+        <CardAction className="flex gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start print:hidden">
           <Button
             variant="outline"
             size="sm"

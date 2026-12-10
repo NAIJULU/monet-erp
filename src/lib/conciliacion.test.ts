@@ -321,6 +321,12 @@ describe('unit:con-02 el informe de la conciliación', () => {
     expect(resumenConciliacion({ ...RESUMEN, lineas_por_explicar: 2 }).cuadra).toBe(false)
   })
 
+  it('sin partidas pendientes el renglón queda en cero, no en «menos cero»', () => {
+    const r = resumenConciliacion({ ...RESUMEN, saldo_libros: 1240000, en_libros_no_banco: { total: 0, partidas: [] } })
+    expect(Object.is(r.renglones[1].valor, 0)).toBe(true)
+    expect(r.cuadra).toBe(true)
+  })
+
   it('ofrece solo los motivos que corresponden a lo que falta por explicar', () => {
     expect(motivosPara({ pendiente: -6000, tipo: 'movimiento' }).map((m) => m.codigo)).toEqual(['gasto_bancario', 'gmf', 'retiro', 'otro'])
     expect(motivosPara({ pendiente: 6000, tipo: 'movimiento' }).map((m) => m.codigo)).toEqual(['intereses', 'consignacion', 'cobro_pedido', 'otro'])

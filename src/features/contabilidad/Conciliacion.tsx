@@ -191,7 +191,7 @@ function Detalle({ id, edita, alVolver }: { id: number; edita: boolean; alVolver
           <ArrowLeft data-icon="inline-start" />
           Extractos
         </Button>
-        <h2 className="min-w-0 flex-1 text-lg font-semibold">
+        <h2 className="w-full min-w-0 text-lg font-semibold sm:w-auto sm:flex-1">
           {c.extracto.cuenta} · {formatoFecha(c.extracto.desde)} a {formatoFecha(c.extracto.hasta)}{' '}
           <Badge variant={abierta ? 'warning' : 'success'}>{abierta ? 'Abierta' : 'Cerrada'}</Badge>
         </h2>

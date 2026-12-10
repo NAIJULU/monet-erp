@@ -152,7 +152,7 @@ export function resumenConciliacion(r: ResumenConciliacion): { renglones: Renglo
   return {
     renglones: [
       { clave: 'libros', nombre: 'Saldo en los libros', valor: r.saldo_libros, partidas: [] },
-      { clave: 'no_banco', nombre: 'Menos: registrado en los libros que el banco aún no trae', valor: -r.en_libros_no_banco.total, partidas: r.en_libros_no_banco.partidas },
+      { clave: 'no_banco', nombre: 'Menos: registrado en los libros que el banco aún no trae', valor: 0 - r.en_libros_no_banco.total, partidas: r.en_libros_no_banco.partidas },
       { clave: 'posterior', nombre: 'Más: lo que el banco ya trae y se registró después del corte', valor: r.en_banco_posterior.total, partidas: r.en_banco_posterior.partidas },
       { clave: 'conciliado', nombre: 'Saldo conciliado', valor: conciliado, partidas: [] },
       { clave: 'extracto', nombre: 'Saldo según el extracto', valor: r.saldo_extracto, partidas: [] },
