@@ -1437,7 +1437,7 @@ try {
       await p.getByRole('button', { name: 'Reglas' }).click()
       await visible(p, 'Pago de un pedido')
       if (await p.getByRole('switch').count()) throw new Error('puede cambiar reglas')
-      const nuevas = escrituras.slice(antes).filter((e) => !['mapa_contable', 'informe_balance_prueba', 'informe_auxiliar', 'lista_arranque'].includes(e.tabla))
+      const nuevas = escrituras.slice(antes).filter((e) => !['mapa_contable', 'informe_balance_prueba', 'informe_auxiliar', 'lista_arranque', 'apertura'].includes(e.tabla))
       if (nuevas.length) throw new Error(JSON.stringify(nuevas))
     })
     await contexto.close()
@@ -3233,6 +3233,42 @@ try {
       await p.getByText('Seguimiento del día').waitFor()
       await p.getByText(/^Ayer: /).waitFor()
       await p.locator('[data-tarjeta="seguimiento"]').waitFor()
+    })
+    await verificar('ui:ap-01 la apertura reparte entre los socios y queda como AP en la fecha de inicio', async () => {
+      const base = db.terceros[0]
+      const sig = () => Math.max(...db.terceros.map((t) => t.id)) + 1
+      db.terceros.push({ ...base, id: sig(), cliente_id: null, nombre: 'Socia Uno', es_cliente: false, es_socio: true })
+      db.terceros.push({ ...base, id: sig(), cliente_id: null, nombre: 'Socio Dos', es_cliente: false, es_socio: true })
+      db.activos_fijos.push({ id: 900, descripcion: 'Nevera vieja', fecha_compra: haceDias(400), costo: 1000000, depreciacion_inicial: 200000,
+        estado: 'activo', cuenta_id: null, compra_linea_id: null, vida_util_meses: null, uso: null, valor_residual: 0, inicio_depreciacion: null })
+      await p.goto(`${BASE}/contabilidad?vista=configuracion`)
+      const region = p.getByRole('region', { name: 'Apertura' })
+      await region.getByText('Sin preparar').waitFor()
+      await region.getByRole('button', { name: 'Preparar la apertura' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Caja menor (efectivo)').fill('300000')
+      await hoja.getByRole('region', { name: 'Equipos de la apertura' }).getByText('Nevera vieja').waitFor()
+      await hoja.getByRole('button', { name: 'Repartir en partes iguales' }).click()
+      const resumen = hoja.getByRole('region', { name: 'Resumen de la apertura' })
+      await resumen.getByText(/La empresa arranca con/).waitFor()
+      await resumen.getByText(/^Socia Uno aporta .*\(50 %\)$/).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/67-apertura-movil.png` })
+      await hoja.getByRole('button', { name: 'Registrar la apertura' }).click()
+      await visible(p, /^Apertura registrada como AP-\d+\.$/)
+      const ap = db.comprobantes.find((k) => k.origen_tabla === 'aperturas')
+      const lineas = db.comprobante_lineas.filter((l) => l.comprobante_id === ap?.id)
+      const cuenta = (codigo) => db.cuentas_contables.find((c) => c.codigo === codigo).id
+      const suma = (codigo, lado) => lineas.filter((l) => l.cuenta_id === cuenta(codigo)).reduce((t, l) => t + (l[lado] ?? 0), 0)
+      const socios = lineas.filter((l) => l.cuenta_id === cuenta('310505'))
+      const debitos = lineas.reduce((t, l) => t + (l.debito ?? 0), 0)
+      if (!ap || ap.tipo !== 'AP' || suma('110505', 'debito') !== 300000 || suma('152005', 'debito') !== 1000000 || suma('159205', 'credito') !== 200000
+        || socios.length !== 2 || Math.abs(socios.reduce((t, l) => t + l.credito, 0) - (debitos - 200000)) > 0.01) {
+        throw new Error(JSON.stringify({ ap, lineas }))
+      }
+      await region.getByText(/^Registrada como AP-\d+ el /).waitFor()
+      const lista = p.getByRole('region', { name: 'Lista de arranque' })
+      await lista.getByRole('listitem').filter({ hasText: 'Apertura preparada' }).getByLabel('Listo').waitFor()
     })
 
     await contexto.close()

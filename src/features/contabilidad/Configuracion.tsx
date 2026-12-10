@@ -17,6 +17,7 @@ import { useAjustesContables, useReiniciarContabilidad } from '@/lib/queries/con
 import { useListaArranque, useMarcarArranque } from '@/lib/queries/seguimiento'
 import { avisosOficial, PUNTO_ARRANQUE, tituloPunto, type ItemArranque } from '@/lib/seguimiento'
 import { CajaYBancos } from './CajaYBancos'
+import { Apertura } from './Apertura'
 import { Catalogo } from './Catalogo'
 import { ConfigExogena } from './ConfigExogena'
 import { Facturacion } from './Facturacion'
@@ -64,7 +65,7 @@ export function Configuracion({ edita }: { edita: boolean }) {
       />
       {apartado === 'arranque' && (
         <>
-          <Arranque />
+          <Arranque edita={edita} />
           <p className="text-sm text-muted-foreground">
             Los meses y el año se cierran en{' '}
             <Link className="font-medium underline underline-offset-4" to="/contabilidad?vista=cierre">
@@ -87,7 +88,7 @@ export function Configuracion({ edita }: { edita: boolean }) {
 }
 
 /** Práctica u oficial, y desde qué fecha se contabiliza. */
-function Arranque() {
+function Arranque({ edita }: { edita: boolean }) {
   const { data: perfil } = usePerfil()
   const admin = esAdmin(perfil)
   const ajustes = useAjustesContables()
@@ -118,8 +119,15 @@ function Arranque() {
             `${confirmar === 'oficial' ? 'Contabilidad oficial iniciada' : 'Práctica reiniciada'}: ${r.contabilizados} contabilizados` +
               (r.con_error > 0 ? `, ${r.con_error} por revisar.` : '.'),
             confirmar === 'oficial'
-              ? { description: 'Ahora registra con la contadora la apertura y los aportes, en Comprobantes.', duration: 15000 }
-              : undefined,
+              ? {
+                  description: r.apertura
+                    ? 'La apertura quedó como AP-1. Los aportes de dinero posteriores se registran en Comprobantes.'
+                    : 'Falta la apertura: prepárala en Configuración › Arranque › Apertura.',
+                  duration: 15000,
+                }
+              : r.apertura
+                ? { description: 'La apertura quedó como AP-1.' }
+                : undefined,
           )
           setConfirmar(null)
         },
@@ -139,9 +147,15 @@ function Arranque() {
             : `Se contabiliza desde el ${formatoFecha(ajustes.data.fecha_inicio_contable)} para ensayar. Nada de esto es definitivo: al iniciar la oficial se borran los comprobantes de ensayo y se empieza de cero desde la fecha de constitución.`}
         </CardDescription>
       </CardHeader>
+      {oficial && (
+        <CardContent>
+          <Apertura edita={edita} />
+        </CardContent>
+      )}
       {!oficial && (
         <CardContent className="flex flex-col gap-4">
           {lista.data && <ListaDeArranque items={lista.data.items} admin={admin} fecha={fecha} />}
+          <Apertura edita={edita} />
           {lista.isError && <ErrorCarga error={lista.error} alReintentar={() => lista.refetch()} />}
           {admin ? (
             <>
@@ -259,8 +273,8 @@ function ListaDeArranque({ items, admin, fecha }: { items: ItemArranque[]; admin
                 <p className={item.hecho ? 'text-muted-foreground' : 'font-medium'}>{tituloPunto(item)}</p>
                 <p className="text-xs text-muted-foreground">{punto.ayuda}</p>
               </div>
-              {!item.hecho && punto.enlace && (
-                <Link to={punto.enlace} className="shrink-0 text-primary underline-offset-4 hover:underline">
+              {!item.hecho && (punto.enlace || item.clave === 'apertura') && (
+                <Link to={item.clave === 'apertura' ? `/contabilidad?vista=configuracion&apertura=${fecha}` : punto.enlace!} className="shrink-0 text-primary underline-offset-4 hover:underline">
                   Ir
                 </Link>
               )}

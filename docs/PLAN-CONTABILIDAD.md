@@ -986,7 +986,25 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 | «Cuentas sin renglón» cuenta solo las cuentas con movimiento. | Las cuentas del catálogo que nadie usa no cambian los estados; contarlas dejaría el punto siempre pendiente. |
 | La lista no impide iniciar la oficial. | La administración decide; la app avisa y pide confirmarlo. |
 
-**Riesgos conocidos:** un conteo de arranque de un insumo sin compras ni costo de referencia entra con costo estimado en cero, como cualquier ajuste por conteo (fase 4); conviene registrar las compras o el costo de referencia de esos insumos. La apertura y el aporte en especie siguen a mano, a la espera de C-5.
+**Riesgos conocidos:** un conteo de arranque de un insumo sin compras ni costo de referencia entra con costo estimado en cero, como cualquier ajuste por conteo (fase 4); conviene registrar las compras o el costo de referencia de esos insumos. La apertura quedó guiada en la fase 13.
+
+### Fase 13 — Apertura guiada
+
+**Alcance.** La apertura lleva a los libros lo que el negocio tiene al empezar: el dinero de cada caja y banco, el inventario y los equipos. Se prepara sin débitos ni créditos y, al iniciar la oficial (o reiniciar la práctica) con su fecha, se registra sola como primer comprobante (AP-1). Antes, la apertura era un asiento a mano que se borraba al pasar a la oficial.
+
+**Decisiones del dueño (2026-12-10).** Todo entra como **aporte de los socios** (310505, por porcentaje): es lo que recomienda C-5 y queda «por confirmar con la contadora». La SAS arranca **sin deudas ni cobros pendientes**; si apareciera alguno, la contadora usa «Asiento a mano».
+
+**Migración.** `20261226090000_cont_f13_apertura.sql`. **Archivos.** `src/features/contabilidad/Apertura.tsx` · `src/features/contabilidad/Configuracion.tsx` · `src/lib/apertura.ts` · `src/lib/queries/apertura.ts` · `supabase/tests/apertura.test.sql`.
+
+| CA | Dado / Cuando / Entonces | Prueba |
+|---|---|---|
+| 13.1 | Dado el dinero escrito, el inventario y los equipos anteriores al día de apertura, cuando se guarda con los porcentajes de los socios (suman 100), entonces el AP cuadra: cada cuenta con su valor, lo ya desgastado aparte y 310505 por socio, con el redondeo al último. Sin socios, con porcentajes que no suman 100 o antes del inicio, no guarda. | db:ap-01 · unit:ap-01 · ui:ap-01 |
+| 13.2 | Dada una apertura en la fecha de inicio, cuando se corrige, entonces el AP anterior se reversa y queda uno solo vigente. Dada una para un día posterior, entonces queda preparada sin comprobante y se registra como AP-1 al reiniciar o iniciar con esa fecha. | db:ap-02 |
+| 13.3 | Dada la lista de arranque, cuando hay apertura para la fecha, entonces el punto se marca solo; la apertura no cuenta como asiento a mano ni se reversa a mano. Solo edita quien tiene permiso de contabilidad; la contadora la lee. | db:ap-03 · ui:ap-01 |
+
+**Estado: ejecutada el 2026-12-10** (CA 13.1 a 13.3). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde.
+
+**Riesgos conocidos:** el inventario sin costo entra en $0 (la pantalla lo avisa); la depreciación de los equipos anteriores no se duplica, porque el cierre reparte lo pendiente en la vida que les queda y la apertura acredita solo lo ya desgastado.
 
 ## 8. Matriz de cumplimiento
 
@@ -1105,7 +1123,7 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 | C-2 (T1) | ¿La energía de producción es gasto o costo indirecto? | En Grupo 2, costo indirecto (13.8-13.9); en Grupo 3 es su decisión. Queda como "gasto" (lo dicho en la reunión) hasta que decida | Fase 4 (parámetro) |
 | C-3 | ¿Aprueba PEPS por capas (D6)? | Sí: válido en ambos marcos y es lo que responde a R7 | Fase 4 |
 | C-4 | ¿Régimen ordinario o SIMPLE? | Decidir antes de inscribir el RUT: en SIMPLE no se practica retención (T-13) y cambia el ICA | Fase 3 (configuración) |
-| C-5 | ¿Cómo entran a la SAS el inventario y los equipos del negocio informal, y a qué valor? | Aporte en especie con inventario valorado, soportado en facturas cuando existan | Fase 1 (apertura) |
+| C-5 | ¿Cómo entran a la SAS el inventario y los equipos del negocio informal, y a qué valor? | Aporte en especie con inventario valorado, soportado en facturas cuando existan. **Fase 13: así quedó la apertura guiada (310505 por socio), por confirmar.** | Fase 1 (apertura) |
 | C-6 | Vidas útiles y monto mínimo para tratar una compra como activo | Línea recta; valores a su criterio | Fase 7 |
 | C-7 | Merma normal y anormal; tope fiscal del 3 % (T-18) | Normal al costo de ventas, anormal al gasto, con acta | Fase 4 |
 | C-8 | Tasa de absorción de indirectos y tratamiento de la diferencia en servicios de terceros | Tasa por unidad revisada cada trimestre; diferencia al costo de ventas en el cierre | Fase 4 |
@@ -1135,7 +1153,7 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 ## Verificación de cierre
 
 - **¿Todos los R están en la matriz?** Sí: R1 a R24 y T1 tienen fase y prueba en §8. R23 tiene además una prueba condicional.
-- **¿Cada fase tiene criterios verificables?** Sí: las 12 fases tienen criterios Dado/Cuando/Entonces con identificador de prueba y requisito asociado.
+- **¿Cada fase tiene criterios verificables?** Sí: las 13 fases tienen criterios Dado/Cuando/Entonces con identificador de prueba y requisito asociado.
 - **¿Queda alguna afirmación normativa sin fuente leída?** Sí, estas quedan para confirmar con la asesora o la contadora:
   1. Que el helado vendido por el fabricante esté gravado con IVA al 19 % es una inferencia; no hay norma que lo diga expresamente (T-1).
   2. Fecha exacta desde la que volvieron a regir las bases de 10 y 2 UVT, y que no exista sentencia de fondo (T-7).

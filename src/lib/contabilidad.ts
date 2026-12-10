@@ -267,6 +267,7 @@ export function nombreOrigen(tabla: string | null, id: number | null): string {
   if (tabla === 'cierres_anuales') return 'Cierre del año'
   if (tabla === 'provisiones_renta') return 'Cierre del año · provisión de renta'
   if (tabla === 'extracto_clasificaciones') return 'Conciliación bancaria'
+  if (tabla === 'aperturas') return 'Apertura de la empresa'
   return `${tabla} #${id}`
 }
 
@@ -282,6 +283,7 @@ export function rutaOrigen(tabla: string | null, id: number | null): string | nu
   if (tabla === 'inventario_regularizaciones') return '/contabilidad?vista=libros&libro=inventario'
   if (tabla === 'depreciaciones_mes' || tabla === 'cierres_anuales' || tabla === 'provisiones_renta') return '/contabilidad?vista=cierre'
   if (tabla === 'extracto_clasificaciones') return '/contabilidad?vista=conciliacion'
+  if (tabla === 'aperturas') return '/contabilidad?vista=configuracion'
   return null
 }
 
