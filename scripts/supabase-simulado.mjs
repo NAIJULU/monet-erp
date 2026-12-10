@@ -50,6 +50,39 @@ const CUENTAS = [
   ['236525', 'Retención en la fuente por servicios', 'credito', true], ['236540', 'Retención en la fuente por compras', 'credito', true],
   ['240810', 'IVA descontable', 'debito'], ['531520', 'Impuestos asumidos', 'debito'],
   ['240805', 'IVA generado', 'credito'], ['249505', 'Impuesto a ultraprocesados por pagar', 'credito'],
+  // Cierre, depreciación y renta (fase 7)
+  ['159205', 'Depreciación acumulada de maquinaria y equipo', 'credito'], ['516005', 'Depreciación de equipos de administración', 'debito'],
+  ['730510', 'Depreciación de equipos de planta', 'debito'], ['240405', 'Impuesto de renta por pagar', 'credito'],
+  ['360505', 'Utilidad del ejercicio', 'credito'], ['361005', 'Pérdida del ejercicio', 'debito'],
+  ['370505', 'Utilidades acumuladas', 'credito'], ['371005', 'Pérdidas acumuladas', 'debito'],
+  ['540505', 'Impuesto de renta y complementarios', 'debito'],
+]
+// Renglones de los estados financieros: los mismos de la migración de la fase 7.
+const RUBROS_EF = [
+  ['efectivo', 'situacion', 'activo_corriente', 'Efectivo y equivalentes', 10, 'efectivo', ['11'], null],
+  ['deudores', 'situacion', 'activo_corriente', 'Cuentas por cobrar a clientes', 20, 'operacion', ['1305'], null],
+  ['anticipos_activo', 'situacion', 'activo_corriente', 'Anticipos e impuestos a favor', 30, 'operacion', ['1330', '1355'], null],
+  ['inventarios', 'situacion', 'activo_corriente', 'Inventarios', 40, 'operacion', ['14'], null],
+  ['otros_activos', 'situacion', 'activo_corriente', 'Otros activos (sin clasificar)', 50, 'operacion', [], 1],
+  ['equipos', 'situacion', 'activo_no_corriente', 'Propiedades, planta y equipo', 60, 'inversion', ['15'], null],
+  ['depreciacion_acumulada', 'situacion', 'activo_no_corriente', 'Depreciación acumulada', 70, 'depreciacion', ['1592'], null],
+  ['proveedores', 'situacion', 'pasivo_corriente', 'Proveedores y cuentas por pagar', 110, 'operacion', ['22', '23'], null],
+  ['impuestos_por_pagar', 'situacion', 'pasivo_corriente', 'Impuestos por pagar', 120, 'operacion', ['24', '2365', '2367', '2368'], null],
+  ['obligaciones_laborales', 'situacion', 'pasivo_corriente', 'Obligaciones laborales', 130, 'operacion', ['25'], null],
+  ['anticipos_clientes', 'situacion', 'pasivo_corriente', 'Anticipos de clientes', 140, 'operacion', ['28'], null],
+  ['otros_pasivos', 'situacion', 'pasivo_corriente', 'Otros pasivos (sin clasificar)', 150, 'operacion', [], 2],
+  ['obligaciones_financieras', 'situacion', 'pasivo_no_corriente', 'Obligaciones financieras', 160, 'financiacion', ['21'], null],
+  ['capital', 'situacion', 'patrimonio', 'Capital', 210, 'financiacion', ['31'], null],
+  ['otro_patrimonio', 'situacion', 'patrimonio', 'Otro patrimonio (sin clasificar)', 220, 'financiacion', [], 3],
+  ['resultados_acumulados', 'situacion', 'patrimonio', 'Resultados acumulados', 230, 'resultado', ['36', '37'], null],
+  ['ingresos_ordinarios', 'resultados', 'ingresos', 'Ingresos de actividades ordinarias', 310, null, ['41'], null],
+  ['costo_ventas', 'resultados', 'costos', 'Costo de ventas', 320, null, ['6'], 6],
+  ['costos_produccion', 'resultados', 'costos', 'Costos de producción sin asignar', 330, null, ['7'], 7],
+  ['gastos_administracion', 'resultados', 'gastos', 'Gastos de administración', 340, null, ['51'], null],
+  ['gastos_ventas', 'resultados', 'gastos', 'Gastos de ventas', 350, null, ['52'], null],
+  ['otros_ingresos', 'resultados', 'otros', 'Otros ingresos', 360, null, ['42'], 4],
+  ['otros_gastos', 'resultados', 'otros', 'Otros gastos', 370, null, ['53'], 5],
+  ['impuesto_renta', 'resultados', 'impuestos', 'Impuesto de renta', 380, null, ['54'], null],
 ]
 // Lo que la operadora responde del proveedor; nulo = no se sabe.
 const SIN_DATOS_TRIBUTARIOS = { tipo_persona: null, regimen: null, declarante: null, responsable_iva: null, facturador_electronico: null, rut_path: null, rut_fecha: null }
@@ -65,7 +98,7 @@ const USO_DE_CATEGORIA = { 'Ventas a mayoristas': 'cobro_pedido', 'Ventas en fer
 function datosIniciales() {
   const cuentas_contables = CUENTAS.map(([codigo, nombre, naturaleza, exige_tercero = false], i) => ({
     id: i + 1, codigo, nombre, clase: Number(codigo[0]), naturaleza, exige_tercero, activo: true,
-    acepta_movimiento: codigo.length > 1, cuenta_padre_id: codigo.length > 1 ? Number(codigo[0]) : null, suma_ica: null,
+    acepta_movimiento: codigo.length > 1, cuenta_padre_id: codigo.length > 1 ? Number(codigo[0]) : null, suma_ica: null, rubro_ef_id: null,
   }))
   const idCuenta = (codigo) => cuentas_contables.find((c) => c.codigo === codigo)?.id ?? null
   const regla = (id, evento, orden, lado, origen_cuenta, codigo = null, con_tercero = false, importe = 'total') => ({
@@ -175,9 +208,9 @@ function datosIniciales() {
       { id: 2, nombre: 'Banco', tipo: 'banco', cuenta_id: idCuenta('111005'), orden: 20, activo: true },
     ],
     ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, fondo_caja: 0,
-      cuenta_inventario_insumos_id: idCuenta('140505'), cuenta_inventario_empaques_id: idCuenta('145505'), cuenta_inventario_productos_id: idCuenta('143005'), cuenta_activos_id: idCuenta('152005') }],
+      cuenta_inventario_insumos_id: idCuenta('140505'), cuenta_inventario_empaques_id: idCuenta('145505'), cuenta_inventario_productos_id: idCuenta('143005'), cuenta_activos_id: idCuenta('152005'), marco_contable: 'por_definir' }],
     periodos_contables: [],
-    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO', 'PR', 'IN'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
+    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO', 'PR', 'IN', 'DP', 'CI'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
     eventos_contables: [
       ['gasto', 'Gasto', 'Un gasto registrado en Finanzas.', 'CE'], ['ingreso', 'Otro ingreso', 'Un ingreso que no es venta.', 'RC'],
       ['cobro_pedido', 'Pago de un pedido', 'El cliente paga lo que debía.', 'RC'], ['aporte_capital', 'Aporte de capital', 'Un socio pone plata en la empresa.', 'RC'],
@@ -194,6 +227,9 @@ function datosIniciales() {
       ['faltante_inventario', 'Faltante de inventario', 'Al contar hay menos de lo que decía el inventario.', 'IN'],
       ['sobrante_inventario', 'Sobrante de inventario', 'Al contar hay más de lo que decía el inventario, o entra algo sin compra.', 'IN'],
       ['ajuste_costo_inventario', 'Ajuste de costo de inventario', 'Diferencia entre un costo estimado y el real.', 'IN'],
+      ['depreciacion', 'Depreciación de equipos', 'El desgaste de los equipos en un mes. Se registra al cerrar el mes.', 'DP'],
+      ['provision_renta', 'Provisión de renta', 'El impuesto de renta estimado del año.', 'CI'],
+      ['cierre_anual', 'Cierre del año', 'Las cuentas de resultado quedan en cero y el resultado pasa al patrimonio.', 'CI'],
     ].map(([codigo, nombre, descripcion, tipo_comprobante], i) => ({ codigo, nombre, descripcion, tipo_comprobante, orden: (i + 1) * 10 })),
     reglas_contables: [
       regla(1, 'gasto', 10, 'debito', 'categoria'), regla(2, 'gasto', 20, 'credito', 'tesoreria'),
@@ -224,6 +260,13 @@ function datosIniciales() {
       regla(47, 'produccion', 60, 'credito', 'cuenta_del_item', null, false, 'indirecto'),
       // Impuestos de la venta (fase 6)
       regla(48, 'venta_feria', 30, 'credito', 'cuenta_del_item', null, false, 'impuesto_venta'),
+      // Cierre, depreciación y renta (fase 7)
+      regla(49, 'depreciacion', 10, 'debito', 'fija', '730510', false, 'planta'), regla(50, 'depreciacion', 20, 'debito', 'fija', '516005', false, 'administracion'),
+      regla(51, 'depreciacion', 30, 'credito', 'fija', '159205'),
+      regla(52, 'provision_renta', 10, 'debito', 'fija', '540505'), regla(53, 'provision_renta', 20, 'credito', 'fija', '240405'),
+      regla(54, 'cierre_anual', 10, 'credito', 'fija', '360505', false, 'utilidad'), regla(55, 'cierre_anual', 20, 'debito', 'fija', '361005', false, 'perdida'),
+      regla(56, 'cierre_anual', 30, 'credito', 'fija', '370505', false, 'utilidades_acumuladas'),
+      regla(57, 'cierre_anual', 40, 'debito', 'fija', '371005', false, 'perdidas_acumuladas'),
     ],
     traslados_tesoreria: [],
     arqueos_caja: [],
@@ -232,7 +275,8 @@ function datosIniciales() {
     compra_lineas: [],
     compra_pagos: [],
     // --- Impuestos (fase 3b): cifras sembradas "por confirmar" ---
-    ajustes_tributarios: [{ id: 1, regimen_empresa: 'por_definir', iva_descontable: 'por_definir', rut_vigencia_meses: 12, tope_efectivo_uvt: 100 }],
+    ajustes_tributarios: [{ id: 1, regimen_empresa: 'por_definir', iva_descontable: 'por_definir', rut_vigencia_meses: 12, tope_efectivo_uvt: 100,
+      tarifa_renta: 35, tarifa_renta_confirmada: false }],
     // En la base se siembra la de 2026; aquí, la del año en curso para que las pruebas no dependan de la fecha.
     uvt: [{ anio: new Date().getFullYear(), valor: 52374, confirmado: false }],
     tarifas_retencion: [
@@ -252,6 +296,13 @@ function datosIniciales() {
       { id: 2, municipio: 'Medellín', departamento: 'Antioquia', base: 'cero', tarifa_por_mil: null, confirmado: false, activo: true, nota: null },
     ],
     activos_fijos: [],
+    // --- Cierre, depreciación y estados financieros (fase 7) ---
+    rubros_ef: RUBROS_EF.map(([codigo, estado, seccion, nombre, orden, actividad, prefijos, clase_defecto], i) => ({
+      id: i + 1, codigo, estado, seccion, nombre, orden, actividad, prefijos, clase_defecto })),
+    depreciaciones_mes: [],
+    depreciacion_activos: [],
+    cierres_anuales: [],
+    provisiones_renta: [],
     comprobantes: [],
     comprobante_lineas: [],
     cola_contable: [],
@@ -369,11 +420,13 @@ export async function simularSupabase(contexto) {
   const veContabilidad = () => puede('contabilidad') || (perfilActual().activo && perfilActual().rol === 'contador')
   const cuentaPorCodigo = (codigo) => db.cuentas_contables.find((c) => c.codigo === codigo)
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+  // Igual que monet.asiento_de_cierre: solo el cierre del año asienta en un mes cerrado.
+  let asientoDeCierre = false
   // Igual que privado.asentar: periodo abierto, consecutivo por tipo y líneas.
   function asentar(tipo, fecha, descripcion, lineas, extra = {}) {
     const [anio, mes] = fecha.split('-').map(Number)
     let periodo = db.periodos_contables.find((x) => x.anio === anio && x.mes === mes)
-    if (periodo?.estado === 'cerrado') throw new Error(`El mes de ${MESES[mes - 1]} de ${anio} está cerrado.`)
+    if (periodo?.estado === 'cerrado' && !asientoDeCierre) throw new Error(`El mes de ${MESES[mes - 1]} de ${anio} está cerrado.`)
     const debitos = lineas.reduce((t, l) => t + (l.debito ?? 0), 0)
     const creditos = lineas.reduce((t, l) => t + (l.credito ?? 0), 0)
     // En centavos: los impuestos de la venta traen decimales.
@@ -631,6 +684,217 @@ export async function simularSupabase(contexto) {
     const lineas = db.comprobante_lineas.filter((l) => l.comprobante_id === c.id)
       .map((l) => ({ cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, debito: l.credito, credito: l.debito }))
     asentar(c.tipo, c.fecha, `Reversa de ${c.tipo}-${c.numero}`, lineas, { reversa_de: c.id, origen_tabla: tabla, origen_id: id, evento: c.evento })
+  }
+
+  // --- Cierre, depreciación y estados financieros (fase 7) ------------------
+  const finDeMes = (anio, mes) => new Date(Date.UTC(anio, mes, 0)).toISOString().slice(0, 10)
+  const pendientesDeCola = () => db.cola_contable.filter((i) => ['pendiente', 'error'].includes(i.estado)).length
+  const cierreVigente = (anio) => db.cierres_anuales.find((c) => c.anio === anio && c.estado === 'vigente')
+  const depreciadoDe = (activoId) => db.depreciacion_activos.filter((d) => d.activo_id === activoId &&
+    db.depreciaciones_mes.find((m) => m.id === d.depreciacion_id)?.estado === 'vigente')
+  const cuentaDeRegla = (evento, importe) => db.reglas_contables.find((r) => r.evento === evento && r.importe === importe && r.activo)?.cuenta_id
+  // Igual que privado.calcular_depreciacion: lo que falta entre los meses de vida que quedan.
+  function calcularDepreciacion(anio, mes) {
+    return db.activos_fijos.filter((f) => f.estado === 'activo' && f.vida_util_meses != null && f.uso != null).map((f) => {
+      const inicio = f.inicio_depreciacion ?? f.fecha_compra
+      const pendiente = r2(f.costo - f.valor_residual - f.depreciacion_inicial - depreciadoDe(f.id).reduce((t, d) => t + d.valor, 0))
+      const restantes = f.vida_util_meses - (anio * 12 + mes - (Number(inicio.slice(0, 4)) * 12 + Number(inicio.slice(5, 7))))
+      return { id: f.id, descripcion: f.descripcion, uso: f.uso, inicio, pendiente, valor: restantes <= 1 ? pendiente : Math.min(pendiente, r2(pendiente / restantes)) }
+    }).filter((q) => q.pendiente > 0 && q.inicio <= finDeMes(anio, mes))
+  }
+  function depreciarMes(anio, mes) {
+    if (db.depreciaciones_mes.some((d) => d.anio === anio && d.mes === mes && d.estado === 'vigente')) return 0
+    const cuotas = calcularDepreciacion(anio, mes)
+    const total = r2(cuotas.reduce((t, c) => t + c.valor, 0))
+    if (total === 0) return 0
+    const dep = { id: sigId('depreciaciones_mes'), anio, mes, total, estado: 'vigente', creado_en: ahora() }
+    db.depreciaciones_mes.push(dep)
+    cuotas.forEach((c) => db.depreciacion_activos.push({ id: sigId('depreciacion_activos'), depreciacion_id: dep.id, activo_id: c.id, valor: c.valor }))
+    asentar('DP', finDeMes(anio, mes), `Depreciación de ${MESES[mes - 1]} de ${anio}`, [
+      ...cuotas.map((c) => ({ cuenta_id: cuentaDeRegla('depreciacion', c.uso), debito: c.valor, detalle: c.descripcion })),
+      { cuenta_id: cuentaDeRegla('depreciacion', 'total'), credito: total },
+    ], { evento: 'depreciacion', origen_tabla: 'depreciaciones_mes', origen_id: dep.id })
+    return total
+  }
+  // Igual que privado.revision_cierre.
+  function revisionCierre(anio, mes) {
+    const estado = db.periodos_contables.find((x) => x.anio === anio && x.mes === mes)?.estado ?? 'sin_movimientos'
+    const vigente = db.depreciaciones_mes.find((d) => d.anio === anio && d.mes === mes && d.estado === 'vigente')
+    const equipos = estado === 'cerrado'
+      ? db.depreciacion_activos.filter((d) => d.depreciacion_id === vigente?.id).map((d) => {
+          const f = db.activos_fijos.find((x) => x.id === d.activo_id)
+          return { id: f.id, descripcion: f.descripcion, uso: f.uso, valor: d.valor }
+        })
+      : calcularDepreciacion(anio, mes).map((c) => ({ id: c.id, descripcion: c.descripcion, uso: c.uso, valor: c.valor }))
+    return { anio, mes, estado, mes_en_curso: finDeMes(anio, mes) >= hoy(), por_contabilizar: pendientesDeCola(),
+      anteriores_abiertos: db.periodos_contables.filter((x) => x.estado === 'abierto' && (x.anio < anio || (x.anio === anio && x.mes < mes))).length,
+      anio_cerrado: !!cierreVigente(anio), depreciacion: { total: r2(equipos.reduce((t, e) => t + e.valor, 0)), equipos },
+      equipos_sin_datos: db.activos_fijos.filter((f) => f.estado === 'activo' && f.vida_util_meses == null && f.fecha_compra <= finDeMes(anio, mes))
+        .map((f) => ({ id: f.id, descripcion: f.descripcion })) }
+  }
+  // Igual que privado.rubros_de_cuentas: a mano, o cajas y bancos a efectivo, o el prefijo más largo, o el renglón de la clase.
+  function rubroDeCuenta(c) {
+    if (c.rubro_ef_id != null) return c.rubro_ef_id
+    if (db.cuentas_tesoreria.some((t) => t.cuenta_id === c.id)) return db.rubros_ef.find((r) => r.codigo === 'efectivo').id
+    const porPrefijo = db.rubros_ef.flatMap((r) => r.prefijos.map((prefijo) => ({ r, prefijo })))
+      .filter(({ r, prefijo }) => c.codigo.startsWith(prefijo) && (r.estado === 'situacion') === (c.clase <= 3))
+      .sort((a, b) => b.prefijo.length - a.prefijo.length || a.r.orden - b.r.orden)[0]
+    return porPrefijo?.r.id ?? db.rubros_ef.find((r) => r.clase_defecto === c.clase)?.id ?? null
+  }
+  // Igual que privado.ef_periodo: los estados de un periodo, desde los libros.
+  function efPeriodo(desde, hasta) {
+    const fechaDe = new Map(db.comprobantes.map((k) => [k.id, k]))
+    const porCuenta = new Map()
+    for (const l of db.comprobante_lineas) {
+      const k = fechaDe.get(l.comprobante_id)
+      if (!k || k.fecha > hasta) continue
+      const x = porCuenta.get(l.cuenta_id) ?? { final: 0, inicial: 0, resultado: 0 }
+      const saldo = (l.debito ?? 0) - (l.credito ?? 0)
+      x.final += saldo
+      if (k.fecha < desde || k.tipo === 'AP') x.inicial += saldo
+      if (k.fecha >= desde && k.evento !== 'cierre_anual') x.resultado -= saldo
+      porCuenta.set(l.cuenta_id, x)
+    }
+    const cuentas = db.cuentas_contables.filter((c) => c.acepta_movimiento && porCuenta.has(c.id)).map((c) => {
+      const x = porCuenta.get(c.id)
+      return { codigo: c.codigo, nombre: c.nombre, clase: c.clase, rubro: db.rubros_ef.find((r) => r.id === rubroDeCuenta(c)),
+        final: r2(x.final), inicial: r2(x.inicial), resultado: r2(x.resultado) }
+    }).filter((x) => x.rubro && (x.final !== 0 || x.inicial !== 0 || x.resultado !== 0)).sort((a, b) => a.codigo.localeCompare(b.codigo))
+    const suma = (lista, campo) => r2(lista.reduce((t, x) => t + x[campo], 0))
+    const deResultado = cuentas.filter((x) => x.clase >= 4)
+    const resultado = suma(deResultado, 'resultado')
+    const enPatrimonio = cuentas.filter((x) => x.rubro.actividad === 'resultado')
+    const resIni = r2(-suma(enPatrimonio, 'inicial') - suma(deResultado, 'inicial'))
+    const resFin = r2(-suma(enPatrimonio, 'final') - suma(deResultado, 'final'))
+    const signo = (r) => (r.seccion.startsWith('activo') ? 1 : -1)
+    const delRubro = (r) => cuentas.filter((x) => x.rubro.id === r.id)
+    const porOrden = (a, b) => a.orden - b.orden
+
+    const situacion = [
+      ...db.rubros_ef.filter((r) => r.estado === 'situacion').map((r) => ({
+        codigo: r.codigo, seccion: r.seccion, nombre: r.nombre, orden: r.orden, sin_clasificar: r.clase_defecto != null,
+        valor: r.actividad === 'resultado' ? r2(resFin - resultado) : r2(suma(delRubro(r), 'final') * signo(r)),
+        cuentas: r.actividad === 'resultado' ? []
+          : delRubro(r).filter((x) => x.final !== 0).map((x) => ({ codigo: x.codigo, nombre: x.nombre, valor: r2(x.final * signo(r)) })),
+      })),
+      { codigo: 'resultado_periodo', seccion: 'patrimonio', nombre: 'Resultado del periodo', orden: 240, sin_clasificar: false, valor: resultado, cuentas: [] },
+    ].filter((f) => f.valor !== 0 || ['resultado_periodo', 'resultados_acumulados'].includes(f.codigo)).sort(porOrden)
+    const deSeccion = (filas, inicio) => r2(filas.filter((f) => f.seccion.startsWith(inicio)).reduce((t, f) => t + f.valor, 0))
+    const [activo, pasivo, patrimonio] = ['activo', 'pasivo', 'patrimonio'].map((s) => deSeccion(situacion, s))
+
+    const resultados = db.rubros_ef.filter((r) => r.estado === 'resultados').map((r) => ({
+      codigo: r.codigo, seccion: r.seccion, nombre: r.nombre, orden: r.orden, sin_clasificar: [4, 5].includes(r.clase_defecto),
+      valor: suma(delRubro(r), 'resultado'),
+      cuentas: delRubro(r).filter((x) => x.resultado !== 0).map((x) => ({ codigo: x.codigo, nombre: x.nombre, valor: x.resultado })),
+    })).filter((f) => f.valor !== 0).sort(porOrden)
+    const de = (...secciones) => r2(resultados.filter((f) => secciones.includes(f.seccion)).reduce((t, f) => t + f.valor, 0))
+
+    const filasPatrimonio = [
+      ...db.rubros_ef.filter((r) => r.seccion === 'patrimonio' && r.actividad !== 'resultado' && delRubro(r).length > 0).map((r) => ({
+        codigo: r.codigo, nombre: r.nombre, orden: r.orden, inicial: r2(-suma(delRubro(r), 'inicial')),
+        movimiento: r2(-suma(delRubro(r), 'final') + suma(delRubro(r), 'inicial')), final: r2(-suma(delRubro(r), 'final')) })),
+      { codigo: 'resultados_acumulados', nombre: 'Resultados acumulados', orden: 230, inicial: resIni, movimiento: r2(resFin - resultado - resIni), final: r2(resFin - resultado) },
+      { codigo: 'resultado_periodo', nombre: 'Resultado del periodo', orden: 240, inicial: 0, movimiento: resultado, final: resultado },
+    ].filter((f) => f.inicial !== 0 || f.movimiento !== 0 || f.final !== 0 || f.codigo === 'resultado_periodo').sort(porOrden)
+
+    const efectivo = cuentas.filter((x) => x.rubro.actividad === 'efectivo')
+    const variaciones = db.rubros_ef.filter((r) => ['depreciacion', 'operacion', 'inversion', 'financiacion'].includes(r.actividad) && delRubro(r).length > 0)
+      .map((r) => ({ codigo: r.codigo, actividad: r.actividad, orden: r.orden, nombre: r.actividad === 'depreciacion' ? 'Depreciación' : r.nombre,
+        valor: r2(-(suma(delRubro(r), 'final') - suma(delRubro(r), 'inicial'))) }))
+      .filter((f) => f.valor !== 0).sort(porOrden)
+    const deActividad = (...a) => variaciones.filter((f) => a.includes(f.actividad)).map(({ codigo, nombre, valor }) => ({ codigo, nombre, valor }))
+    const operacion = [{ codigo: 'resultado_periodo', nombre: 'Resultado del periodo', valor: resultado }, ...deActividad('depreciacion', 'operacion')]
+    const inversion = deActividad('inversion')
+    const financiacion = deActividad('financiacion')
+    const otros = r2(resFin - resultado - resIni)
+    if (otros !== 0) financiacion.push({ codigo: 'resultados_acumulados', nombre: 'Otros movimientos de los resultados acumulados', valor: otros })
+    const total = (filas, campo = 'valor') => r2(filas.reduce((t, f) => t + f[campo], 0))
+    const variacion = r2(suma(efectivo, 'final') - suma(efectivo, 'inicial'))
+
+    return {
+      desde, hasta,
+      situacion: { filas: situacion, activo, pasivo, patrimonio, cuadra: activo === r2(pasivo + patrimonio) },
+      resultados: { filas: resultados, ingresos: de('ingresos'), costos: de('costos'), utilidad_bruta: de('ingresos', 'costos'), gastos: de('gastos'),
+        utilidad_operacional: de('ingresos', 'costos', 'gastos'), otros: de('otros'), antes_de_impuestos: de('ingresos', 'costos', 'gastos', 'otros'),
+        impuestos: de('impuestos'), resultado: total(resultados) },
+      patrimonio: { filas: filasPatrimonio, inicial: total(filasPatrimonio, 'inicial'), movimiento: total(filasPatrimonio, 'movimiento'), final: total(filasPatrimonio, 'final') },
+      flujo: { operacion, inversion, financiacion, total_operacion: total(operacion), total_inversion: total(inversion), total_financiacion: total(financiacion),
+        efectivo_inicial: suma(efectivo, 'inicial'), efectivo_final: suma(efectivo, 'final'), variacion,
+        concilia: variacion === r2(total(operacion) + total(inversion) + total(financiacion)) },
+    }
+  }
+  // Igual que privado.informe_estados_financieros.
+  function informeEstados(anio, mes) {
+    const a = db.ajustes_contables[0]
+    const anterior = finDeMes(anio - 1, mes) >= a.fecha_inicio_contable ? efPeriodo(`${anio - 1}-01-01`, finDeMes(anio - 1, mes)) : null
+    const conMovimiento = new Set(db.comprobante_lineas.map((l) => l.cuenta_id))
+    const sinRenglon = db.rubros_ef.filter((r) => ['otros_activos', 'otros_pasivos', 'otro_patrimonio'].includes(r.codigo)).map((r) => r.id)
+    return { anio, mes, marco: a.marco_contable, estado_contabilidad: a.estado, fecha_inicio: a.fecha_inicio_contable, anio_cerrado: !!cierreVigente(anio),
+      actual: efPeriodo(`${anio}-01-01`, finDeMes(anio, mes)), anterior,
+      nota_anterior: anterior ? null : 'Primer año de la contabilidad: no hay cifras del año anterior para comparar.',
+      sin_clasificar: db.cuentas_contables.filter((c) => c.acepta_movimiento && conMovimiento.has(c.id) && sinRenglon.includes(rubroDeCuenta(c))).length,
+      notas: { formula_costo: 'peps', metodo_depreciacion: 'linea_recta',
+        equipos: db.activos_fijos.filter((f) => f.estado === 'activo').sort((x, y) => x.id - y.id)
+          .map((f) => ({ descripcion: f.descripcion, costo: f.costo, vida_util_meses: f.vida_util_meses, uso: f.uso, valor_residual: f.valor_residual })) } }
+  }
+  // Igual que privado.revision_anio.
+  function revisionAnio(anio) {
+    const ef = efPeriodo(`${anio}-01-01`, `${anio}-12-31`).resultados
+    const t = db.ajustes_tributarios[0]
+    const cierre = cierreVigente(anio)
+    const provision = db.provisiones_renta.find((x) => x.anio === anio && x.estado === 'vigente')
+    const sinCerrar = db.periodos_contables.filter((x) => x.anio < anio && !cierreVigente(x.anio)).map((x) => x.anio)
+    return { anio, terminado: `${anio}-12-31` < hoy(), cerrado: !!cierre, cerrado_en: cierre?.cerrado_en ?? null,
+      meses_abiertos: db.periodos_contables.filter((x) => x.estado === 'abierto' && x.anio <= anio).length, por_contabilizar: pendientesDeCola(),
+      anio_anterior_abierto: sinCerrar.length ? Math.min(...sinCerrar) : null,
+      posterior_cerrado: db.cierres_anuales.some((c) => c.anio > anio && c.estado === 'vigente') || db.periodos_contables.some((x) => x.anio > anio && x.estado === 'cerrado'),
+      antes_de_impuestos: ef.antes_de_impuestos, impuestos: r2(-ef.impuestos), resultado: ef.resultado,
+      regimen_empresa: t.regimen_empresa, tarifa_renta: t.tarifa_renta, tarifa_renta_confirmada: t.tarifa_renta_confirmada,
+      provision: provision ? { id: provision.id, base: provision.base, tarifa: provision.tarifa, valor: provision.valor } : null, cuentas_inactivas: [] }
+  }
+  // Una versión corta de privado.cerrar_anio: las cuentas de resultado quedan en cero contra el resultado del ejercicio.
+  function cerrarAnio(anio) {
+    if (cierreVigente(anio)) return
+    const r = revisionAnio(anio)
+    if (!r.terminado) throw new Error(`El año ${anio} todavía no termina.`)
+    if (r.por_contabilizar > 0) throw new Error('Hay registros por contabilizar. Resuélvelos antes de cerrar el año.')
+    if (r.meses_abiertos > 0) throw new Error(`Cierra primero todos los meses hasta diciembre de ${anio}.`)
+    if (r.anio_anterior_abierto !== null) throw new Error(`Cierra primero el año ${r.anio_anterior_abierto}.`)
+    if (!db.periodos_contables.some((x) => x.anio === anio)) throw new Error('Ese año no tiene movimientos.')
+    const fin = `${anio}-12-31`
+    const saldos = new Map()
+    for (const l of db.comprobante_lineas) {
+      const k = db.comprobantes.find((x) => x.id === l.comprobante_id)
+      const c = db.cuentas_contables.find((x) => x.id === l.cuenta_id)
+      if (k.fecha <= fin && c.clase >= 4) saldos.set(c.id, r2((saldos.get(c.id) ?? 0) + (l.debito ?? 0) - (l.credito ?? 0)))
+    }
+    const lineas = [...saldos].filter(([, v]) => v !== 0).map(([cuenta_id, v]) => (v > 0 ? { cuenta_id, credito: v } : { cuenta_id, debito: -v }))
+    const resultado = r2(-[...saldos.values()].reduce((t, v) => t + v, 0))
+    if (resultado > 0) lineas.push({ cuenta_id: cuentaDeRegla('cierre_anual', 'utilidad'), credito: resultado })
+    if (resultado < 0) lineas.push({ cuenta_id: cuentaDeRegla('cierre_anual', 'perdida'), debito: -resultado })
+    const cierre = { id: sigId('cierres_anuales'), anio, resultado, estado: 'vigente', cerrado_en: ahora(), reabierto_en: null }
+    db.cierres_anuales.push(cierre)
+    for (let mes = 1; mes <= 12; mes++) {
+      if (!db.periodos_contables.some((x) => x.anio === anio && x.mes === mes)) {
+        db.periodos_contables.push({ id: sigId('periodos_contables'), anio, mes, estado: 'cerrado', cerrado_en: ahora() })
+      }
+    }
+    if (lineas.length >= 2) {
+      asientoDeCierre = true
+      try {
+        asentar('CI', fin, `Cierre del año ${anio}`, lineas, { evento: 'cierre_anual', origen_tabla: 'cierres_anuales', origen_id: cierre.id })
+      } finally {
+        asientoDeCierre = false
+      }
+    }
+  }
+  function reversarDeCierre(tabla, id) {
+    asientoDeCierre = true
+    try {
+      reversarOrigen(tabla, id)
+    } finally {
+      asientoDeCierre = false
+    }
   }
 
   // --- Compras (fase 3a) ---------------------------------------------------
@@ -1360,6 +1624,9 @@ export async function simularSupabase(contexto) {
     if (tabla === 'uvt') return veCompras() ? [...filas].sort((a, b) => b.anio - a.anio) : []
     if (['impuestos_venta', 'producto_impuestos', 'ica_municipios'].includes(tabla)) return veContabilidad() ? [...filas].sort((a, b) => a.id - b.id) : []
     if (tabla === 'activos_fijos') return veContabilidad() ? filas : []
+    if (['rubros_ef', 'depreciaciones_mes', 'depreciacion_activos', 'cierres_anuales', 'provisiones_renta'].includes(tabla)) {
+      return veContabilidad() ? [...filas].sort((a, b) => (a.orden ?? a.id) - (b.orden ?? b.id)) : []
+    }
     if (tabla === 'traslados_tesoreria') return veContabilidad() || puede('finanzas') ? filas : []
     if (tabla === 'arqueos_caja') return veContabilidad() || puede('finanzas') ? filas : puede('ferias') ? filas.filter((a) => a.evento_id !== null) : []
     if (tabla === 'cuentas_tesoreria' || tabla === 'ajustes_contables') return ['admin', 'operador', 'contador'].includes(perfilActual().rol) ? filas : []
@@ -1923,8 +2190,122 @@ export async function simularSupabase(contexto) {
           const c = db.compras.find((x) => x.id === db.compra_lineas.find((l) => l.id === f.compra_linea_id)?.compra_id)
           const k = db.cuentas_contables.find((x) => x.id === (f.cuenta_id ?? db.ajustes_contables[0].cuenta_activos_id))
           return { id: f.id, descripcion: f.descripcion, fecha_compra: f.fecha_compra, costo: f.costo, estado: f.estado, compra_id: c?.id ?? null,
-            proveedor: db.terceros.find((t) => t.id === c?.tercero_id)?.nombre ?? null, cuenta: k ? `${k.codigo} ${k.nombre}` : null }
+            proveedor: db.terceros.find((t) => t.id === c?.tercero_id)?.nombre ?? null, cuenta: k ? `${k.codigo} ${k.nombre}` : null,
+            vida_util_meses: f.vida_util_meses, uso: f.uso, valor_residual: f.valor_residual, inicio_depreciacion: f.inicio_depreciacion,
+            depreciacion_inicial: f.depreciacion_inicial, depreciado: r2(f.depreciacion_inicial + depreciadoDe(f.id).reduce((t, d) => t + d.valor, 0)),
+            meses_depreciados: depreciadoDe(f.id).length }
         }))
+      }
+      // --- Cierre, depreciación y estados financieros (fase 7) ---
+      const LECTURA_CIERRE = ['revision_cierre', 'revision_anio', 'rubros_de_cuentas', 'informe_estados_financieros']
+      if (LECTURA_CIERRE.includes(fn)) {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        if (fn === 'revision_cierre') return responder(revisionCierre(args.p_anio, args.p_mes))
+        if (fn === 'revision_anio') return responder(revisionAnio(args.p_anio))
+        if (fn === 'informe_estados_financieros') return responder(informeEstados(args.p_anio, args.p_mes ?? 12))
+        return responder(db.cuentas_contables.filter((c) => c.acepta_movimiento)
+          .map((c) => ({ cuenta_id: c.id, rubro_id: rubroDeCuenta(c), manual: c.rubro_ef_id != null })))
+      }
+      const ESCRITURA_CIERRE = ['guardar_activo', 'cerrar_anio', 'reabrir_anio', 'registrar_provision_renta', 'anular_provision_renta', 'asignar_rubro_cuenta']
+      if (ESCRITURA_CIERRE.includes(fn)) {
+        if (!puede('contabilidad')) return sinPermiso('No tienes permiso para cambiar la contabilidad.')
+        try {
+          if (fn === 'guardar_activo') {
+            const d = args.p_datos ?? {}
+            const actual = args.p_id == null ? null : db.activos_fijos.find((f) => f.id === args.p_id)
+            if (args.p_id != null && !actual) return regla('El equipo no existe.')
+            if (actual?.estado === 'anulado') return regla('Ese equipo está anulado.')
+            if (actual && d.anular) {
+              if (actual.compra_linea_id != null) return regla('Este equipo viene de una compra: se quita anulando la compra.')
+              if (depreciadoDe(actual.id).length > 0) return regla('Ese equipo ya tiene desgaste registrado. Reabre esos meses antes de quitarlo.')
+              actual.estado = 'anulado'
+              return responder(actual.id)
+            }
+            const aMano = !actual || (actual.compra_linea_id == null && depreciadoDe(actual.id).length === 0)
+            const f = {
+              descripcion: (aMano ? (d.descripcion ?? actual?.descripcion ?? '') : actual.descripcion).trim(),
+              fecha_compra: aMano ? (d.fecha_compra ?? actual?.fecha_compra ?? null) : actual.fecha_compra,
+              costo: aMano ? (d.costo ?? actual?.costo ?? null) : actual.costo,
+              vida_util_meses: 'vida_util_meses' in d ? d.vida_util_meses : (actual?.vida_util_meses ?? null),
+              uso: 'uso' in d ? (d.uso || null) : (actual?.uso ?? null),
+              valor_residual: d.valor_residual ?? actual?.valor_residual ?? 0,
+              inicio_depreciacion: 'inicio_depreciacion' in d ? d.inicio_depreciacion : (actual?.inicio_depreciacion ?? null),
+              depreciacion_inicial: d.depreciacion_inicial ?? actual?.depreciacion_inicial ?? 0,
+            }
+            if (!f.descripcion) return regla('Escribe qué equipo es.')
+            if (!f.fecha_compra) return regla('Escribe cuándo se compró.')
+            if (f.fecha_compra > hoy()) return regla('La fecha no puede ser futura.')
+            if (!(f.costo > 0)) return regla('Escribe cuánto costó.')
+            if ((f.vida_util_meses == null) !== (f.uso == null)) return regla('Escribe la vida útil y para qué se usa el equipo, o deja las dos sin llenar.')
+            if (f.vida_util_meses != null && !(f.vida_util_meses >= 1 && f.vida_util_meses <= 1200)) return regla('Escribe la vida útil en meses (por ejemplo 60).')
+            if (f.valor_residual < 0 || f.depreciacion_inicial < 0) return regla('Los valores no pueden ser negativos.')
+            if (f.valor_residual + f.depreciacion_inicial > f.costo) return regla('El valor final y lo ya desgastado no pueden pasar del costo.')
+            if (f.inicio_depreciacion && f.inicio_depreciacion < f.fecha_compra) return regla('El desgaste no puede empezar antes de la compra.')
+            if (actual) Object.assign(actual, f)
+            else db.activos_fijos.push({ id: sigId('activos_fijos'), cuenta_id: null, compra_linea_id: null, estado: 'activo', ...f })
+            return responder(actual?.id ?? db.activos_fijos.at(-1).id)
+          }
+          if (fn === 'asignar_rubro_cuenta') {
+            const c = db.cuentas_contables.find((x) => x.id === args.p_cuenta_id && x.acepta_movimiento)
+            if (!c) return regla('Elige una cuenta que reciba movimientos.')
+            const r = args.p_rubro_id == null ? null : db.rubros_ef.find((x) => x.id === args.p_rubro_id)
+            if (args.p_rubro_id != null && !r) return regla('Ese renglón no existe.')
+            if (r && (r.estado === 'situacion') !== (c.clase <= 3)) {
+              return regla('Las cuentas de activo, pasivo y patrimonio van en la situación financiera; las de ingresos, costos y gastos, en el estado de resultados.')
+            }
+            c.rubro_ef_id = args.p_rubro_id ?? null
+            return route.fulfill({ status: 204, headers: cors, body: '' })
+          }
+          if (fn === 'cerrar_anio') {
+            cerrarAnio(args.p_anio)
+            return route.fulfill({ status: 204, headers: cors, body: '' })
+          }
+          if (fn === 'reabrir_anio') {
+            if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración puede reabrir un año.')
+            const cierre = cierreVigente(args.p_anio)
+            if (!cierre) return regla('Ese año no está cerrado.')
+            if (db.periodos_contables.some((x) => x.anio > args.p_anio && x.estado === 'cerrado')) return regla('Reabre primero los meses posteriores.')
+            reversarDeCierre('cierres_anuales', cierre.id)
+            Object.assign(cierre, { estado: 'reabierto', reabierto_en: ahora() })
+            return route.fulfill({ status: 204, headers: cors, body: '' })
+          }
+          if (fn === 'registrar_provision_renta') {
+            const repetida = args.p_client_uuid && db.provisiones_renta.find((x) => x.client_uuid === args.p_client_uuid)
+            if (repetida) return responder(repetida.id)
+            const t = db.ajustes_tributarios[0]
+            const fin = `${args.p_anio}-12-31`
+            if (fin >= hoy()) return regla(`El año ${args.p_anio} todavía no termina.`)
+            if (t.regimen_empresa !== 'ordinario') return regla('Esta provisión es para el régimen ordinario de renta. Define el régimen de la empresa en Contabilidad › Configuración › Impuestos.')
+            if (t.tarifa_renta == null || !t.tarifa_renta_confirmada) return regla('Confirma primero la tarifa de renta en Contabilidad › Configuración › Impuestos.')
+            if (!(args.p_base > 0)) return regla('Escribe la utilidad sobre la que se calcula el impuesto.')
+            if (cierreVigente(args.p_anio)) return regla(`El año ${args.p_anio} ya está cerrado. Reábrelo para cambiar la provisión.`)
+            if (db.provisiones_renta.some((x) => x.anio === args.p_anio && x.estado === 'vigente')) return regla(`Ya hay una provisión de renta para ${args.p_anio}. Anúlala para registrar otra.`)
+            const valor = r2((args.p_base * t.tarifa_renta) / 100)
+            const pr = { id: sigId('provisiones_renta'), anio: args.p_anio, base: r2(args.p_base), tarifa: t.tarifa_renta, valor, estado: 'vigente',
+              client_uuid: args.p_client_uuid ?? null, creado_en: ahora() }
+            db.provisiones_renta.push(pr)
+            asientoDeCierre = true
+            try {
+              asentar('CI', fin, `Provisión de renta de ${args.p_anio}`, [
+                { cuenta_id: cuentaDeRegla('provision_renta', 'total'), debito: valor },
+                { cuenta_id: db.reglas_contables.find((r) => r.evento === 'provision_renta' && r.lado === 'credito').cuenta_id, credito: valor },
+              ], { evento: 'provision_renta', origen_tabla: 'provisiones_renta', origen_id: pr.id })
+            } finally {
+              asientoDeCierre = false
+            }
+            return responder(pr.id)
+          }
+          if (fn === 'anular_provision_renta') {
+            const pr = db.provisiones_renta.find((x) => x.id === args.p_id && x.estado === 'vigente')
+            if (!pr) return regla('Esa provisión no existe o ya está anulada.')
+            if (cierreVigente(pr.anio)) return regla(`El año ${pr.anio} ya está cerrado. Reábrelo para cambiar la provisión.`)
+            reversarDeCierre('provisiones_renta', pr.id)
+            pr.estado = 'anulada'
+            return route.fulfill({ status: 204, headers: cors, body: '' })
+          }
+        } catch (e) {
+          return regla(e.message)
+        }
       }
       // --- Impuestos de venta e ICA (fase 6) ---
       if (fn === 'impuestos_por_producto') {
@@ -2047,7 +2428,8 @@ export async function simularSupabase(contexto) {
           const d = args.p_datos ?? {}
           const a = db.ajustes_tributarios[0]
           Object.assign(a, { regimen_empresa: d.regimen_empresa ?? a.regimen_empresa, iva_descontable: d.iva_descontable ?? a.iva_descontable,
-            rut_vigencia_meses: d.rut_vigencia_meses ?? a.rut_vigencia_meses, tope_efectivo_uvt: 'tope_efectivo_uvt' in d ? d.tope_efectivo_uvt : a.tope_efectivo_uvt })
+            rut_vigencia_meses: d.rut_vigencia_meses ?? a.rut_vigencia_meses, tope_efectivo_uvt: 'tope_efectivo_uvt' in d ? d.tope_efectivo_uvt : a.tope_efectivo_uvt,
+            tarifa_renta: d.tarifa_renta ?? a.tarifa_renta, tarifa_renta_confirmada: d.tarifa_renta_confirmada ?? a.tarifa_renta_confirmada })
         }
         if (fn === 'guardar_uvt') {
           if (!(args.p_anio >= 2020 && args.p_anio <= 2100)) return regla('Escribe el año de la UVT.')
@@ -2209,7 +2591,7 @@ export async function simularSupabase(contexto) {
           if (l.destino === 'insumo') refrescarCostoReferencia(l.insumo_id)
           if (l.destino === 'activo') {
             db.activos_fijos.push({ id: sigId('activos_fijos'), descripcion: l.descripcion, fecha_compra: fecha, costo: fila.costo, cuenta_id: null,
-              compra_linea_id: fila.id, estado: 'activo' })
+              compra_linea_id: fila.id, estado: 'activo', vida_util_meses: null, uso: null, valor_residual: 0, inicio_depreciacion: null, depreciacion_inicial: 0 })
           }
         })
         encolarCompra(c)
@@ -2342,13 +2724,29 @@ export async function simularSupabase(contexto) {
             return responder(asentar(c.tipo, hoy(), `Reversa de ${c.tipo}-${c.numero}: ${args.p_motivo}`, lineas, { reversa_de: c.id }))
           }
           if (fn === 'cerrar_periodo' || fn === 'reabrir_periodo') {
-            const periodo = db.periodos_contables.find((x) => x.anio === args.p_anio && x.mes === args.p_mes)
-            if (!periodo) return regla('Ese mes no tiene movimientos.')
+            const { p_anio: anio, p_mes: mes } = args
+            let periodo = db.periodos_contables.find((x) => x.anio === anio && x.mes === mes)
+            const antes = (x) => x.anio < anio || (x.anio === anio && x.mes < mes)
             if (fn === 'reabrir_periodo') {
               if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración puede reabrir un mes.')
+              if (!periodo) return regla('Ese mes no tiene movimientos.')
+              if (cierreVigente(anio)) return regla(`El año ${anio} ya está cerrado. Reabre primero el año.`)
+              if (db.periodos_contables.some((x) => x.estado === 'cerrado' && !antes(x) && x !== periodo)) return regla('Reabre primero los meses posteriores.')
               Object.assign(periodo, { estado: 'abierto', cerrado_en: null })
+              // La depreciación de ese mes se deshace: al volver a cerrar se calcula de nuevo.
+              const dep = db.depreciaciones_mes.find((d) => d.anio === anio && d.mes === mes && d.estado === 'vigente')
+              if (dep) {
+                reversarOrigen('depreciaciones_mes', dep.id)
+                dep.estado = 'reversada'
+              }
             } else {
-              if (db.cola_contable.some((i) => i.estado !== 'contabilizado')) return regla('Hay registros por contabilizar. Resuélvelos antes de cerrar el mes.')
+              // Un mes sin movimientos se cierra solo si tiene depreciación que registrar.
+              if (!periodo && calcularDepreciacion(anio, mes).length === 0) return regla('Ese mes no tiene movimientos.')
+              if (periodo?.estado === 'cerrado') return route.fulfill({ status: 204, headers: cors, body: '' })
+              if (pendientesDeCola() > 0) return regla('Hay registros por contabilizar. Resuélvelos antes de cerrar el mes.')
+              if (db.periodos_contables.some((x) => x.estado === 'abierto' && antes(x))) return regla('Cierra primero los meses anteriores.')
+              depreciarMes(anio, mes)
+              periodo = db.periodos_contables.find((x) => x.anio === anio && x.mes === mes)
               Object.assign(periodo, { estado: 'cerrado', cerrado_en: ahora() })
             }
             return route.fulfill({ status: 204, headers: cors, body: '' })
@@ -2369,7 +2767,8 @@ export async function simularSupabase(contexto) {
           if (fn === 'reiniciar_contabilidad') {
             if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración puede reiniciar la contabilidad.')
             if (db.ajustes_contables[0].estado === 'oficial') return regla('La contabilidad ya es oficial; no se puede reiniciar.')
-            Object.assign(db, { comprobantes: [], comprobante_lineas: [], cola_contable: [], periodos_contables: [] })
+            Object.assign(db, { comprobantes: [], comprobante_lineas: [], cola_contable: [], periodos_contables: [],
+              depreciaciones_mes: [], depreciacion_activos: [], cierres_anuales: [], provisiones_renta: [] })
             db.tipos_comprobante.forEach((t) => { t.ultimo_numero = 0 })
             Object.assign(db.ajustes_contables[0], { fecha_inicio_contable: args.p_fecha, estado: args.p_oficial ? 'oficial' : 'practica' })
             reconstruirCapas()

@@ -49,7 +49,7 @@ export function useAjustesContables() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('ajustes_contables')
-        .select('estado, fecha_inicio_contable, cuenta_tesoreria_defecto_id, dias_max_efectivo, fondo_caja')
+        .select('estado, fecha_inicio_contable, cuenta_tesoreria_defecto_id, dias_max_efectivo, fondo_caja, marco_contable')
         .maybeSingle()
       if (error) throw error
       return data ? ({ ...data, fondo_caja: Number(data.fondo_caja) } as AjustesContables) : null
@@ -421,7 +421,7 @@ export function useGuardarAjustesContables() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
     mutationFn: async (
-      d: Partial<Pick<AjustesContables, 'cuenta_tesoreria_defecto_id' | 'dias_max_efectivo' | 'fondo_caja'>>,
+      d: Partial<Pick<AjustesContables, 'cuenta_tesoreria_defecto_id' | 'dias_max_efectivo' | 'fondo_caja' | 'marco_contable'>>,
     ) => {
       const { error } = await supabase.from('ajustes_contables').update(d).eq('id', 1)
       if (error) throw error
@@ -489,12 +489,14 @@ export function useReversarComprobante() {
 
 export function useCambiarPeriodo() {
   const invalidar = useInvalidarContabilidad()
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: async (d: { anio: number; mes: number; cerrar: boolean }) => {
       const { error } = await supabase.rpc(d.cerrar ? 'cerrar_periodo' : 'reabrir_periodo', { p_anio: d.anio, p_mes: d.mes })
       if (error) throw error
     },
-    onSettled: invalidar,
+    // Cerrar registra la depreciación: también cambia la lista de equipos.
+    onSettled: () => Promise.all([invalidar(), qc.invalidateQueries({ queryKey: ['impuestos'] })]),
   })
 }
 

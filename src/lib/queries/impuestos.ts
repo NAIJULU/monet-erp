@@ -36,7 +36,7 @@ export function useAjustesTributarios(habilitado = true) {
     queryFn: async (): Promise<AjustesTributarios | null> => {
       const { data, error } = await supabase
         .from('ajustes_tributarios')
-        .select('regimen_empresa, iva_descontable, rut_vigencia_meses, tope_efectivo_uvt')
+        .select('regimen_empresa, iva_descontable, rut_vigencia_meses, tope_efectivo_uvt, tarifa_renta, tarifa_renta_confirmada')
         .maybeSingle()
       if (error) throw error
       if (!data) return null
@@ -45,6 +45,8 @@ export function useAjustesTributarios(habilitado = true) {
         iva_descontable: data.iva_descontable,
         rut_vigencia_meses: Number(data.rut_vigencia_meses),
         tope_efectivo_uvt: num(data.tope_efectivo_uvt),
+        tarifa_renta: num(data.tarifa_renta),
+        tarifa_renta_confirmada: Boolean(data.tarifa_renta_confirmada),
       }
     },
   })
@@ -162,6 +164,13 @@ export function useEquipos() {
           compra_id: e.compra_id,
           proveedor: e.proveedor,
           cuenta: e.cuenta,
+          vida_util_meses: e.vida_util_meses === null || e.vida_util_meses === undefined ? null : Number(e.vida_util_meses),
+          uso: e.uso ?? null,
+          valor_residual: num(e.valor_residual) ?? 0,
+          inicio_depreciacion: e.inicio_depreciacion ?? null,
+          depreciacion_inicial: num(e.depreciacion_inicial) ?? 0,
+          depreciado: num(e.depreciado) ?? 0,
+          meses_depreciados: Number(e.meses_depreciados ?? 0),
         }),
       )
     },

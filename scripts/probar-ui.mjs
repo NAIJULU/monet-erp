@@ -3,7 +3,7 @@
 //
 // Uso: npm run test:ui   (compila con variables de prueba y ejecuta)
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { archivoXml, archivoZip, cufeDePrueba, xmlFactura } from './factura-de-prueba.mjs'
 import { CLAVE, simularSupabase } from './supabase-simulado.mjs'
@@ -54,6 +54,34 @@ async function ingresar(p, correo, clave = CLAVE) {
   await p.getByLabel('Correo').fill(correo)
   await p.getByLabel('Contraseña', { exact: true }).fill(clave)
   await p.getByRole('button', { name: 'Ingresar' }).click()
+}
+
+/**
+ * Un mes de libros ya contabilizados, para probar el cierre y los estados:
+ * aporte, compra de un equipo, compra de insumos a crédito, ventas, costo y un gasto.
+ * Utilidad 1.750.000; activo 9.250.000 = pasivo 1.500.000 + patrimonio 7.750.000.
+ */
+function sembrarLibros(db, fecha) {
+  const [anio, mes] = fecha.split('-').map(Number)
+  const cuenta = (codigo) => db.cuentas_contables.find((c) => c.codigo === codigo).id
+  const periodo = { id: db.periodos_contables.length + 1, anio, mes, estado: 'abierto', cerrado_en: null }
+  db.periodos_contables.push(periodo)
+  db.ajustes_contables[0].fecha_inicio_contable = `${anio}-01-01`
+  const asentar = (tipo, descripcion, debito, credito, valor) => {
+    const consecutivo = db.tipos_comprobante.find((t) => t.codigo === tipo)
+    consecutivo.ultimo_numero += 1
+    const id = db.comprobantes.length + 1
+    db.comprobantes.push({ id, tipo, numero: consecutivo.ultimo_numero, fecha, periodo_id: periodo.id, descripcion, evento: null, origen_tabla: null,
+      origen_id: null, reversa_de: null, client_uuid: null, creado_en: `${fecha}T15:00:00Z` })
+    ;[[debito, valor, 0], [credito, 0, valor]].forEach(([codigo, d, c], i) => db.comprobante_lineas.push({
+      id: db.comprobante_lineas.length + 1, comprobante_id: id, orden: i + 1, cuenta_id: cuenta(codigo), tercero_id: null, debito: d, credito: c, detalle: null }))
+  }
+  asentar('RC', 'Aporte de capital', '111005', '310505', 6_000_000)
+  asentar('CO', 'Compra de un congelador', '152005', '111005', 2_400_000)
+  asentar('CO', 'Compra de insumos a crédito', '140505', '220505', 1_500_000)
+  asentar('VE', 'Ventas del mes', '111005', '412001', 3_200_000)
+  asentar('IN', 'Costo de lo vendido', '612001', '140505', 1_100_000)
+  asentar('CE', 'Servicios del mes', '513595', '111005', 350_000)
 }
 
 async function nuevoContexto(navegador, opciones) {
@@ -1296,10 +1324,10 @@ try {
       await visible(p, 'Catálogo cargado: 1 nuevas, 1 actualizadas.')
       await visible(p, 'Energía eléctrica')
     })
-    await verificar('configuración: cerrar el mes impide registrar con esa fecha', async () => {
-      await p.getByRole('button', { name: 'Arranque y meses' }).click()
-      await p.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Cerrar el mes' }).click()
+    await verificar('cierre: cerrar el mes impide registrar con esa fecha', async () => {
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).first().click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Cerrar el mes' }).click()
       await visible(p, 'Mes cerrado.')
       await p.getByRole('button', { name: 'Reabrir' }).waitFor()
     })
@@ -2073,9 +2101,10 @@ try {
       const lista = p.getByRole('list', { name: 'Equipos' })
       await lista.getByText('Congelador horizontal').waitFor()
       await lista.getByText(/\$\s?2\.400\.000/).waitFor()
-      await lista.getByText(/Don Jairo · Compra #2 · 152005 Maquinaria y equipo/).waitFor()
+      await lista.getByText(/Don Jairo · 152005 Maquinaria y equipo · Compra #2/).waitFor()
+      await lista.getByText('Vida útil por definir').waitFor()
       await p.screenshot({ path: `${CAPTURAS}/47-equipos-movil.png`, fullPage: true })
-      await lista.getByRole('link', { name: /Congelador horizontal/ }).click()
+      await lista.getByRole('link', { name: 'Compra #2' }).click()
       await p.waitForURL(`${BASE}/compras/2`)
     })
     await contexto.close()
@@ -3003,6 +3032,314 @@ try {
       if (await hoja.getByRole('group', { name: 'Soportes del comprobante' }).count()) throw new Error('muestra soportes que no hay')
       await p.keyboard.press('Escape')
       cuadra()
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Contabilidad, fase 7: equipos, cierre de mes y estados financieros
+  // =========================================================================
+  {
+    const contexto = await navegador.newContext({ ...escritorio, acceptDownloads: true })
+    const { db } = await simularSupabase(contexto)
+    const p = await contexto.newPage()
+    const hoy = haceDias(0)
+    const mesActual = `${hoy.slice(0, 7)}-01`
+    const anio = Number(hoy.slice(0, 4))
+    sembrarLibros(db, mesActual)
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const fila = (nombre) => p.getByRole('row', { name: nombre })
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('ui:ef-01 un equipo que ya se tenía se agrega sin comprobante y queda con la vida útil por definir', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=equipos`)
+      await visible(p, 'Todavía no hay equipos')
+      await p.getByRole('button', { name: 'Agregar un equipo que ya tenías' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByRole('button', { name: 'Guardar' }).click()
+      await hoja.getByText('Escribe qué equipo es.').waitFor()
+      await hoja.getByLabel('Qué equipo es').fill('Congelador horizontal')
+      await hoja.getByLabel('Cuándo se compró').fill(mesActual)
+      await hoja.getByLabel('Cuánto costó').fill('2400000')
+      await hoja.getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Equipo guardado.')
+      const lista = p.getByRole('list', { name: 'Equipos' })
+      await lista.getByText('Vida útil por definir').waitFor()
+      await lista.getByText('Ya se tenía').waitFor()
+      // La pestaña avisa cuántos equipos faltan por definir.
+      await p.getByRole('tab', { name: /^Equipos\s*1$/ }).waitFor()
+      if (db.activos_fijos.length !== 1 || db.activos_fijos[0].vida_util_meses !== null || db.comprobantes.length !== 6) throw new Error(JSON.stringify(db.activos_fijos))
+    })
+    await verificar('ui:ef-01 sin vida útil el cierre avisa, no deprecia y deja cerrar', async () => {
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+      // Solo el mes con movimientos se puede cerrar.
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).first().waitFor()
+      if ((await p.getByRole('button', { name: 'Revisar y cerrar' }).count()) !== 1) throw new Error('ofrece cerrar meses sin movimientos')
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('1 equipo sin vida útil').waitFor()
+      await hoja.getByText(/Congelador horizontal\. No se les registra desgaste este mes; el mes se puede cerrar igual\./).waitFor()
+      await hoja.getByText('Este mes todavía no termina.', { exact: false }).waitFor()
+      if (await hoja.getByText('Desgaste de los equipos este mes').count()) throw new Error('propone depreciar un equipo sin vida útil')
+      if (!(await hoja.getByRole('button', { name: 'Cerrar el mes' }).isEnabled())) throw new Error('no deja cerrar')
+      await hoja.getByRole('button', { name: 'Cancelar' }).click()
+    })
+    await verificar('ui:ef-01 se define la vida útil y el uso del equipo', async () => {
+      await p.getByRole('tab', { name: /^Equipos\s*1$/ }).click()
+      await p.getByRole('button', { name: 'Definir Congelador horizontal' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Vida útil').fill('60')
+      await hoja.getByRole('button', { name: 'Guardar' }).click()
+      await hoja.getByText('Escribe la vida útil y para qué se usa, o deja las dos sin llenar.').waitFor()
+      await hoja.getByRole('group', { name: 'Para qué se usa' }).getByRole('button', { name: 'Producción' }).click()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/71-equipo-vida-util-escritorio.png` })
+      await hoja.getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Equipo guardado.')
+      const lista = p.getByRole('list', { name: 'Equipos' })
+      await lista.getByText(/60 meses \(5 años\) · Producción · Desgastado \$\s?0 · Falta \$\s?2\.400\.000/).waitFor()
+      await p.getByRole('tab', { name: 'Equipos', exact: true }).waitFor()
+      const e = db.activos_fijos[0]
+      if (e.vida_util_meses !== 60 || e.uso !== 'planta') throw new Error(JSON.stringify(e))
+    })
+    await verificar('ui:ef-01 revisar y cerrar el mes: muestra el desgaste, lo registra y el mes queda cerrado', async () => {
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).click()
+      const hoja = p.getByRole('dialog')
+      const desgaste = hoja.getByRole('region', { name: 'Desgaste de los equipos' })
+      await desgaste.getByText('Congelador horizontal').waitFor()
+      await desgaste.getByText(/\$\s?40\.000/).first().waitFor()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/72-cierre-revisar-mes-escritorio.png` })
+      await hoja.getByRole('button', { name: 'Cerrar el mes' }).click()
+      await visible(p, 'Mes cerrado.')
+      await p.getByRole('button', { name: 'Reabrir', exact: true }).waitFor()
+      const dp = db.comprobantes.find((c) => c.tipo === 'DP')
+      if (!dp || dp.fecha.slice(0, 7) !== hoy.slice(0, 7) || dp.origen_tabla !== 'depreciaciones_mes') throw new Error(JSON.stringify(dp))
+      if (saldoDe('730510') !== 40000 || saldoDe('159205') !== -40000) throw new Error(`saldos ${saldoDe('730510')} ${saldoDe('159205')}`)
+      if (db.periodos_contables[0].estado !== 'cerrado' || db.depreciaciones_mes[0].total !== 40000) throw new Error(JSON.stringify(db.depreciaciones_mes))
+      await capturaLimpia(p, { path: `${CAPTURAS}/73-cierre-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:ef-01 el comprobante de depreciación dice de dónde sale y cómo se deshace', async () => {
+      await p.getByRole('tab', { name: 'Comprobantes' }).click()
+      await p.getByRole('button', { name: /DP-1/ }).first().click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('Cierre del mes · depreciación de equipos').waitFor()
+      await hoja.getByText('Para deshacerlo, reabre ese mes en Cierre.', { exact: false }).waitFor()
+      if (await hoja.getByRole('button', { name: /Reversar/ }).count()) throw new Error('deja reversar a mano la depreciación')
+      await p.keyboard.press('Escape')
+      await p.getByRole('tab', { name: 'Equipos', exact: true }).click()
+      await p.getByRole('list', { name: 'Equipos' }).getByText(/Desgastado \$\s?40\.000 · Falta \$\s?2\.360\.000/).waitFor()
+    })
+    await verificar('ui:ef-01 Estados: la situación financiera cuadra y el primer año no inventa cifras anteriores', async () => {
+      await p.getByRole('tab', { name: 'Estados' }).click()
+      await p.getByRole('heading', { name: 'Estado de situación financiera' }).waitFor()
+      await visible(p, 'Borrador · contabilidad en práctica')
+      await fila(/^Efectivo y equivalentes/).getByText(/\$\s?6\.450\.000/).waitFor()
+      await fila(/^Depreciación acumulada/).getByText(/−\$\s?40\.000/).waitFor()
+      await fila(/^Total activo \$/).getByText(/\$\s?9\.210\.000/).waitFor()
+      await fila(/^Resultado del periodo/).getByText(/\$\s?1\.710\.000/).waitFor()
+      await fila(/^Total pasivo y patrimonio/).getByText(/\$\s?9\.210\.000/).waitFor()
+      // La columna del año anterior va vacía, con su nota.
+      await fila(/^Total activo \$/).getByText('—').waitFor()
+      await visible(p, 'Primer año de la contabilidad: no hay cifras del año anterior para comparar.')
+      await noVisible(p, 'El activo no es igual al pasivo más el patrimonio')
+      // Con el marco por definir solo salen los estados comunes.
+      const estados = p.getByRole('group', { name: 'Estado financiero' })
+      if ((await estados.getByRole('button').allTextContents()).join() !== 'Situación financiera,Resultados,Notas') throw new Error('estados de más')
+      await capturaLimpia(p, { path: `${CAPTURAS}/74-estado-situacion-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:ef-01 el estado de resultados se descarga con sus cuentas', async () => {
+      await p.getByRole('group', { name: 'Estado financiero' }).getByRole('button', { name: 'Resultados' }).click()
+      await p.getByRole('heading', { name: 'Estado de resultados' }).waitFor()
+      await fila(/^Ingresos de actividades ordinarias/).getByText(/\$\s?3\.200\.000/).waitFor()
+      await fila(/^Costos de producción sin asignar/).getByText(/−\$\s?40\.000/).waitFor()
+      await fila(/^Utilidad del periodo/).getByText(/\$\s?1\.710\.000/).waitFor()
+      await capturaLimpia(p, { path: `${CAPTURAS}/75-estado-resultados-escritorio.png`, fullPage: true })
+      const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar' }).click()])
+      if (descarga.suggestedFilename() !== `estado-de-resultados-${hoy.slice(0, 7)}.csv`) throw new Error(descarga.suggestedFilename())
+      const csv = readFileSync(await descarga.path(), 'utf8')
+      for (const linea of [`﻿Renglón;${anio}`, 'Ingresos de actividades ordinarias;3200000', 'Costo de ventas;-1100000', 'Utilidad del periodo;1710000']) {
+        if (!csv.split('\r\n').includes(linea)) throw new Error(`falta «${linea}» en\n${csv}`)
+      }
+    })
+    await verificar('ui:ef-01 al imprimir sale solo el estado, con dónde firmar', async () => {
+      await p.evaluate(() => {
+        window.__impresiones = 0
+        window.print = () => { window.__impresiones += 1 }
+      })
+      await p.getByRole('button', { name: 'Imprimir o PDF' }).click()
+      if ((await p.evaluate(() => window.__impresiones)) !== 1) throw new Error('no abrió la impresión')
+      await p.emulateMedia({ media: 'print' })
+      await p.getByText('Representante legal').waitFor()
+      await p.getByRole('heading', { name: 'Estado de resultados' }).waitFor()
+      // Un aviso que siga en pantalla no sale en el papel.
+      if (await p.locator('[data-sonner-toaster]').first().isVisible().catch(() => false)) throw new Error('al imprimir sale un aviso encima')
+      for (const oculto of [p.getByRole('tab', { name: 'Estados' }), p.getByRole('button', { name: 'Imprimir o PDF' }), p.getByText('Contabilidad en práctica', { exact: true })]) {
+        if (await oculto.isVisible()) throw new Error('al imprimir sale la navegación')
+      }
+      await p.screenshot({ path: `${CAPTURAS}/76-estado-impreso.png`, fullPage: true })
+      await p.emulateMedia({ media: 'screen' })
+    })
+    await verificar('ui:ef-01 las notas dicen la fórmula de costo y la vida útil de cada equipo', async () => {
+      await p.getByRole('group', { name: 'Estado financiero' }).getByRole('button', { name: 'Notas' }).click()
+      await p.getByRole('heading', { name: 'Notas a los estados financieros' }).waitFor()
+      await visible(p, /primeras en entrar, primeras en salir/)
+      await visible(p, /Congelador horizontal: costo \$\s?2\.400\.000, 60 meses \(5 años\), uso en producción\./)
+      await visible(p, /El marco contable \(Grupo 2 o Grupo 3\) está por definir/)
+      await capturaLimpia(p, { path: `${CAPTURAS}/77-estado-notas-escritorio.png`, fullPage: true })
+      const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar' }).click()])
+      if (descarga.suggestedFilename() !== `notas-${hoy.slice(0, 7)}.txt`) throw new Error(descarga.suggestedFilename())
+    })
+    await verificar('ui:ef-01 con el Grupo 2 aparecen los cambios en el patrimonio y los flujos de efectivo, que concilian', async () => {
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Estados financieros' }).click()
+      await p.getByRole('group', { name: 'Marco contable' }).getByRole('button', { name: 'Grupo 2 (NIIF para las PYMES)' }).click()
+      await esperar(() => db.ajustes_contables[0].marco_contable === 'grupo2')
+      await p.getByRole('tab', { name: 'Estados' }).click()
+      const estados = p.getByRole('group', { name: 'Estado financiero' })
+      await estados.getByRole('button', { name: 'Cambios en el patrimonio' }).click()
+      await p.getByRole('heading', { name: 'Estado de cambios en el patrimonio' }).waitFor()
+      await fila(/^Total patrimonio/).getByText(/\$\s?7\.710\.000/).first().waitFor()
+      await estados.getByRole('button', { name: 'Flujos de efectivo' }).click()
+      await p.getByRole('heading', { name: 'Estado de flujos de efectivo' }).waitFor()
+      await fila(/^Depreciación/).getByText(/\$\s?40\.000/).waitFor()
+      await fila(/^Efectivo de la operación/).getByText(/\$\s?2\.850\.000/).waitFor()
+      await fila(/^Propiedades, planta y equipo/).getByText(/−\$\s?2\.400\.000/).waitFor()
+      await fila(/^Efectivo al final/).getByText(/\$\s?6\.450\.000/).waitFor()
+      await capturaLimpia(p, { path: `${CAPTURAS}/78-estado-flujos-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:ef-01 una cuenta se puede pasar a otro renglón de los estados', async () => {
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Estados financieros' }).click()
+      await visible(p, 'Todas las cuentas tienen renglón propio.')
+      await p.getByLabel('Buscar una cuenta').fill('513595')
+      await p.getByRole('combobox', { name: 'Renglón de 513595 Otros servicios' }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Gastos de ventas' }).click()
+      const c = db.cuentas_contables.find((x) => x.codigo === '513595')
+      await esperar(() => db.rubros_ef.find((r) => r.id === c.rubro_ef_id)?.codigo === 'gastos_ventas')
+      await capturaLimpia(p, { path: `${CAPTURAS}/79-configuracion-estados-escritorio.png`, fullPage: true })
+      await p.getByRole('tab', { name: 'Estados' }).click()
+      await p.getByRole('group', { name: 'Estado financiero' }).getByRole('button', { name: 'Resultados' }).click()
+      await fila(/^Gastos de ventas/).getByText(/−\$\s?350\.000/).waitFor()
+    })
+    await verificar('ui:ef-01 reabrir el mes deshace el desgaste; quien solo consulta no puede cerrar ni reabrir', async () => {
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+      await p.getByRole('button', { name: 'Reabrir', exact: true }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Reabrir el mes' }).click()
+      await visible(p, 'Mes reabierto.')
+      if (saldoDe('159205') !== 0 || db.depreciaciones_mes[0].estado !== 'reversada' || db.periodos_contables[0].estado !== 'abierto') {
+        throw new Error(JSON.stringify(db.depreciaciones_mes))
+      }
+      await p.goto(`${BASE}/cuenta`)
+      await p.getByRole('button', { name: /Cerrar sesión en este dispositivo/ }).click()
+      await p.waitForURL(/\/ingresar/)
+      await ingresar(p, 'contadora@monet.test')
+      await p.waitForURL(`${BASE}/`)
+      await p.goto(`${BASE}/contabilidad?vista=cierre`)
+      await p.getByRole('list', { name: 'Meses del año' }).getByText('Abierto').waitFor()
+      if (await p.getByRole('button', { name: /Revisar y cerrar|Reabrir|Cerrar el año/ }).count()) throw new Error('la contadora puede cerrar')
+      await p.getByRole('tab', { name: 'Equipos', exact: true }).click()
+      await p.getByRole('list', { name: 'Equipos' }).getByText('Congelador horizontal').waitFor()
+      if (await p.getByRole('button', { name: /Editar|Definir|Agregar un equipo/ }).count()) throw new Error('la contadora puede cambiar equipos')
+    })
+    await contexto.close()
+  }
+
+  // Cierre del año, en el celular: los libros del año pasado, la provisión de renta y el comparativo.
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    const anio = Number(haceDias(0).slice(0, 4))
+    sembrarLibros(db, `${anio - 1}-12-01`)
+    Object.assign(db.ajustes_tributarios[0], { regimen_empresa: 'ordinario' })
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const elegirAnio = async (etiqueta, valor) => {
+      await p.getByLabel(etiqueta, { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: String(valor) }).click()
+    }
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('ui:ef-02 en el celular las ocho pestañas de Contabilidad se alcanzan deslizando', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Arranque', exact: true }).waitFor()
+      await p.getByRole('tab', { name: 'Por contabilizar' }).click()
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+    })
+    await verificar('ui:ef-02 el año no se cierra con meses abiertos; se cierra diciembre', async () => {
+      await elegirAnio('Año', anio - 1)
+      await visible(p, `Cierre del año ${anio - 1}`)
+      await visible(p, 'Queda un mes sin cerrar.')
+      if (await p.getByRole('button', { name: `Cerrar el año ${anio - 1}` }).isEnabled()) throw new Error('deja cerrar el año con un mes abierto')
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Cerrar el mes' }).click()
+      await visible(p, 'Mes cerrado.')
+      await visible(p, 'Todos los meses están cerrados.')
+    })
+    await verificar('ui:ef-02 la provisión de renta pide la tarifa confirmada y se registra sobre la utilidad', async () => {
+      await visible(p, 'Falta confirmar la tarifa de renta en Configuración › Impuestos.')
+      await p.goto(`${BASE}/contabilidad?vista=configuracion&apartado=impuestos`)
+      await p.getByRole('button', { name: 'Confirmar la tarifa de renta' }).click()
+      await visible(p, 'Tarifa de renta confirmada.')
+      if (!db.ajustes_tributarios[0].tarifa_renta_confirmada || db.ajustes_tributarios[0].tarifa_renta !== 35) throw new Error(JSON.stringify(db.ajustes_tributarios[0]))
+      await p.goto(`${BASE}/contabilidad?vista=cierre`)
+      await elegirAnio('Año', anio - 1)
+      await p.getByLabel('Utilidad sobre la que se calcula').waitFor()
+      await visible(p, /Impuesto estimado \(35 %\): \$\s?612\.500/)
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/80-cierre-anio-movil.png`, fullPage: true })
+      await p.getByRole('button', { name: 'Registrar la provisión' }).click()
+      await visible(p, 'Provisión de renta registrada.')
+      await visible(p, /Registrada: 35 % de \$\s?1\.750\.000 = \$\s?612\.500\./)
+      if (saldoDe('540505') !== 612500 || saldoDe('240405') !== -612500) throw new Error(`saldos ${saldoDe('540505')} ${saldoDe('240405')}`)
+    })
+    await verificar('ui:ef-02 cerrar el año deja en cero ingresos, costos y gastos y lleva la utilidad al patrimonio', async () => {
+      await p.getByRole('button', { name: `Cerrar el año ${anio - 1}` }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText(/la utilidad de \$\s?1\.137\.500 pasa al patrimonio/).waitFor()
+      await dialogo.getByRole('button', { name: 'Cerrar el año' }).click()
+      await visible(p, 'Año cerrado.')
+      await visible(p, /Año cerrado el /)
+      await p.getByRole('button', { name: 'Reabrir el año' }).waitFor()
+      for (const codigo of ['412001', '612001', '513595', '540505']) if (saldoDe(codigo) !== 0) throw new Error(`${codigo} quedó con saldo ${saldoDe(codigo)}`)
+      if (saldoDe('360505') !== -1137500 || db.cierres_anuales[0].resultado !== 1137500) throw new Error(`utilidad ${saldoDe('360505')}`)
+      if (db.periodos_contables.filter((x) => x.anio === anio - 1 && x.estado === 'cerrado').length !== 12) throw new Error('no cerró los doce meses')
+      await capturaLimpia(p, { path: `${CAPTURAS}/81-anio-cerrado-movil.png`, fullPage: true })
+      // Un mes de un año cerrado no se reabre.
+      await p.getByRole('list', { name: 'Meses del año' }).getByRole('button', { name: 'Reabrir' }).last().click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Reabrir el mes' }).click()
+      await p.getByRole('alertdialog').getByText(`El año ${anio - 1} ya está cerrado. Reabre primero el año.`).waitFor()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
+    })
+    await verificar('ui:ef-02 los estados del año siguiente traen el año cerrado al lado y siguen cuadrando', async () => {
+      await p.getByRole('tab', { name: 'Estados' }).click()
+      await p.getByRole('heading', { name: 'Estado de situación financiera' }).waitFor()
+      // Hasta diciembre, para comparar los dos años completos sin depender del día en que corre la prueba.
+      await elegirAnio('Hasta el mes', 'diciembre')
+      const total = p.getByRole('row', { name: /^Total pasivo y patrimonio/ })
+      await total.getByText(/9\.250\.000/).first().waitFor()
+      if ((await total.getByRole('cell').allTextContents()).map((t) => t.replace(/\s/g, ' ')).join('|') !== '$ 9.250.000|$ 9.250.000') {
+        throw new Error((await total.getByRole('cell').allTextContents()).join('|'))
+      }
+      // La utilidad del año cerrado ya es resultado acumulado, no del periodo.
+      const acumulados = p.getByRole('row', { name: /^Resultados acumulados/ })
+      await acumulados.getByText(/\$\s?1\.137\.500/).first().waitFor()
+      await noVisible(p, 'Primer año de la contabilidad')
+      await noVisible(p, 'El activo no es igual al pasivo más el patrimonio')
+      await capturaLimpia(p, { path: `${CAPTURAS}/82-estados-movil.png`, fullPage: true })
+      await elegirAnio('Año', anio - 1)
+      await p.getByRole('group', { name: 'Estado financiero' }).getByRole('button', { name: 'Resultados' }).click()
+      // El cierre no borra el estado de resultados del año.
+      await p.getByRole('row', { name: /^Utilidad del periodo/ }).getByText(/\$\s?1\.137\.500/).waitFor()
+      await visible(p, 'Primer año de la contabilidad: no hay cifras del año anterior para comparar.')
     })
     await contexto.close()
   }
