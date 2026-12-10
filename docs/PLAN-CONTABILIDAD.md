@@ -773,7 +773,30 @@ Común a todas las fases:
 
 **Alcance.** Al entregar un pedido o sincronizar una venta de feria, Monet pide a InstaPOS la factura o el POS electrónico y guarda número, CUFE y enlaces; al confirmar una compra a un no obligado a facturar, pide el documento soporte. Todo asíncrono y con reintento. Controles "ventas sin factura" y "facturas sin venta".
 
-**Prerrequisitos en `NAIJULU/quick-fe`** (repositorio aparte, fuera de este plan de código): clave de idempotencia con `edocs.source_id` único por cuenta; impuestos por ítem y datos fiscales del cliente en la petición; forma de pago a crédito; respuesta de error cuando la DIAN rechaza; ocultar `authorization_token`, `password` y `users.key` (`app/Http/Controllers/Api/EdocController.php:957`); corregir el valor por línea del documento soporte (`app/Tools/PayloadTools.php:130-132`); filtrar cliente y producto por cuenta (`EdocController.php:587-603,648`); numeración con bloqueo (`app/Tools/EdocsTools.php:396-424`).
+**Prerrequisitos en `NAIJULU/quick-fe`** (repositorio aparte). **Hechos el 2026-12-10 en seis pull requests en pila, pendientes de revisión, fusión y despliegue por el equipo de InstaPOS** (D-3). La fase 9 de Monet empieza cuando estén al menos en el ambiente de pruebas.
+
+| PR | Qué deja listo | Antes de desplegar |
+|---|---|---|
+| [NAIJULU/quick-fe#141](https://github.com/NAIJULU/quick-fe/pull/141) | Base de pruebas que fotografía la API actual | — |
+| [NAIJULU/quick-fe#142](https://github.com/NAIJULU/quick-fe/pull/142) | La API ya no devuelve `password`, `authorization_token` ni `users.key` | **Rotar** esas credenciales: hay que darlas por expuestas |
+| [NAIJULU/quick-fe#143](https://github.com/NAIJULU/quick-fe/pull/143) | Cliente, producto e insumo se buscan dentro de la cuenta; valor por línea del documento soporte | Correr las consultas de impacto del PR |
+| [NAIJULU/quick-fe#144](https://github.com/NAIJULU/quick-fe/pull/144) | Numeración con candado; se confirma antes de enviar; el reintento envía cada documento por su tipo | Revisar los documentos soporte y notas crédito fallidos: empezarán a emitirse |
+| [NAIJULU/quick-fe#146](https://github.com/NAIJULU/quick-fe/pull/146) | Impuestos por línea, crédito, datos fiscales del cliente y tipo de fallo (apagados) | Migración; llenar los ids del proveedor para crédito, responsabilidades y régimen |
+| [NAIJULU/quick-fe#148](https://github.com/NAIJULU/quick-fe/pull/148) | API nueva `/api/v2/documents` con `source_id` | — |
+
+**Contrato que usará Monet (`POST /api/v2/documents`).** `type` (`pos`, `electronic-invoice`, `support-document`) · `source_id` obligatorio: un documento por `source_id` y cuenta · `customer` (tipo y número de documento, nombre; opcionales correo, teléfono, dirección, municipio, responsabilidad y régimen; se omite en POS a consumidor final) · `items[]` con `description`, `quantity`, `unit_price` **con impuesto incluido** y a lo sumo un `tax` (`code` + `percentage`, que debe existir en el catálogo de InstaPOS) · `payment` (`cash`, o `credit` con `due_date`; medios de pago por nombre, que deben sumar el total).
+
+| Respuesta | Qué hace Monet |
+|---|---|
+| 201 aceptado · 200 ya estaba aceptado | Guarda número, CUFE y QR; la venta o la compra deja de estar marcada |
+| 202 guardado sin confirmar | Documento «pendiente»; InstaPOS lo reintenta cada hora; Monet consulta con `GET /api/v2/documents?source_id=` |
+| 422 `rejected` (con los errores) | Muestra el motivo; al corregir y reenviar con el mismo `source_id`, InstaPOS reemplaza el documento, no lo duplica |
+| 422 `validation_failed` | Falta un dato o un catálogo: se corrige en Monet antes de reintentar |
+| 409 | Otro contenido para ese `source_id`, o petición en curso: consultar el estado, no reenviar |
+
+InstaPOS siempre envía estos documentos a la DIAN (su modo «ágil» no aplica) y limita las peticiones por llave. Una petición puede tardar más de un minuto si espera turno: la función de Monet usa un tiempo de espera amplio y, si se agota, consulta por `source_id`.
+
+**Lo que Monet debe añadir en esta fase** (no lo resuelve InstaPOS): elegir consumidor final o cliente identificado; forma de pago y vencimiento de la venta; el tope del POS electrónico en UVT (CA 9.5, como parámetro); código de municipio del cliente; correspondencia entre los impuestos de venta y los medios de pago de Monet y los catálogos de InstaPOS. Quedan fuera del contrato: notas crédito, descuentos, dos impuestos en un mismo ítem y retenciones en el documento soporte.
 
 **Migración.** `…_cont_f9_documentos_electronicos.sql`. **Archivos.** `supabase/functions/facturar/index.ts` · `src/lib/facturacion.ts` y prueba · `src/features/pedidos/DetallePedido.tsx` · `src/features/compras/DetalleCompra.tsx` · `src/features/contabilidad/PorContabilizar.tsx` · `supabase/tests/facturacion.test.sql`.
 
@@ -881,7 +904,7 @@ Común a todas las fases:
 | La operadora no registra | Capas incompletas y costos estimados | Una sola captura por compra, alertas en Inicio, D9 y un informe de pendientes |
 | Fechas anteriores y consumos sin capa | Costos estimados y ajustes posteriores | D9 sin recálculo; fechas anteriores solo en periodo abierto |
 | Volumen de la primera entrega frente al arranque de enero | La SAS inicia sin todo el alcance | Las fases 1 a 3 cubren lo indispensable; si no alcanza, se captura desde el día 1 y la cola contabiliza después |
-| InstaPOS: API sin idempotencia y expone credenciales | Facturas duplicadas; fuga del token de la DIAN | Prerrequisitos de la fase 9; mientras tanto se factura a mano en InstaPOS |
+| InstaPOS: API sin idempotencia y expone credenciales | Facturas duplicadas; fuga del token de la DIAN | Corregido en los seis PR de `quick-fe` (fase 9), pendientes de despliegue; mientras tanto se factura a mano en InstaPOS y hay que rotar las credenciales expuestas |
 | Datos de 2026 mezclados | Informes de gestión contaminados | Corte por `fecha_inicio_contable` y conteo físico; nada se borra |
 | Políticas sin aprobar | Reproceso si cambian | Cada política es un parámetro; el cambio rige hacia adelante |
 | Catálogo definitivo distinto del provisional | Remapeo | `importar_catalogo` valida la matriz; conviene cargarlo antes del primer cierre |
@@ -897,7 +920,7 @@ Común a todas las fases:
 |---|---|---|---|
 | D-1 | ¿Qué registros de 2026 son reales y cuáles de prueba? | No depurar uno por uno: fijar la fecha de inicio y hacer conteo físico ese día | Fase 1 (arranque) |
 | D-2 (R23) | ¿Algún negocio recibe producto en consignación? | Confirmar que todo es de contado; si lo hay, activar CA 4.9 | Solo CA 4.9 |
-| D-3 (R19) | ¿Se hacen los ajustes de InstaPOS de la fase 9, y cuándo? | Hacerlos antes de integrar; corregir ya la exposición del token | Fase 9 |
+| D-3 (R19) | ¿Se hacen los ajustes de InstaPOS de la fase 9, y cuándo? | **Resuelta (2026-12-10):** sí, antes de integrar. Otros clientes usan la API, así que lo actual no cambia y lo nuevo va en `/api/v2`. Están en seis pull requests (ver fase 9) que el equipo de InstaPOS revisa, fusiona y despliega | La fase 9 espera el despliegue en el ambiente de pruebas |
 | D-4 | ¿En qué banco estará la cuenta y qué archivo de extracto entrega? | **Resuelta para la app (2026-12-10):** aún no hay banco; la conciliación lee cualquier Excel o CSV y recuerda las columnas. Al elegir el banco, preferir uno con descarga en Excel o CSV | Nada |
 | D-5 | ¿La dueña tendrá salario u honorarios por producir? | Sí, para que su trabajo sea costo; decidirlo con la contadora | Fase 4 |
 | D-6 | ¿Habrá venta directa al consumidor en el local de Restrepo? | Decirlo ya: cambia el impuesto (T-2). Si aplica el impuesto al consumo, se agrega como otro impuesto de venta en Configuración, sin tocar código | Configurar la fase 6 |
@@ -950,7 +973,7 @@ Común a todas las fases:
 - Eventos RADIAN y validación del CUFE contra la DIAN.
 - Multiempresa en una misma base, consolidación y moneda extranjera.
 - Presupuestos, cartera con intereses y centros de costo.
-- Cambios en `NAIJULU/quick-fe`: se listan como prerrequisito, se planean aparte.
+- Cambios en `NAIJULU/quick-fe`: prerrequisito de la fase 9, planeados y entregados aparte (D-3).
 
 ## Verificación de cierre
 
