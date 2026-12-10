@@ -17,7 +17,7 @@ export function InformeConciliacion({ c }: { c: Conciliacion }) {
 
   return (
     <Card className="print:border-0 print:shadow-none">
-      <CardHeader>
+      <CardHeader className="max-sm:has-data-[slot=card-action]:grid-cols-1">
         <CardTitle>Resumen al {formatoFecha(c.extracto.hasta)}</CardTitle>
         <CardDescription>
           {cerrada
