@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth, usePerfil } from '@/lib/auth'
 import { mensajeError } from '@/lib/errores'
 import { puedeVer, rutaInicial, type Seccion } from '@/lib/permisos'
+import { MARCA } from '@/lib/marca'
 
 /** Exige sesión iniciada y un perfil activo. */
 export function RequiereSesion() {
@@ -52,7 +53,7 @@ export function RequiereSesion() {
           titulo={sinCliente ? 'Tu cuenta aún no está vinculada a un cliente' : 'Tu cuenta no está activa'}
           descripcion={
             <>
-              Ingresaste como <strong>{sesion.user.email}</strong>. La administración de Monet debe
+              Ingresaste como <strong>{sesion.user.email}</strong>. La administración de {MARCA.nombre} debe
               {sinCliente ? ' vincular tu cuenta a tu negocio' : ' activarla y asignarte un rol'} antes de que puedas
               usar la aplicación.
             </>
@@ -95,7 +96,7 @@ export function Guardia({ seccion, children }: { seccion: Seccion; children: Rea
     <EstadoVacio
       icono={LockKeyhole}
       titulo="No tienes acceso a esta sección"
-      descripcion="Si la necesitas para tu trabajo, pídele a la administración de Monet que te habilite el permiso."
+      descripcion={`Si la necesitas para tu trabajo, pídele a la administración de ${MARCA.nombre} que te habilite el permiso.`}
     />
   )
 }

@@ -20,13 +20,14 @@ import {
   useGuardarAjustesFacturacion,
   useProbarConexionInstapos,
 } from '@/lib/queries/facturacion'
+import { MARCA } from '@/lib/marca'
 
 const TIPOS = ['NIT', 'CC', 'CE', 'PAS', 'OTRO'] as const
 
 /**
  * Facturación electrónica con InstaPOS: el interruptor, desde cuándo, el tope
  * del POS electrónico, el plazo de las ventas a crédito y cómo se llama en
- * InstaPOS cada cosa de Monet. Nada viene llenado: cada valor lo pone la empresa.
+ * InstaPOS cada cosa del negocio. Nada viene llenado: cada valor lo pone la empresa.
  */
 export function Facturacion() {
   const { data: perfil } = usePerfil()
@@ -258,7 +259,7 @@ export function Facturacion() {
       <Alert>
         <AlertDescription>
           La dirección y la llave de InstaPOS no se escriben aquí: se guardan aparte, como secretos del servidor, y nunca llegan al navegador. Las
-          notas crédito y de ajuste se hacen en InstaPOS; en Monet solo se anota su número.
+          notas crédito y de ajuste se hacen en InstaPOS; en {MARCA.nombre} solo se anota su número.
         </AlertDescription>
       </Alert>
 

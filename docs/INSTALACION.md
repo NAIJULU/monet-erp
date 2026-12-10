@@ -15,6 +15,7 @@ Primero prepara Supabase con [SUPABASE.md](SUPABASE.md).
    - `VITE_SUPABASE_URL` = la URL del proyecto (`https://<ref>.supabase.co`).
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = la clave publicable (`sb_publishable_…`). Es pública por diseño; la seguridad la dan las reglas RLS.
    - Nunca pongas aquí la clave secreta (`service_role` o `sb_secret_…`).
+   - Solo para otro negocio: `VITE_NEGOCIO_NOMBRE` y `VITE_NEGOCIO_LEMA` (ver [NUEVO-NEGOCIO.md](NUEVO-NEGOCIO.md)).
 4. **Save and Deploy.** La app queda en `https://<nombre>.pages.dev`. Si cambias las variables, vuelve a publicar (*Deployments → Retry deployment*), porque se incorporan al compilar.
 5. Copia esa dirección en Supabase: **Authentication → URL Configuration** (*Site URL* y *Redirect URLs*) y en el secreto `APP_URL` de la función de cuentas (ver [SUPABASE.md](SUPABASE.md)).
 

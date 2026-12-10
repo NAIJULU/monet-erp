@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { mensajeError } from '@/lib/errores'
 import { formatoFecha } from '@/lib/formato'
 import { useCambiarEstado, usePedido } from '@/lib/queries/pedidos'
+import { MARCA } from '@/lib/marca'
 
 export function PortalDetalle() {
   const { pedidoId } = useParams()
@@ -69,7 +70,7 @@ export function PortalDetalle() {
               <DetalleLineas pedido={p} />
               {p.precio_pendiente && (
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Monet te confirmará el precio de los productos marcados “por confirmar”.
+                  {MARCA.nombre} te confirmará el precio de los productos marcados “por confirmar”.
                 </p>
               )}
             </CardContent>
@@ -127,7 +128,7 @@ export function PortalDetalle() {
         }
         descripcion={
           <div className="flex flex-col gap-3">
-            <p>Monet dejará de prepararlo. Si lo necesitas después, haz un pedido nuevo.</p>
+            <p>{MARCA.nombre} dejará de prepararlo. Si lo necesitas después, haz un pedido nuevo.</p>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="motivo-cancelacion" className="text-foreground">
                 Motivo (opcional)

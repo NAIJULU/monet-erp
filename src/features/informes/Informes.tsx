@@ -25,6 +25,7 @@ import { usePerfiles } from '@/lib/queries/ajustes'
 import { useBitacora, useInformeVentas, type RegistroBitacora } from '@/lib/queries/informes'
 import { useInventarioValorizado } from '@/lib/queries/inventario'
 import { cn } from '@/lib/utils'
+import { MARCA } from '@/lib/marca'
 
 const SERIES = [
   { clave: 'mayorista', nombre: 'Pedidos', color: 'var(--serie-pedidos)' },
@@ -128,7 +129,7 @@ function InformeVentas({ filas, desde, hasta }: { filas: FilaVenta[]; desde: str
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `monet-ventas-${desde}_a_${hasta}.csv`
+    a.download = `${MARCA.prefijoArchivo}-ventas-${desde}_a_${hasta}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }

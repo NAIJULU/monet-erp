@@ -19,6 +19,7 @@ import { precioAplicable } from '@/lib/precios'
 import { useClientes, useReglasPrecio } from '@/lib/queries/clientes'
 import { useCrearPedido, usePresentacionesActivas } from '@/lib/queries/pedidos'
 import { textoONulo } from '@/lib/texto'
+import { MARCA } from '@/lib/marca'
 
 export function NuevoPedido() {
   const [params] = useSearchParams()
@@ -192,7 +193,7 @@ export function NuevoPedido() {
             <LockKeyhole className="size-3.5 text-cacao" aria-hidden="true" /> Nota interna (opcional)
           </FieldLabel>
           <Textarea id="np-interna" rows={2} value={notaInterna} onChange={(e) => setNotaInterna(e.target.value)} />
-          <FieldDescription>Solo la ve el equipo de Monet.</FieldDescription>
+          <FieldDescription>Solo la ve el equipo de {MARCA.nombre}.</FieldDescription>
         </Field>
       </FieldGroup>
 

@@ -1,6 +1,7 @@
 // Utilidades de pedidos que no dependen de la interfaz.
 import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from './formato'
 import type { Pedido } from './tipos'
+import { MARCA } from '@/lib/marca'
 
 /** Días entre dos fechas "AAAA-MM-DD" (b − a). */
 export function diasEntre(a: string, b: string): number {
@@ -54,7 +55,7 @@ export function textoResumenPedido(
       : `• ${producto} a ${formatoPesos(l.precio_unitario)} = ${formatoPesos(l.subtotal)}`
   })
   const partes = [
-    'Monet · Heladería artesanal',
+    MARCA.encabezado,
     `Pedido #${pedido.id} — ${pedido.cliente}`,
     `Fecha del pedido: ${formatoFecha(pedido.fecha_pedido)}`,
     pedido.fecha_solicitada ? `Entrega: ${formatoFecha(pedido.fecha_solicitada)}` : null,

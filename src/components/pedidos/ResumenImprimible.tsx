@@ -1,5 +1,6 @@
 import { formatoFecha, formatoNumero, formatoPesos } from '@/lib/formato'
 import type { Pedido } from '@/lib/tipos'
+import { MARCA } from '@/lib/marca'
 
 /**
  * Versión para imprimir o guardar como PDF. Solo datos que puede ver el cliente:
@@ -10,8 +11,8 @@ export function ResumenImprimible({ pedido, nombreEstado }: { pedido: Pedido; no
     <section className="hidden text-[12pt] text-black print:block" aria-hidden="true">
       <header className="mb-6 flex items-center justify-between border-b border-black/20 pb-4">
         <div>
-          <p className="font-heading text-2xl tracking-[0.2em] uppercase">Monet</p>
-          <p className="text-sm">Heladería artesanal · Sabores del Llano</p>
+          <p className="font-heading text-2xl tracking-[0.2em] uppercase">{MARCA.nombre}</p>
+          {MARCA.lema && <p className="text-sm">{MARCA.lema}</p>}
         </div>
         <div className="text-right">
           <p className="font-heading text-xl">Pedido #{pedido.id}</p>
