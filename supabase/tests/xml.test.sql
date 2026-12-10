@@ -538,9 +538,156 @@ begin
 end $$;
 rollback;
 
+\echo '== db:xml-03 Facturas por correo: la bandeja (fase 11)'
+begin;
+-- La llave de servicio también usa las ayudas de las pruebas.
+grant usage on schema pruebas to service_role;
+grant execute on all functions in schema pruebas to service_role;
+do $$
+declare
+  v_correo jsonb := '{"remitente": "Lácteos La Pradera <facturas@pradera.test>", "asunto": "Factura FE-1042", "recibido_en": "2027-03-02T14:00:00Z"}';
+  -- Lo que manda la función «recibir-factura» cuando el adjunto es una factura.
+  v_buena jsonb;
+  v_r jsonb;
+  v_id bigint;
+  v_compra bigint;
+  v_n integer;
+begin
+  v_buena := v_correo || jsonb_build_object('correo_id', 'correo-1', 'adjunto', 'adj-1', 'tipo', 'factura', 'detalle', 'FE-1042.zip',
+    'xml_path', 'correo/' || pruebas.cufe(31) || '.xml', 'pdf_path', 'correo/' || pruebas.cufe(31) || '.pdf',
+    'factura', jsonb_build_object('cufe', upper(pruebas.cufe(31)), 'numero', 'FE-1042', 'fecha', '2027-03-01', 'total', 150000,
+      'emisor', jsonb_build_object('numero_documento', '800555111', 'dv', 3, 'nombre', 'Distribuidora El Trigal SAS'),
+      'adquirente', jsonb_build_object('numero_documento', '901234567', 'nombre', 'Alimentos de Prueba S.A.S.')));
+  update public.ajustes_negocio set nit = '901.234.567-8' where id = 1;
+  -- Los archivos que sube la función con la llave de servicio.
+  insert into storage.objects (bucket_id, name) values
+    ('facturas', 'correo/' || pruebas.cufe(31) || '.xml'), ('comprobantes', 'correo/' || pruebas.cufe(31) || '.pdf');
+
+  -- Solo la función (llave de servicio) recibe.
+  perform pruebas.afirmar(not has_function_privilege('authenticated', 'public.recibir_factura_correo(jsonb)', 'execute')
+    and not has_function_privilege('anon', 'public.recibir_factura_correo(jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'privado.recibir_factura_correo(jsonb)', 'execute')
+    and has_function_privilege('service_role', 'public.recibir_factura_correo(jsonb)', 'execute'),
+    'solo la llave de servicio recibe facturas');
+  perform pruebas.afirmar(not has_table_privilege('authenticated', 'public.facturas_recibidas', 'insert')
+    and not has_table_privilege('authenticated', 'public.facturas_recibidas', 'update')
+    and not has_table_privilege('authenticated', 'public.facturas_recibidas', 'delete')
+    and (select c.relrowsecurity from pg_class c where c.oid = 'public.facturas_recibidas'::regclass),
+    'la bandeja tiene RLS y nadie la escribe directo');
+
+  set local role service_role;
+  v_r := public.recibir_factura_correo(v_buena);
+  v_id := (v_r ->> 'id')::bigint;
+  perform pruebas.afirmar(v_r ->> 'estado' = 'por_confirmar' and v_r -> 'motivo' = 'null'::jsonb and (v_r ->> 'nueva')::boolean,
+    'a nombre del NIT de la empresa (con dígito de verificación en Ajustes) queda por confirmar');
+  perform pruebas.afirmar((select r.cufe = pruebas.cufe(31) and r.tercero_id = (select id from public.terceros where nombre = 'Distribuidora El Trigal')
+      and r.emisor_nombre = 'Distribuidora El Trigal SAS' and r.total = 150000 and r.fecha = '2027-03-01' and r.fragmento is null
+    from public.facturas_recibidas r where r.id = v_id),
+    'guarda el CUFE en minúscula y reconoce al proveedor por su NIT con o sin dígito de verificación');
+  v_r := public.recibir_factura_correo(v_buena);
+  perform pruebas.afirmar((v_r ->> 'id')::bigint = v_id and not (v_r ->> 'nueva')::boolean
+    and (select count(*) = 1 from public.facturas_recibidas), 'un aviso repetido de Resend no duplica nada');
+
+  v_r := public.recibir_factura_correo(v_buena || '{"correo_id": "correo-2"}');
+  perform pruebas.afirmar(v_r ->> 'estado' = 'rechazada' and v_r ->> 'motivo' = 'ya_en_bandeja',
+    'la misma factura en otro correo se rechaza: ya está en la bandeja');
+  v_r := public.recibir_factura_correo(jsonb_set(jsonb_set(v_buena || '{"correo_id": "correo-3"}', '{factura,adquirente}',
+    '{"numero_documento": "1020304050", "nombre": "La dueña"}'), '{factura,cufe}', to_jsonb(pruebas.cufe(34))));
+  perform pruebas.afirmar(v_r ->> 'estado' = 'rechazada' and v_r ->> 'motivo' = 'otro_nit', 'a nombre de otro NIT se rechaza');
+  v_r := public.recibir_factura_correo(jsonb_set(jsonb_set(v_buena || '{"correo_id": "correo-4"}', '{factura,adquirente}',
+    '{"numero_documento": "222222222222", "nombre": "Consumidor final"}'), '{factura,cufe}', to_jsonb(pruebas.cufe(32))));
+  perform pruebas.afirmar(v_r ->> 'estado' = 'rechazada' and v_r ->> 'motivo' = 'consumidor_final', 'a consumidor final se rechaza');
+  v_r := public.recibir_factura_correo(v_correo || '{"correo_id": "correo-5", "adjunto": "adj-9", "tipo": "ilegible",
+    "detalle": "Eso es una nota crédito o débito, no una factura. Regístrala a mano y adjunta la foto."}');
+  perform pruebas.afirmar(v_r ->> 'estado' = 'rechazada' and v_r ->> 'motivo' = 'ilegible'
+    and (select detalle like 'Eso es una nota crédito%' from public.facturas_recibidas where id = (v_r ->> 'id')::bigint),
+    'un adjunto que no se pudo leer se rechaza con lo que dijo el lector');
+  v_r := public.recibir_factura_correo('{"correo_id": "correo-6", "tipo": "sin_factura", "remitente": "Gmail <forwarding-noreply@google.test>",
+    "asunto": "Confirmación de reenvío", "fragmento": "Código de confirmación: 123456789"}');
+  perform pruebas.afirmar(v_r ->> 'estado' = 'otro_correo'
+    and (select fragmento = 'Código de confirmación: 123456789' and adjunto = '' from public.facturas_recibidas where id = (v_r ->> 'id')::bigint),
+    'un correo sin factura queda en «otros correos» con sus primeras líneas');
+  begin
+    perform public.recibir_factura_correo(jsonb_set(v_buena || '{"correo_id": "correo-7"}', '{factura,cufe}', '"no-es-un-cufe"'));
+    raise exception 'FALLO: aceptó una factura sin CUFE';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    perform pruebas.afirmar(sqlerrm = 'La factura no trae un CUFE válido.', 'sin CUFE válido no se guarda');
+  end;
+  reset role;
+
+  -- Quien no registra compras no ve la bandeja ni el PDF; quien sí, la ve.
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000b1');
+  set local role authenticated;
+  perform pruebas.afirmar((select count(*) = 0 from public.facturas_recibidas)
+    and (select count(*) = 0 from storage.objects where name like 'correo/%'), 'bodega no ve la bandeja ni sus archivos');
+  begin
+    perform public.descartar_factura_recibida(v_id, 'no');
+    raise exception 'FALLO: bodega descartó una factura';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    perform pruebas.afirmar(sqlerrm = 'No tienes permiso para registrar compras.', 'ni la descarta');
+  end;
+  reset role;
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000a7');
+  set local role authenticated;
+  perform pruebas.afirmar((select count(*) = 6 from public.facturas_recibidas), 'la contadora la ve');
+  reset role;
+
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000d7');
+  set local role authenticated;
+  perform pruebas.afirmar((select count(*) = 6 from public.facturas_recibidas)
+    and (select count(*) = 2 from storage.objects where name like 'correo/%'), 'Compras ve la bandeja, el XML y el PDF');
+
+  -- Confirmar: la app guarda el XML en su carpeta y registra la compra como en la fase 5.
+  perform pruebas.guardar_xml(pruebas.cufe(31));
+  v_compra := pruebas.factura(pruebas.cufe(31), jsonb_build_array(pruebas.renglon_crema(150000, 0)));
+  perform pruebas.afirmar((select estado = 'registrada' and compra_id = v_compra and motivo is null from public.facturas_recibidas where id = v_id),
+    'al registrar la compra, la factura sale de la bandeja enlazada a su compra');
+  perform pruebas.afirmar((select count(*) = 2 from public.facturas_recibidas where cufe = pruebas.cufe(31) and estado = 'registrada'),
+    'la copia repetida también queda como registrada');
+  -- La que salió a nombre de otro: si de verdad era del negocio, se registra igual.
+  perform pruebas.guardar_xml(pruebas.cufe(34));
+  perform pruebas.factura(pruebas.cufe(34), jsonb_build_array(pruebas.renglon_crema(150000, 0)));
+  perform pruebas.afirmar((select estado = 'registrada' from public.facturas_recibidas where correo_id = 'correo-3'),
+    'una rechazada por estar a nombre de otro, si se registra igual, sale de las rechazadas');
+  reset role;
+  set local role service_role;
+  v_r := public.recibir_factura_correo(v_buena || '{"correo_id": "correo-8"}');
+  perform pruebas.afirmar(v_r ->> 'motivo' = 'ya_registrada'
+    and (select compra_id = v_compra from public.facturas_recibidas where id = (v_r ->> 'id')::bigint),
+    'si llega otra vez ya registrada, se rechaza con el enlace a la compra');
+  reset role;
+
+  perform pruebas.ser('00000000-0000-0000-0000-0000000000d7');
+  set local role authenticated;
+  v_n := (select id from public.facturas_recibidas where correo_id = 'correo-6');
+  perform public.descartar_factura_recibida(v_n, 'Ya confirmé el reenvío');
+  perform pruebas.afirmar((select estado = 'descartada' and descartada_por = '00000000-0000-0000-0000-0000000000d7'
+      and motivo_descarte = 'Ya confirmé el reenvío' from public.facturas_recibidas where id = v_n), 'Compras descarta un correo');
+  begin
+    perform public.descartar_factura_recibida(v_id, 'no');
+    raise exception 'FALLO: descartó una factura registrada';
+  exception when raise_exception then
+    if sqlerrm like 'FALLO%' then raise; end if;
+    perform pruebas.afirmar(sqlerrm like 'Esa factura ya se registró como compra.%', 'una registrada no se descarta');
+  end;
+  reset role;
+
+  -- Sin NIT en Ajustes: queda por confirmar con el aviso.
+  update public.ajustes_negocio set nit = null where id = 1;
+  set local role service_role;
+  v_r := public.recibir_factura_correo(jsonb_set(v_buena || '{"correo_id": "correo-9"}', '{factura,cufe}', to_jsonb(pruebas.cufe(33))));
+  perform pruebas.afirmar(v_r ->> 'estado' = 'por_confirmar' and v_r ->> 'motivo' = 'sin_nit',
+    'sin el NIT en Ajustes queda por confirmar, con el aviso');
+  reset role;
+end $$;
+rollback;
+
 \echo '== Factura por XML: nada quedó a medias'
 select pruebas.afirmar(not exists (select 1 from public.compras where cufe is not null)
   and not exists (select 1 from public.proveedor_items)
+  and not exists (select 1 from public.facturas_recibidas)
   and not exists (select 1 from storage.objects where bucket_id = 'facturas'), 'las pruebas no dejaron facturas');
 
 \o

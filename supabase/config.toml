@@ -10,3 +10,9 @@ verify_jwt = false
 [functions.facturar]
 # Igual que la anterior: la función valida el token y el perfil ella misma.
 verify_jwt = false
+
+[functions.recibir-factura]
+# La llama Resend, no una persona: la función comprueba la firma del aviso
+# (RESEND_WEBHOOK_SECRET) antes de hacer cualquier cosa.
+verify_jwt = false
+import_map = "./functions/recibir-factura/deno.json"
