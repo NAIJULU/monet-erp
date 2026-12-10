@@ -115,6 +115,7 @@ export function CajaYBancos({ edita }: { edita: boolean }) {
         </CardContent>
       </Card>
       <AvisoEfectivo edita={edita} />
+      <DiasConciliacion edita={edita} />
       <FormularioTesoreria abierta={formulario !== null} alCambiar={(v) => !v && setFormulario(null)} cuenta={formulario?.cuenta} />
     </div>
   )
@@ -180,6 +181,57 @@ function AvisoEfectivo({ edita }: { edita: boolean }) {
           <p className="text-sm">
             Avisa a los {actual.dias_max_efectivo} días. Fondo de caja: {formatoPesos(actual.fondo_caja)}.
           </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Con cuántos días de diferencia la conciliación empareja sola un movimiento del banco. */
+function DiasConciliacion({ edita }: { edita: boolean }) {
+  const ajustes = useAjustesContables()
+  const guardar = useGuardarAjustesContables()
+  const [dias, setDias] = useState<number | null>(null)
+  const actual = ajustes.data
+
+  useEffect(() => {
+    if (actual) setDias(actual.dias_conciliacion)
+  }, [actual])
+
+  if (!actual) return null
+  const valido = dias !== null && Number.isInteger(dias) && dias >= 0 && dias <= 15
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Conciliación bancaria</CardTitle>
+        <CardDescription>
+          Al cargar un extracto, cada movimiento del banco se empareja con el registro del mismo valor si la fecha es la misma o está a
+          pocos días. Lo demás se empareja a mano.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {edita ? (
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              if (!valido) return
+              guardar.mutate({ dias_conciliacion: dias }, { onSuccess: () => toast.success('Guardado.'), onError: (e) => toast.error(mensajeError(e)) })
+            }}
+          >
+            <Field className="sm:max-w-52" data-invalid={!valido}>
+              <FieldLabel htmlFor="tes-dias-conciliacion">Días de diferencia</FieldLabel>
+              <CampoCantidad id="tes-dias-conciliacion" valor={dias} alCambiar={setDias} decimales={0} />
+              {!valido && <FieldError>Entre 0 y 15 días.</FieldError>}
+            </Field>
+            <Button type="submit" className="self-start" disabled={!valido || dias === actual.dias_conciliacion || guardar.isPending}>
+              {guardar.isPending ? 'Guardando…' : 'Guardar los días'}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-sm">Empareja con hasta {actual.dias_conciliacion} días de diferencia.</p>
         )}
       </CardContent>
     </Card>

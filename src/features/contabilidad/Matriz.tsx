@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { NOMBRE_ORIGEN_CUENTA } from '@/lib/contabilidad'
@@ -18,7 +19,7 @@ export function Matriz({ edita }: { edita: boolean }) {
   if (matriz.isError) return <ErrorCarga error={matriz.error} alReintentar={() => matriz.refetch()} />
   if (cuentas.isError) return <ErrorCarga error={cuentas.error} alReintentar={() => cuentas.refetch()} />
 
-  const cambiar = (d: { id: number; cuenta_id?: number; activo?: boolean }) =>
+  const cambiar = (d: { id: number; cuenta_id?: number; activo?: boolean; por_confirmar?: boolean }) =>
     guardar.mutate(d, { onSuccess: () => toast.success('Regla guardada.'), onError: (e) => toast.error(mensajeError(e)) })
 
   return (
@@ -54,7 +55,7 @@ export function Matriz({ edita }: { edita: boolean }) {
                               id={`regla-${r.id}`}
                               cuentas={cuentas.data}
                               valor={r.cuenta_id}
-                              alCambiar={(id) => id !== null && cambiar({ id: r.id, cuenta_id: id })}
+                              alCambiar={(id) => id !== null && cambiar({ id: r.id, cuenta_id: id, ...(r.por_confirmar ? { por_confirmar: false } : {}) })}
                               etiqueta={`Cuenta de la regla ${r.orden} de ${e.nombre}`}
                             />
                           ) : (
@@ -64,6 +65,17 @@ export function Matriz({ edita }: { edita: boolean }) {
                           <p className="text-sm">{NOMBRE_ORIGEN_CUENTA[r.origen_cuenta]}</p>
                         )}
                         {r.con_tercero && <p className="text-xs text-muted-foreground">Lleva el tercero del registro.</p>}
+                        {r.por_confirmar && (
+                          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <Badge variant="warning">Por confirmar</Badge>
+                            La cuenta es provisional y este hecho no se usa hasta confirmarla.
+                            {edita && (
+                              <Button size="sm" variant="outline" onClick={() => cambiar({ id: r.id, por_confirmar: false })}>
+                                Confirmar esta cuenta
+                              </Button>
+                            )}
+                          </p>
+                        )}
                       </div>
                       {edita ? (
                         <label className="flex items-center gap-2 text-sm">

@@ -53,6 +53,7 @@ const CUENTAS = [
   // Cierre, depreciación y renta (fase 7)
   ['159205', 'Depreciación acumulada de maquinaria y equipo', 'credito'], ['516005', 'Depreciación de equipos de administración', 'debito'],
   ['730510', 'Depreciación de equipos de planta', 'debito'], ['240405', 'Impuesto de renta por pagar', 'credito'],
+  ['530505', 'Gastos bancarios', 'debito'],
   ['360505', 'Utilidad del ejercicio', 'credito'], ['361005', 'Pérdida del ejercicio', 'debito'],
   ['370505', 'Utilidades acumuladas', 'credito'], ['371005', 'Pérdidas acumuladas', 'debito'],
   ['540505', 'Impuesto de renta y complementarios', 'debito'],
@@ -101,8 +102,8 @@ function datosIniciales() {
     acepta_movimiento: codigo.length > 1, cuenta_padre_id: codigo.length > 1 ? Number(codigo[0]) : null, suma_ica: null, rubro_ef_id: null,
   }))
   const idCuenta = (codigo) => cuentas_contables.find((c) => c.codigo === codigo)?.id ?? null
-  const regla = (id, evento, orden, lado, origen_cuenta, codigo = null, con_tercero = false, importe = 'total') => ({
-    id, evento, orden, lado, origen_cuenta, cuenta_id: idCuenta(codigo), importe, con_tercero, activo: true,
+  const regla = (id, evento, orden, lado, origen_cuenta, codigo = null, con_tercero = false, importe = 'total', por_confirmar = false) => ({
+    id, evento, orden, lado, origen_cuenta, cuenta_id: idCuenta(codigo), importe, con_tercero, activo: true, por_confirmar,
   })
   const insumosEnvuelto = [
     ['Cream Milk ALK', 'ingrediente', 325], ['Cream Milk ALP', 'ingrediente', 166.67], ['Arequipe', 'ingrediente', 350],
@@ -204,13 +205,13 @@ function datosIniciales() {
       ...SIN_DATOS_TRIBUTARIOS,
     })),
     cuentas_tesoreria: [
-      { id: 1, nombre: 'Caja menor (efectivo)', tipo: 'caja', cuenta_id: idCuenta('110505'), orden: 10, activo: true },
-      { id: 2, nombre: 'Banco', tipo: 'banco', cuenta_id: idCuenta('111005'), orden: 20, activo: true },
+      { id: 1, nombre: 'Caja menor (efectivo)', tipo: 'caja', cuenta_id: idCuenta('110505'), orden: 10, activo: true, formato_extracto: null },
+      { id: 2, nombre: 'Banco', tipo: 'banco', cuenta_id: idCuenta('111005'), orden: 20, activo: true, formato_extracto: null },
     ],
-    ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, fondo_caja: 0,
+    ajustes_contables: [{ id: 1, estado: 'practica', fecha_inicio_contable: '2026-01-01', cuenta_tesoreria_defecto_id: 1, dias_max_efectivo: 3, dias_conciliacion: 3, fondo_caja: 0,
       cuenta_inventario_insumos_id: idCuenta('140505'), cuenta_inventario_empaques_id: idCuenta('145505'), cuenta_inventario_productos_id: idCuenta('143005'), cuenta_activos_id: idCuenta('152005'), marco_contable: 'por_definir' }],
     periodos_contables: [],
-    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO', 'PR', 'IN', 'DP', 'CI'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
+    tipos_comprobante: ['AP', 'VE', 'RC', 'CE', 'NC', 'TR', 'AJ', 'CO', 'PR', 'IN', 'DP', 'CI', 'NB'].map((codigo) => ({ codigo, ultimo_numero: 0 })),
     eventos_contables: [
       ['gasto', 'Gasto', 'Un gasto registrado en Finanzas.', 'CE'], ['ingreso', 'Otro ingreso', 'Un ingreso que no es venta.', 'RC'],
       ['cobro_pedido', 'Pago de un pedido', 'El cliente paga lo que debía.', 'RC'], ['aporte_capital', 'Aporte de capital', 'Un socio pone plata en la empresa.', 'RC'],
@@ -230,6 +231,11 @@ function datosIniciales() {
       ['depreciacion', 'Depreciación de equipos', 'El desgaste de los equipos en un mes. Se registra al cerrar el mes.', 'DP'],
       ['provision_renta', 'Provisión de renta', 'El impuesto de renta estimado del año.', 'CI'],
       ['cierre_anual', 'Cierre del año', 'Las cuentas de resultado quedan en cero y el resultado pasa al patrimonio.', 'CI'],
+      // Conciliación bancaria (fase 8)
+      ['gasto_bancario', 'Gasto o comisión del banco', 'Desde la conciliación: lo que el banco cobra (cuota de manejo, comisiones).', 'NB'],
+      ['gmf', 'Impuesto 4×1000', 'Desde la conciliación: el gravamen a los movimientos financieros que descuenta el banco.', 'NB'],
+      ['rendimiento_bancario', 'Intereses que paga el banco', 'Desde la conciliación: los rendimientos que el banco abona a la cuenta.', 'NB'],
+      ['otro_bancario', 'Otro movimiento del banco', 'Desde la conciliación: un movimiento del banco que va a la cuenta que se elija en el momento.', 'NB'],
     ].map(([codigo, nombre, descripcion, tipo_comprobante], i) => ({ codigo, nombre, descripcion, tipo_comprobante, orden: (i + 1) * 10 })),
     reglas_contables: [
       regla(1, 'gasto', 10, 'debito', 'categoria'), regla(2, 'gasto', 20, 'credito', 'tesoreria'),
@@ -267,6 +273,12 @@ function datosIniciales() {
       regla(54, 'cierre_anual', 10, 'credito', 'fija', '360505', false, 'utilidad'), regla(55, 'cierre_anual', 20, 'debito', 'fija', '361005', false, 'perdida'),
       regla(56, 'cierre_anual', 30, 'credito', 'fija', '370505', false, 'utilidades_acumuladas'),
       regla(57, 'cierre_anual', 40, 'debito', 'fija', '371005', false, 'perdidas_acumuladas'),
+      // Conciliación bancaria (fase 8): las cuentas fijas quedan por confirmar.
+      regla(58, 'gasto_bancario', 10, 'debito', 'fija', '530505', false, 'total', true), regla(59, 'gasto_bancario', 20, 'credito', 'tesoreria'),
+      regla(60, 'gmf', 10, 'debito', 'fija', '530505', false, 'total', true), regla(61, 'gmf', 20, 'credito', 'tesoreria'),
+      regla(62, 'rendimiento_bancario', 10, 'debito', 'tesoreria'), regla(63, 'rendimiento_bancario', 20, 'credito', 'fija', '429505', false, 'total', true),
+      regla(64, 'otro_bancario', 10, 'debito', 'tesoreria', null, false, 'entra'), regla(65, 'otro_bancario', 20, 'credito', 'cuenta_del_item', null, true, 'entra'),
+      regla(66, 'otro_bancario', 30, 'debito', 'cuenta_del_item', null, true, 'sale'), regla(67, 'otro_bancario', 40, 'credito', 'tesoreria', null, false, 'sale'),
     ],
     traslados_tesoreria: [],
     arqueos_caja: [],
@@ -303,6 +315,11 @@ function datosIniciales() {
     depreciacion_activos: [],
     cierres_anuales: [],
     provisiones_renta: [],
+    // --- Conciliación bancaria (fase 8) ---
+    extractos_bancarios: [],
+    extracto_lineas: [],
+    extracto_clasificaciones: [],
+    conciliacion_partidas: [],
     comprobantes: [],
     comprobante_lineas: [],
     cola_contable: [],
@@ -435,6 +452,7 @@ export async function simularSupabase(contexto) {
       periodo = { id: sigId('periodos_contables'), anio, mes, estado: 'abierto', cerrado_en: null }
       db.periodos_contables.push(periodo)
     }
+    if (extra.reversa_de != null) soltarConciliacion(extra.reversa_de)
     const consecutivo = db.tipos_comprobante.find((x) => x.codigo === tipo)
     consecutivo.ultimo_numero += 1
     const c = { id: sigId('comprobantes'), tipo, numero: consecutivo.ultimo_numero, fecha, periodo_id: periodo.id, descripcion, evento: null,
@@ -685,6 +703,282 @@ export async function simularSupabase(contexto) {
       .map((l) => ({ cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, debito: l.credito, credito: l.debito }))
     asentar(c.tipo, c.fecha, `Reversa de ${c.tipo}-${c.numero}`, lineas, { reversa_de: c.id, origen_tabla: tabla, origen_id: id, evento: c.evento })
   }
+  // Igual que privado.registrar_traslado, sin los permisos: o entra completo o no entra.
+  function crearTraslado(origenId, destinoId, valor, fecha, nota, clientUuid) {
+    const t = { id: sigId('traslados_tesoreria'), fecha, origen_id: origenId, destino_id: destinoId, valor, nota: nota?.trim() || null,
+      soporte_path: null, client_uuid: clientUuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+    db.traslados_tesoreria.push(t)
+    const item = encolarTraslado(t)
+    // Un traslado sin comprobante dejaría los saldos mal.
+    if (item.estado === 'error') {
+      db.traslados_tesoreria = db.traslados_tesoreria.filter((x) => x !== t)
+      db.cola_contable = db.cola_contable.filter((i) => i !== item)
+      throw new Error(item.motivo)
+    }
+    return t
+  }
+
+  // --- Conciliación bancaria (fase 8) ---------------------------------------
+  const pesos = (n) => `$ ${Math.round(n).toLocaleString('es-CO')}`
+  const masDias = (fecha, n) => new Date(Date.parse(`${fecha}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+  const diasEntre = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000)
+  const fechaCorta = (f) => f.split('-').reverse().join('/')
+  const centavos = (n) => Math.round((n + Number.EPSILON) * 100) / 100
+  const porFechaEId = (a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id
+  const libroUsado = (lineaId) => db.conciliacion_partidas.some((p) => p.comprobante_linea_id === lineaId)
+  const pendienteLinea = (lineaId) => centavos(db.extracto_lineas.find((x) => x.id === lineaId).valor
+    - db.conciliacion_partidas.filter((p) => p.extracto_linea_id === lineaId).reduce((t, p) => t + p.valor, 0))
+  const extractoDeLinea = (lineaId) => db.extractos_bancarios.find((e) => e.id === db.extracto_lineas.find((x) => x.id === lineaId)?.extracto_id)
+  // El extracto cerrado que ya cruzó un comprobante, si lo hay.
+  const conciliacionCerradaDe = (comprobanteId) => db.conciliacion_partidas
+    .filter((p) => db.comprobante_lineas.some((l) => l.id === p.comprobante_linea_id && l.comprobante_id === comprobanteId))
+    .map((p) => extractoDeLinea(p.extracto_linea_id)).find((e) => e?.estado === 'cerrada')
+  // Igual que privado.exigir_periodo_abierto, en la parte de la conciliación.
+  function exigirSinConciliar(tabla, id) {
+    const c = vigenteDe(tabla, id)
+    const e = c && conciliacionCerradaDe(c.id)
+    if (e) throw new Error(`Este registro ya está conciliado con el banco (extracto del ${fechaCorta(e.desde)} al ${fechaCorta(e.hasta)}). Pide a la administración que reabra esa conciliación para corregirlo.`)
+  }
+  // Igual que privado.conciliacion_al_reversar: en una conciliación abierta se suelta; en una cerrada, no.
+  function soltarConciliacion(comprobanteId) {
+    const e = conciliacionCerradaDe(comprobanteId)
+    if (e) throw new Error(`Ese comprobante ya está conciliado con el banco (extracto del ${fechaCorta(e.desde)} al ${fechaCorta(e.hasta)}). Pide a la administración que reabra esa conciliación.`)
+    const suyas = db.conciliacion_partidas.filter((p) => db.comprobante_lineas.some((l) => l.id === p.comprobante_linea_id && l.comprobante_id === comprobanteId))
+    db.extracto_clasificaciones = db.extracto_clasificaciones.filter((c) => !suyas.some((p) => p.clasificacion_id === c.id))
+    db.conciliacion_partidas = db.conciliacion_partidas.filter((p) => !suyas.includes(p))
+  }
+  // Igual que privado.libros_sin_conciliar: lo del banco en los libros que ninguna conciliación ha usado.
+  function librosSinConciliar(tesoreriaId, hasta) {
+    return lineasDeCuenta(cuentaDeTesoreria(tesoreriaId).cuenta_id).filter((l) => l.comprobante.fecha <= hasta && !libroUsado(l.id)).map((l) => {
+      const k = l.comprobante
+      const par = db.comprobantes.find((x) => (k.reversa_de !== null && x.id === k.reversa_de) || x.reversa_de === k.id)
+      return { id: l.id, comprobante_id: k.id, comprobante: `${k.tipo}-${k.numero}`, fecha: k.fecha, descripcion: k.descripcion, valor: l.debito - l.credito,
+        origen_tabla: k.origen_tabla, origen_id: k.origen_id, reversado: !!par, par_fecha: par?.fecha ?? null,
+        par_libre: !!par && !db.comprobante_lineas.some((l2) => l2.comprobante_id === par.id && libroUsado(l2.id)) }
+    })
+  }
+  // Igual que privado.resumen_conciliacion.
+  function resumenConciliacion(e) {
+    const partida = ({ id, comprobante_id, comprobante, fecha, descripcion, valor }) => ({ id, comprobante_id, comprobante, fecha, descripcion, valor })
+    const total = (xs) => centavos(xs.reduce((t, x) => t + x.valor, 0))
+    const saldoLibros = centavos(lineasDeCuenta(cuentaDeTesoreria(e.cuenta_tesoreria_id).cuenta_id)
+      .filter((l) => l.comprobante.fecha <= e.hasta).reduce((t, l) => t + l.debito - l.credito, 0))
+    const noBanco = librosSinConciliar(e.cuenta_tesoreria_id, e.hasta).filter((x) => !(x.par_libre && x.par_fecha <= e.hasta)).sort(porFechaEId).map(partida)
+    const posterior = db.conciliacion_partidas.flatMap((p) => {
+      const e2 = extractoDeLinea(p.extracto_linea_id)
+      const l = db.comprobante_lineas.find((x) => x.id === p.comprobante_linea_id)
+      const k = l && db.comprobantes.find((x) => x.id === l.comprobante_id)
+      return k && e2.cuenta_tesoreria_id === e.cuenta_tesoreria_id && e2.hasta <= e.hasta && k.fecha > e.hasta
+        ? [{ id: l.id, comprobante_id: k.id, comprobante: `${k.tipo}-${k.numero}`, fecha: k.fecha, descripcion: k.descripcion, valor: p.valor }] : []
+    }).sort(porFechaEId)
+    const pendientes = db.extracto_lineas.filter((el) => el.extracto_id === e.id).map((el) => pendienteLinea(el.id))
+    return { fecha_corte: e.hasta, saldo_extracto: e.saldo_final, saldo_libros: saldoLibros,
+      en_libros_no_banco: { total: total(noBanco), partidas: noBanco }, en_banco_posterior: { total: total(posterior), partidas: posterior },
+      por_explicar: centavos(pendientes.reduce((t, x) => t + x, 0)), lineas_por_explicar: pendientes.filter((x) => x !== 0).length,
+      diferencia: centavos(e.saldo_final - (saldoLibros - total(noBanco) + total(posterior))) }
+  }
+  const enlazarPartida = (lineaId, libroId, valor, extra = {}) => db.conciliacion_partidas.push({ id: sigId('conciliacion_partidas'),
+    extracto_linea_id: lineaId, comprobante_linea_id: libroId, valor, automatico: false, clasificacion_id: null,
+    creado_por: cuentas[correoActual].id, creado_en: ahora(), ...extra })
+  // Igual que privado.emparejar_pendientes: mismo valor; primero la misma fecha, después la más cercana dentro de la tolerancia.
+  function emparejarPendientes(e) {
+    const cuenta = cuentaDeTesoreria(e.cuenta_tesoreria_id).cuenta_id
+    const sinPartidas = (el) => !db.conciliacion_partidas.some((p) => p.extracto_linea_id === el.id)
+    const suyas = db.extracto_lineas.filter((x) => x.extracto_id === e.id)
+    let cuantas = 0
+    for (const el of suyas.filter((x) => x.tipo === 'saldo_inicial' && sinPartidas(x))) {
+      const antes = librosSinConciliar(e.cuenta_tesoreria_id, masDias(e.desde, -1))
+      if (antes.length && centavos(antes.reduce((t, x) => t + x.valor, 0)) === el.valor) {
+        antes.forEach((x) => enlazarPartida(el.id, x.id, x.valor, { automatico: true }))
+        cuantas += 1
+      }
+    }
+    for (const tolerancia of [0, db.ajustes_contables[0].dias_conciliacion]) {
+      for (const el of suyas.filter((x) => x.tipo === 'movimiento').sort((a, b) => a.fecha.localeCompare(b.fecha) || a.orden - b.orden)) {
+        if (!sinPartidas(el)) continue
+        const lejos = (l) => Math.abs(diasEntre(l.comprobante.fecha, el.fecha))
+        const libro = lineasDeCuenta(cuenta).filter((l) => l.debito - l.credito === el.valor && lejos(l) <= tolerancia && !libroUsado(l.id)
+          // Un comprobante reversado o su reversa no se cruzan solos.
+          && l.comprobante.reversa_de === null && !db.comprobantes.some((r) => r.reversa_de === l.comprobante.id))
+          .sort((a, b) => lejos(a) - lejos(b) || a.comprobante.fecha.localeCompare(b.comprobante.fecha) || a.id - b.id)[0]
+        if (libro) {
+          enlazarPartida(el.id, libro.id, libro.debito - libro.credito, { automatico: true })
+          cuantas += 1
+        }
+      }
+    }
+    return cuantas
+  }
+  // Igual que privado.conciliacion: el extracto, sus líneas, lo que queda en libros y el resumen.
+  function verConciliacion(e) {
+    const dias = db.ajustes_contables[0].dias_conciliacion
+    const lineas = db.extracto_lineas.filter((el) => el.extracto_id === e.id).sort((a, b) => a.orden - b.orden).map((el) => {
+      const partidas = db.conciliacion_partidas.filter((p) => p.extracto_linea_id === el.id).map((p) => {
+        const l = db.comprobante_lineas.find((x) => x.id === p.comprobante_linea_id)
+        const k = l && db.comprobantes.find((x) => x.id === l.comprobante_id)
+        return { id: p.id, comprobante_linea_id: p.comprobante_linea_id, comprobante_id: k?.id ?? null, comprobante: k ? `${k.tipo}-${k.numero}` : null,
+          fecha: k?.fecha ?? null, descripcion: k?.descripcion ?? null, valor: p.valor, automatico: p.automatico, clasificacion_id: p.clasificacion_id }
+      }).sort((a, b) => (a.fecha ?? '').localeCompare(b.fecha ?? '') || a.id - b.id)
+      const pendiente = pendienteLinea(el.id)
+      return { id: el.id, orden: el.orden, tipo: el.tipo, fecha: el.fecha, descripcion: el.descripcion, referencia: el.referencia, valor: el.valor, pendiente,
+        estado: pendiente === 0 ? 'emparejada' : partidas.length === 0 ? 'sin_origen' : 'parcial', partidas,
+        clasificaciones: db.extracto_clasificaciones.filter((c) => c.extracto_linea_id === el.id).sort((a, b) => a.id - b.id)
+          .map(({ id, motivo, valor, fecha, nota, registro_tabla, registro_id }) => ({ id, motivo, valor, fecha, nota, registro_tabla, registro_id })) }
+    })
+    // Lo que queda en libros hasta el corte, más lo registrado unos días después.
+    const libros = e.estado !== 'abierta' ? [] : librosSinConciliar(e.cuenta_tesoreria_id, masDias(e.hasta, dias))
+      .filter((x) => (x.fecha <= e.hasta ? !(x.par_libre && x.par_fecha <= e.hasta) : !x.reversado)).sort(porFechaEId)
+      .map(({ id, comprobante_id, comprobante, fecha, descripcion, valor, origen_tabla, origen_id }) => (
+        { id, comprobante_id, comprobante, fecha, descripcion, valor, origen_tabla, origen_id, posterior: fecha > e.hasta }))
+    return {
+      extracto: { id: e.id, cuenta_tesoreria_id: e.cuenta_tesoreria_id, cuenta: cuentaDeTesoreria(e.cuenta_tesoreria_id).nombre, desde: e.desde, hasta: e.hasta,
+        saldo_inicial: e.saldo_inicial, saldo_final: e.saldo_final, archivo_nombre: e.archivo_nombre, estado: e.estado, cerrada_en: e.cerrada_en,
+        es_ultimo: !db.extractos_bancarios.some((x) => x.cuenta_tesoreria_id === e.cuenta_tesoreria_id && x.hasta > e.hasta) },
+      tolerancia_dias: dias, lineas, libros, resumen: e.estado === 'cerrada' ? e.resumen : resumenConciliacion(e),
+    }
+  }
+  // Igual que privado.importar_extracto.
+  function importarExtracto(a) {
+    const repetido = db.extractos_bancarios.find((e) => e.client_uuid === a.p_client_uuid)
+    if (repetido) return { id: repetido.id, repetido: true }
+    const tes = cuentaDeTesoreria(a.p_cuenta_tesoreria_id)
+    const lineas = a.p_lineas ?? []
+    if (!tes?.activo) throw new Error('Elige de qué cuenta es el extracto.')
+    if (tes.tipo === 'caja') throw new Error('La caja no tiene extracto: se cuenta en Finanzas › Caja y bancos.')
+    if (!a.p_desde || !a.p_hasta || a.p_hasta < a.p_desde) throw new Error('Revisa las fechas del extracto.')
+    if (a.p_hasta > hoy()) throw new Error('El extracto no puede terminar en una fecha futura.')
+    if (a.p_desde < db.ajustes_contables[0].fecha_inicio_contable) {
+      throw new Error('El extracto empieza antes del inicio de la contabilidad. Cárgalo desde esa fecha, con el saldo que tenía el banco ese día.')
+    }
+    if (a.p_saldo_inicial == null || a.p_saldo_final == null) throw new Error('Escribe el saldo inicial y el saldo final del extracto.')
+    if (lineas.length > 5000) throw new Error('El extracto trae más de 5.000 movimientos. Cárgalo por periodos más cortos.')
+    if (lineas.some((l) => !l.fecha || l.valor == null || l.fecha < a.p_desde || l.fecha > a.p_hasta || centavos(l.valor) === 0)) {
+      throw new Error('Hay movimientos sin fecha, sin valor o por fuera de las fechas del extracto.')
+    }
+    const inicial = centavos(a.p_saldo_inicial)
+    const final = centavos(a.p_saldo_final)
+    const descuadre = centavos(final - inicial - lineas.reduce((t, l) => t + centavos(l.valor), 0))
+    if (descuadre !== 0) {
+      throw new Error(`El saldo inicial más los movimientos no da el saldo final (falta o sobra ${pesos(Math.abs(descuadre))}). Revisa los saldos o si al archivo le faltan movimientos.`)
+    }
+    // Los extractos de una cuenta van en cadena: cada uno arranca donde terminó el anterior.
+    const anterior = db.extractos_bancarios.filter((e) => e.cuenta_tesoreria_id === tes.id).sort((x, y) => y.hasta.localeCompare(x.hasta))[0]
+    if (anterior) {
+      if (anterior.estado !== 'cerrada') throw new Error(`Cierra primero la conciliación del ${fechaCorta(anterior.desde)} al ${fechaCorta(anterior.hasta)}.`)
+      if (a.p_desde <= anterior.hasta) throw new Error(`Ya hay un extracto de esta cuenta hasta el ${fechaCorta(anterior.hasta)}. El nuevo debe empezar después.`)
+      if (inicial !== anterior.saldo_final) {
+        throw new Error(`El saldo inicial no es el saldo final del extracto anterior (${pesos(anterior.saldo_final)}). ¿Falta un extracto entre los dos?`)
+      }
+    }
+    const e = { id: sigId('extractos_bancarios'), cuenta_tesoreria_id: tes.id, desde: a.p_desde, hasta: a.p_hasta, saldo_inicial: inicial, saldo_final: final,
+      archivo_nombre: a.p_archivo_nombre?.trim().slice(0, 200) || null, estado: 'abierta', cerrada_en: null, cerrada_por: null, resumen: null,
+      client_uuid: a.p_client_uuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+    db.extractos_bancarios.push(e)
+    const nueva = (orden, tipo, fecha, descripcion, referencia, valor) => db.extracto_lineas.push(
+      { id: sigId('extracto_lineas'), extracto_id: e.id, orden, tipo, fecha, descripcion, referencia, valor })
+    // En el primer extracto, el saldo con que arranca el banco también se explica.
+    if (!anterior && (inicial !== 0 || librosSinConciliar(tes.id, masDias(a.p_desde, -1)).length)) {
+      nueva(0, 'saldo_inicial', a.p_desde, 'Saldo inicial del extracto', null, inicial)
+    }
+    lineas.forEach((l, i) => nueva(i + 1, 'movimiento', l.fecha, l.descripcion?.trim().slice(0, 300) || 'Sin descripción',
+      l.referencia?.trim().slice(0, 100) || null, centavos(l.valor)))
+    if (a.p_formato != null) tes.formato_extracto = a.p_formato
+    return { id: e.id, repetido: false, lineas: lineas.length, emparejadas: emparejarPendientes(e) }
+  }
+  // Igual que privado.clasificar_linea: registra lo que no tenía origen y lo deja emparejado.
+  function clasificarLinea(lineaId, motivo, datos, clientUuid) {
+    const repetida = db.extracto_clasificaciones.find((c) => c.client_uuid === clientUuid)
+    if (repetida) return { clasificacion_id: repetida.id, pendiente: pendienteLinea(lineaId) }
+    if (!['gasto_bancario', 'gmf', 'intereses', 'cobro_pedido', 'consignacion', 'retiro', 'otro'].includes(motivo)) throw new Error('Elige qué fue ese movimiento.')
+    const e = extractoAbiertoDe(lineaId)
+    const linea = db.extracto_lineas.find((x) => x.id === lineaId)
+    const tes = cuentaDeTesoreria(e.cuenta_tesoreria_id)
+    const pendiente = pendienteLinea(lineaId)
+    if (pendiente === 0) throw new Error('Esa línea ya está explicada.')
+    const valor = centavos(datos.valor ?? Math.abs(pendiente))
+    if (valor <= 0 || valor > Math.abs(pendiente)) throw new Error('El valor debe ser mayor que cero y no pasar de lo que falta por explicar.')
+    const fecha = datos.fecha ?? linea.fecha
+    if (fecha < linea.fecha) throw new Error('La fecha del registro no puede ser anterior a la del banco.')
+    if (fecha > hoy()) throw new Error('La fecha no puede ser futura.')
+    if (['gasto_bancario', 'gmf', 'retiro'].includes(motivo) && pendiente > 0) throw new Error('Ese motivo es para plata que salió del banco, y aquí falta explicar una entrada.')
+    if (['intereses', 'consignacion', 'cobro_pedido'].includes(motivo) && pendiente < 0) throw new Error('Ese motivo es para plata que entró al banco, y aquí falta explicar una salida.')
+    if (linea.tipo === 'saldo_inicial' && motivo !== 'otro') throw new Error('El saldo inicial se explica con los movimientos que traían los libros o con «Otro».')
+    const nota = datos.nota?.trim() || null
+    const clas = { id: sigId('extracto_clasificaciones'), extracto_linea_id: lineaId, motivo, valor: Math.sign(pendiente) * valor, fecha, nota,
+      registro_tabla: null, registro_id: null, client_uuid: clientUuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+    let comprobanteId
+    if (['gasto_bancario', 'gmf', 'intereses', 'otro'].includes(motivo)) {
+      const evento = { gasto_bancario: 'gasto_bancario', gmf: 'gmf', intereses: 'rendimiento_bancario', otro: 'otro_bancario' }[motivo]
+      const nombre = db.eventos_contables.find((x) => x.codigo === evento).nombre
+      const reglas = db.reglas_contables.filter((r) => r.evento === evento && r.activo)
+      if (reglas.some((r) => r.por_confirmar)) throw new Error(`Confirma primero a qué cuenta va «${nombre}». Lo define quien lleva la contabilidad.`)
+      if (motivo === 'otro' && datos.cuenta_id == null) throw new Error('Elige a qué cuenta va.')
+      if (motivo === 'otro' && datos.cuenta_id === tes.cuenta_id) throw new Error('Elige una cuenta distinta a la del banco.')
+      const contra = motivo === 'otro' ? datos.cuenta_id : reglas.find((r) => r.origen_cuenta === 'fija').cuenta_id
+      const tercero = motivo === 'otro' ? (datos.tercero_id ?? null) : null
+      const lineas = pendiente > 0
+        ? [{ cuenta_id: tes.cuenta_id, debito: valor }, { cuenta_id: contra, credito: valor, tercero_id: tercero, detalle: linea.descripcion }]
+        : [{ cuenta_id: contra, debito: valor, tercero_id: tercero, detalle: linea.descripcion }, { cuenta_id: tes.cuenta_id, credito: valor }]
+      comprobanteId = asentar('NB', fecha, nota ?? `${nombre} · ${linea.descripcion}`, lineas, { evento, origen_tabla: 'extracto_clasificaciones', origen_id: clas.id })
+    } else if (['consignacion', 'retiro'].includes(motivo)) {
+      const cajas = db.cuentas_tesoreria.filter((t) => t.tipo === 'caja' && t.activo)
+      const otra = datos.cuenta_tesoreria_id ?? (cajas.length === 1 ? cajas[0].id : null)
+      if (otra == null) throw new Error('Elige la caja o cuenta del otro lado.')
+      const t = crearTraslado(motivo === 'consignacion' ? otra : tes.id, motivo === 'consignacion' ? tes.id : otra, valor, fecha,
+        nota ?? `Desde la conciliación: ${linea.descripcion}`, clientUuid)
+      Object.assign(clas, { registro_tabla: 'traslados_tesoreria', registro_id: t.id })
+      comprobanteId = vigenteDe('traslados_tesoreria', t.id).id
+    } else {
+      const pedido = db.pedidos.find((x) => x.id === datos.pedido_id && x.estado !== 'cancelado')
+      if (!pedido) throw new Error('Elige el pedido que pagó el cliente.')
+      const saldo = pedido.total - pagadoDePedido(pedido.id)
+      if (valor > saldo) throw new Error(`Ese pedido solo debe ${pesos(Math.max(saldo, 0))}.`)
+      const metodos = db.metodos_pago.filter((m) => m.cuenta_tesoreria_id === tes.id && m.activo)
+      if (datos.metodo_pago_id == null && metodos.length === 0) throw new Error(`Ningún método de pago entra a «${tes.nombre}». Asígnalo en Contabilidad › Configuración › Caja y bancos.`)
+      if (datos.metodo_pago_id == null && metodos.length > 1) throw new Error('Elige con qué método pagó el cliente.')
+      if (datos.metodo_pago_id != null && !db.metodos_pago.some((m) => m.id === datos.metodo_pago_id && m.cuenta_tesoreria_id === tes.id)) {
+        throw new Error(`Ese método de pago no entra a «${tes.nombre}».`)
+      }
+      const categoria = db.categorias_finanzas.find((c) => c.tipo === 'ingreso' && c.uso === 'cobro_pedido' && c.activo)
+      if (!categoria) throw new Error('No hay una categoría de ingresos para los pagos de pedidos. Créala en Ajustes.')
+      const m = { id: sigId('movimientos_financieros'), comprobante_path: null, evento_id: null, fecha, tipo: 'ingreso', categoria_id: categoria.id,
+        concepto: nota ?? `Pago pedido #${pedido.id} · ${db.clientes.find((c) => c.id === pedido.cliente_id).nombre}`, valor,
+        metodo_pago_id: datos.metodo_pago_id ?? metodos[0].id, pedido_id: pedido.id, client_uuid: clientUuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
+      db.movimientos_financieros.push(m)
+      const item = encolar(m)
+      // Un cobro sin comprobante no explicaría nada: o entra completo o no entra.
+      if (!vigenteDe('movimientos_financieros', m.id)) {
+        db.movimientos_financieros = db.movimientos_financieros.filter((x) => x !== m)
+        db.cola_contable = db.cola_contable.filter((i) => i !== item)
+        throw new Error(item?.motivo ?? 'No se pudo contabilizar el pago.')
+      }
+      Object.assign(clas, { registro_tabla: 'movimientos_financieros', registro_id: m.id })
+      comprobanteId = vigenteDe('movimientos_financieros', m.id).id
+    }
+    db.extracto_clasificaciones.push(clas)
+    // El lado del banco de ese comprobante es lo que explica la línea.
+    const libro = db.comprobante_lineas.find((l) => l.comprobante_id === comprobanteId && l.cuenta_id === tes.cuenta_id)
+    enlazarPartida(lineaId, libro.id, libro.debito - libro.credito, { clasificacion_id: clas.id })
+    return { clasificacion_id: clas.id, comprobante_id: comprobanteId, pendiente: pendienteLinea(lineaId) }
+  }
+  function extractoAbiertoDe(lineaId) {
+    const e = extractoDeLinea(lineaId)
+    if (!e) throw new Error('Esa línea del extracto no existe.')
+    if (e.estado !== 'abierta') throw new Error('Esa conciliación ya está cerrada. Reábrela para cambiarla.')
+    return e
+  }
+  const pagadoDePedido = (pedidoId) => db.movimientos_financieros.filter((m) => m.pedido_id === pedidoId && m.tipo === 'ingreso').reduce((t, m) => t + m.valor, 0)
+  // Igual que privado.deshacer_linea_interno: suelta lo emparejado y deshace lo que se registró desde la conciliación.
+  function deshacerLinea(lineaId) {
+    for (const clas of db.extracto_clasificaciones.filter((c) => c.extracto_linea_id === lineaId).sort((a, b) => b.id - a.id)) {
+      // Primero el enlace: así la reversa no encuentra nada conciliado.
+      db.conciliacion_partidas = db.conciliacion_partidas.filter((p) => p.clasificacion_id !== clas.id)
+      reversarOrigen(clas.registro_tabla ?? 'extracto_clasificaciones', clas.registro_id ?? clas.id)
+      if (clas.registro_tabla) db[clas.registro_tabla] = db[clas.registro_tabla].filter((x) => x.id !== clas.registro_id)
+      db.extracto_clasificaciones = db.extracto_clasificaciones.filter((c) => c !== clas)
+    }
+    db.conciliacion_partidas = db.conciliacion_partidas.filter((p) => p.extracto_linea_id !== lineaId)
+  }
 
   // --- Cierre, depreciación y estados financieros (fase 7) ------------------
   const finDeMes = (anio, mes) => new Date(Date.UTC(anio, mes, 0)).toISOString().slice(0, 10)
@@ -730,7 +1024,15 @@ export async function simularSupabase(contexto) {
       anteriores_abiertos: db.periodos_contables.filter((x) => x.estado === 'abierto' && (x.anio < anio || (x.anio === anio && x.mes < mes))).length,
       anio_cerrado: !!cierreVigente(anio), depreciacion: { total: r2(equipos.reduce((t, e) => t + e.valor, 0)), equipos },
       equipos_sin_datos: db.activos_fijos.filter((f) => f.estado === 'activo' && f.vida_util_meses == null && f.fecha_compra <= finDeMes(anio, mes))
-        .map((f) => ({ id: f.id, descripcion: f.descripcion })) }
+        .map((f) => ({ id: f.id, descripcion: f.descripcion })),
+      // Solo aviso: los bancos con movimientos que no tienen una conciliación cerrada hasta el fin del mes.
+      bancos_sin_conciliar: db.cuentas_tesoreria.filter((t) => t.activo
+        && (t.tipo === 'banco' || db.extractos_bancarios.some((e) => e.cuenta_tesoreria_id === t.id))
+        && lineasDeCuenta(t.cuenta_id).some((l) => l.comprobante.fecha <= finDeMes(anio, mes)))
+        .sort((a, b) => a.orden - b.orden || a.id - b.id)
+        .map((t) => ({ id: t.id, nombre: t.nombre, conciliado_hasta: db.extractos_bancarios
+          .filter((e) => e.cuenta_tesoreria_id === t.id && e.estado === 'cerrada').map((e) => e.hasta).sort().at(-1) ?? null }))
+        .filter((b) => b.conciliado_hasta === null || b.conciliado_hasta < finDeMes(anio, mes)) }
   }
   // Igual que privado.rubros_de_cuentas: a mano, o cajas y bancos a efectivo, o el prefijo más largo, o el renglón de la clase.
   function rubroDeCuenta(c) {
@@ -1627,6 +1929,8 @@ export async function simularSupabase(contexto) {
     if (['rubros_ef', 'depreciaciones_mes', 'depreciacion_activos', 'cierres_anuales', 'provisiones_renta'].includes(tabla)) {
       return veContabilidad() ? [...filas].sort((a, b) => (a.orden ?? a.id) - (b.orden ?? b.id)) : []
     }
+    if (tabla === 'extractos_bancarios') return veContabilidad() ? [...filas].sort((a, b) => b.hasta.localeCompare(a.hasta)) : []
+    if (['extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas'].includes(tabla)) return veContabilidad() ? filas : []
     if (tabla === 'traslados_tesoreria') return veContabilidad() || puede('finanzas') ? filas : []
     if (tabla === 'arqueos_caja') return veContabilidad() || puede('finanzas') ? filas : puede('ferias') ? filas.filter((a) => a.evento_id !== null) : []
     if (tabla === 'cuentas_tesoreria' || tabla === 'ajustes_contables') return ['admin', 'operador', 'contador'].includes(perfilActual().rol) ? filas : []
@@ -1941,17 +2245,11 @@ export async function simularSupabase(contexto) {
         if (!todo && origen.tipo !== 'caja') return regla('Solo puedes registrar plata que sale de la caja. Los retiros del banco los registra la administración.')
         if (fecha > hoy()) return regla('La fecha no puede ser futura.')
         if (fecha < db.ajustes_contables[0].fecha_inicio_contable) return regla('La fecha es anterior al inicio de la contabilidad.')
-        const t = { id: sigId('traslados_tesoreria'), fecha, origen_id: origen.id, destino_id: destino.id, valor: args.p_valor, nota: args.p_nota?.trim() || null,
-          soporte_path: null, client_uuid: args.p_client_uuid, creado_por: cuentas[correoActual].id, creado_en: ahora() }
-        db.traslados_tesoreria.push(t)
-        const item = encolarTraslado(t)
-        // Un traslado sin comprobante dejaría los saldos mal: o entra completo o no entra.
-        if (item.estado === 'error') {
-          db.traslados_tesoreria = db.traslados_tesoreria.filter((x) => x !== t)
-          db.cola_contable = db.cola_contable.filter((i) => i !== item)
-          return regla(item.motivo)
+        try {
+          return responder(crearTraslado(origen.id, destino.id, args.p_valor, fecha, args.p_nota, args.p_client_uuid).id)
+        } catch (e) {
+          return regla(e.message)
         }
-        return responder(t.id)
       }
       if (fn === 'adjuntar_soporte_traslado') {
         const yo = cuentas[correoActual].id
@@ -1964,6 +2262,7 @@ export async function simularSupabase(contexto) {
       if (fn === 'anular_traslado') {
         if (!(perfilActual().rol === 'admin' || puede('contabilidad'))) return sinPermiso('Solo la administración puede anular una consignación.')
         try {
+          exigirSinConciliar('traslados_tesoreria', args.p_id)
           reversarOrigen('traslados_tesoreria', args.p_id)
         } catch (e) {
           return regla(e.message)
@@ -2195,6 +2494,90 @@ export async function simularSupabase(contexto) {
             depreciacion_inicial: f.depreciacion_inicial, depreciado: r2(f.depreciacion_inicial + depreciadoDe(f.id).reduce((t, d) => t + d.valor, 0)),
             meses_depreciados: depreciadoDe(f.id).length }
         }))
+      }
+      // --- Conciliación bancaria (fase 8) ---
+      if (fn === 'conciliacion' || fn === 'pedidos_por_cobrar') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        if (fn === 'pedidos_por_cobrar') {
+          return responder(db.pedidos.filter((x) => x.estado !== 'cancelado' && x.total > pagadoDePedido(x.id)).map((x) => ({
+            pedido_id: x.id, cliente: db.clientes.find((c) => c.id === x.cliente_id).nombre, fecha: x.fecha_solicitada ?? fechaBogota(x.fecha_pedido),
+            total: x.total, pagado: pagadoDePedido(x.id), saldo: x.total - pagadoDePedido(x.id) }))
+            .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.pedido_id - a.pedido_id))
+        }
+        const e = db.extractos_bancarios.find((x) => x.id === args.p_extracto_id)
+        return e ? responder(verConciliacion(e)) : regla('Ese extracto no existe.')
+      }
+      const ESCRITURA_CONCILIACION = ['importar_extracto', 'emparejar_extracto', 'emparejar_linea', 'clasificar_linea', 'deshacer_linea',
+        'cerrar_conciliacion', 'reabrir_conciliacion', 'eliminar_extracto']
+      if (ESCRITURA_CONCILIACION.includes(fn)) {
+        const nada = () => route.fulfill({ status: 204, headers: cors, body: '' })
+        if (fn === 'reabrir_conciliacion' ? perfilActual().rol !== 'admin' : !puede('contabilidad')) {
+          return sinPermiso(fn === 'reabrir_conciliacion' ? 'Solo la administración puede reabrir una conciliación.' : 'No tienes permiso para cambiar la contabilidad.')
+        }
+        // Como en la base, la función entra completa o no entra.
+        const TOCA = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'traslados_tesoreria',
+          'movimientos_financieros', 'cuentas_tesoreria', 'extractos_bancarios', 'extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas']
+        const foto = structuredClone(Object.fromEntries(TOCA.map((k) => [k, db[k]])))
+        try {
+          if (fn === 'importar_extracto') {
+            if (!args.p_client_uuid) return regla('Falta el identificador del registro.')
+            return responder(importarExtracto(args))
+          }
+          if (fn === 'emparejar_linea') {
+            const e = extractoAbiertoDe(args.p_linea_id)
+            const cuenta = cuentaDeTesoreria(e.cuenta_tesoreria_id).cuenta_id
+            const ids = [...new Set(args.p_comprobante_linea_ids ?? [])]
+            if (!ids.length) return regla('Marca al menos un movimiento de los libros.')
+            for (const id of ids) {
+              const l = db.comprobante_lineas.find((x) => x.id === id && x.cuenta_id === cuenta)
+              if (!l) throw new Error('Uno de los movimientos no es de esta cuenta del banco.')
+              if (libroUsado(id)) throw new Error('Uno de los movimientos ya está emparejado con otra línea del banco.')
+              enlazarPartida(args.p_linea_id, id, l.debito - l.credito)
+            }
+            return responder(pendienteLinea(args.p_linea_id))
+          }
+          if (fn === 'clasificar_linea') {
+            if (!args.p_client_uuid) return regla('Falta el identificador del registro.')
+            return responder(clasificarLinea(args.p_linea_id, args.p_motivo, args.p_datos ?? {}, args.p_client_uuid))
+          }
+          if (fn === 'deshacer_linea') {
+            extractoAbiertoDe(args.p_linea_id)
+            deshacerLinea(args.p_linea_id)
+            return nada()
+          }
+          const e = db.extractos_bancarios.find((x) => x.id === args.p_extracto_id)
+          if (!e) return regla('Ese extracto no existe.')
+          if (fn === 'emparejar_extracto') {
+            if (e.estado !== 'abierta') return regla('Esa conciliación ya está cerrada. Reábrela para cambiarla.')
+            return responder(emparejarPendientes(e))
+          }
+          if (fn === 'cerrar_conciliacion') {
+            if (e.estado === 'cerrada') return responder(e.resumen)
+            const resumen = resumenConciliacion(e)
+            if (resumen.lineas_por_explicar > 0) return regla(`Faltan ${resumen.lineas_por_explicar} movimientos del banco por explicar. Emparéjalos o clasifícalos antes de cerrar.`)
+            if (resumen.diferencia !== 0) return regla(`La conciliación no cuadra: el saldo del extracto no es el de los libros con sus partidas (diferencia ${pesos(resumen.diferencia)}).`)
+            Object.assign(e, { estado: 'cerrada', cerrada_en: ahora(), cerrada_por: cuentas[correoActual].id, resumen })
+            return responder(resumen)
+          }
+          if (fn === 'reabrir_conciliacion') {
+            if (e.estado === 'abierta') return nada()
+            if (db.extractos_bancarios.some((x) => x.cuenta_tesoreria_id === e.cuenta_tesoreria_id && x.hasta > e.hasta)) {
+              return regla('Solo se reabre la última conciliación de la cuenta. Elimina o reabre primero las posteriores.')
+            }
+            Object.assign(e, { estado: 'abierta', cerrada_en: null, cerrada_por: null, resumen: null })
+            return nada()
+          }
+          // eliminar_extracto: solo abierta; deshace lo que se registró desde ella.
+          if (e.estado !== 'abierta') return regla('Esa conciliación ya está cerrada. Reábrela para eliminarla.')
+          const suyas = db.extracto_lineas.filter((x) => x.extracto_id === e.id).map((x) => x.id)
+          suyas.forEach(deshacerLinea)
+          db.extracto_lineas = db.extracto_lineas.filter((x) => x.extracto_id !== e.id)
+          db.extractos_bancarios = db.extractos_bancarios.filter((x) => x !== e)
+          return nada()
+        } catch (error) {
+          Object.assign(db, foto)
+          return regla(error.message)
+        }
       }
       // --- Cierre, depreciación y estados financieros (fase 7) ---
       const LECTURA_CIERRE = ['revision_cierre', 'revision_anio', 'rubros_de_cuentas', 'informe_estados_financieros']
@@ -2768,7 +3151,8 @@ export async function simularSupabase(contexto) {
             if (perfilActual().rol !== 'admin') return sinPermiso('Solo la administración puede reiniciar la contabilidad.')
             if (db.ajustes_contables[0].estado === 'oficial') return regla('La contabilidad ya es oficial; no se puede reiniciar.')
             Object.assign(db, { comprobantes: [], comprobante_lineas: [], cola_contable: [], periodos_contables: [],
-              depreciaciones_mes: [], depreciacion_activos: [], cierres_anuales: [], provisiones_renta: [] })
+              depreciaciones_mes: [], depreciacion_activos: [], cierres_anuales: [], provisiones_renta: [],
+              extractos_bancarios: [], extracto_lineas: [], extracto_clasificaciones: [], conciliacion_partidas: [] })
             db.tipos_comprobante.forEach((t) => { t.ultimo_numero = 0 })
             Object.assign(db.ajustes_contables[0], { fecha_inicio_contable: args.p_fecha, estado: args.p_oficial ? 'oficial' : 'practica' })
             reconstruirCapas()
@@ -2821,7 +3205,7 @@ export async function simularSupabase(contexto) {
     const cuerpo = metodo === 'DELETE' ? null : req.postDataJSON()
     escrituras.push({ metodo, tabla, params: Object.fromEntries(params), cuerpo })
     const LIBROS = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'eventos_contables',
-      'traslados_tesoreria', 'arqueos_caja']
+      'traslados_tesoreria', 'arqueos_caja', 'extractos_bancarios', 'extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas']
     const CONFIG_CONTABLE = ['cuentas_contables', 'reglas_contables', 'cuentas_tesoreria', 'ajustes_contables', 'terceros']
     if (perfilActual().rol === 'contador' || LIBROS.includes(tabla) || (CONFIG_CONTABLE.includes(tabla) && !puede('contabilidad'))) {
       return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
@@ -2831,6 +3215,9 @@ export async function simularSupabase(contexto) {
       const propias = metodo === 'PATCH' ? filtrar(db.cuentas_tesoreria, params) : []
       if (db.cuentas_tesoreria.some((t) => t.cuenta_id === cuerpo.cuenta_id && !propias.includes(t))) {
         return responder({ code: 'P0001', message: 'Esa cuenta contable ya la usa otra caja o banco. Cada uno necesita su propia cuenta.' }, 400)
+      }
+      if (propias.some((t) => t.cuenta_id !== cuerpo.cuenta_id && db.extractos_bancarios.some((e) => e.cuenta_tesoreria_id === t.id))) {
+        return responder({ code: 'P0001', message: 'Esta cuenta ya tiene extractos conciliados contra su cuenta contable; no se puede cambiar.' }, 400)
       }
     }
     // Igual que validar_cierre_evento y zz_deshacer_arqueo.
@@ -2915,6 +3302,12 @@ export async function simularSupabase(contexto) {
         return representar ? responder(objeto ? nuevo : [nuevo], 201) : route.fulfill({ status: 201, headers: cors, body: '' })
       }
       const filas = filtrar(db.movimientos_financieros, params).filter((m) => perfilActual().rol === 'admin' || m.creado_por === yo)
+      // Igual que privado.exigir_periodo_abierto: lo ya conciliado y cerrado no se corrige ni se borra.
+      try {
+        filas.forEach((f) => exigirSinConciliar('movimientos_financieros', f.id))
+      } catch (e) {
+        return responder({ code: 'P0001', message: e.message }, 400)
+      }
       if (metodo === 'PATCH') {
         for (const f of filas) {
           if (cuerpo.comprobante_path && cuerpo.comprobante_path !== f.comprobante_path && !cuerpo.comprobante_path.startsWith(`${yo}/`)) {

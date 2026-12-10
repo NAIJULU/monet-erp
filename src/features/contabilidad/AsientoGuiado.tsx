@@ -21,7 +21,7 @@ import {
 import { cn } from '@/lib/utils'
 import { SelectorCuenta } from './SelectorCuenta'
 
-function SelectorTercero({
+export function SelectorTercero({
   id,
   terceros,
   valor,

@@ -260,6 +260,7 @@ describe('cierre de mes y de año', () => {
     anio_cerrado: false,
     depreciacion: { total: 0, equipos: [] },
     equipos_sin_datos: [{ id: 1, descripcion: 'Computador' }],
+    bancos_sin_conciliar: [],
   }
   const anio: RevisionAnio = {
     anio: 2027,

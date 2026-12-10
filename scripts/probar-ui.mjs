@@ -84,6 +84,39 @@ function sembrarLibros(db, fecha) {
   asentar('CE', 'Servicios del mes', '513595', '111005', 350_000)
 }
 
+/**
+ * Movimientos del banco (111005) ya contabilizados, para probar la conciliación:
+ * [tipo, fecha, descripción, cuenta del otro lado, valor (+ entra al banco, − sale)].
+ */
+function sembrarBanco(db, movimientos) {
+  const cuenta = (codigo) => db.cuentas_contables.find((c) => c.codigo === codigo).id
+  for (const [tipo, fecha, descripcion, contra, valor] of movimientos) {
+    const [anio, mes] = fecha.split('-').map(Number)
+    let periodo = db.periodos_contables.find((x) => x.anio === anio && x.mes === mes)
+    if (!periodo) {
+      periodo = { id: db.periodos_contables.length + 1, anio, mes, estado: 'abierto', cerrado_en: null }
+      db.periodos_contables.push(periodo)
+    }
+    const consecutivo = db.tipos_comprobante.find((t) => t.codigo === tipo)
+    consecutivo.ultimo_numero += 1
+    const id = db.comprobantes.length + 1
+    db.comprobantes.push({ id, tipo, numero: consecutivo.ultimo_numero, fecha, periodo_id: periodo.id, descripcion, evento: null, origen_tabla: null,
+      origen_id: null, reversa_de: null, client_uuid: null, creado_en: `${fecha}T15:00:00Z` })
+    const lados = valor > 0 ? ['111005', contra] : [contra, '111005']
+    lados.forEach((codigo, i) => db.comprobante_lineas.push({ id: db.comprobante_lineas.length + 1, comprobante_id: id, orden: i + 1,
+      cuenta_id: cuenta(codigo), tercero_id: null, debito: i === 0 ? Math.abs(valor) : 0, credito: i === 1 ? Math.abs(valor) : 0, detalle: null }))
+  }
+}
+/** El mes pasado completo (siempre en el pasado): día → AAAA-MM-DD, su último día y cómo lo escribe el banco. */
+function mesPasado() {
+  const [a, m] = haceDias(0).split('-').map(Number)
+  const anio = m === 1 ? a - 1 : a
+  const mes = m === 1 ? 12 : m - 1
+  const dia = (d) => `${anio}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  return { anio, mes, dia, fin: dia(new Date(Date.UTC(anio, mes, 0)).getUTCDate()), dmy: (iso) => iso.split('-').reverse().join('/') }
+}
+const archivoCsv = (nombre, renglones) => ({ name: nombre, mimeType: 'text/csv', buffer: Buffer.from(renglones.join('\r\n'), 'utf8') })
+
 async function nuevoContexto(navegador, opciones) {
   const contexto = await navegador.newContext(opciones)
   const simulado = await simularSupabase(contexto)
@@ -3267,11 +3300,13 @@ try {
     await ingresar(p, 'admin@monet.test')
     await p.waitForURL(`${BASE}/`)
 
-    await verificar('ui:ef-02 en el celular las ocho pestañas de Contabilidad se alcanzan deslizando', async () => {
+    await verificar('ui:ef-02 en el celular las nueve pestañas de Contabilidad se alcanzan deslizando', async () => {
       await p.goto(`${BASE}/contabilidad`)
       await p.getByRole('tab', { name: 'Configuración' }).click()
       await p.getByRole('button', { name: 'Arranque', exact: true }).waitFor()
       await p.getByRole('tab', { name: 'Por contabilizar' }).click()
+      await p.getByRole('tab', { name: 'Conciliación' }).click()
+      await visible(p, 'Todavía no se ha conciliado.')
       await p.getByRole('tab', { name: 'Cierre' }).click()
     })
     await verificar('ui:ef-02 el año no se cierra con meses abiertos; se cierra diciembre', async () => {
@@ -3340,6 +3375,311 @@ try {
       // El cierre no borra el estado de resultados del año.
       await p.getByRole('row', { name: /^Utilidad del periodo/ }).getByText(/\$\s?1\.137\.500/).waitFor()
       await visible(p, 'Primer año de la contabilidad: no hay cifras del año anterior para comparar.')
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
+  // Fase 8: conciliación bancaria
+  // =========================================================================
+  // En el computador: se carga el extracto, se explica lo que no cruza, se cierra y queda el informe.
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, escritorio)
+    const { anio, dia, fin, dmy } = mesPasado()
+    const hoy = haceDias(0)
+    db.ajustes_contables[0].fecha_inicio_contable = dia(1)
+    sembrarBanco(db, [
+      ['RC', dia(3), 'Aporte de capital', '310505', 6_000_000],
+      ['CE', dia(8), 'Arriendo del local', '513595', -800_000],
+      ['VE', dia(12), 'Ventas por transferencia', '412001', 1_250_000],
+      ['RC', dia(14), 'Venta a Café Amada Mía', '412001', 200_000],
+      ['RC', dia(14), 'Venta a Los Arrayanes', '412001', 300_000],
+      ['CE', dia(17), 'Pago al proveedor de leche', '220505', -430_000],
+      ['CE', dia(26), 'Servicios públicos', '513595', -180_000],
+    ])
+    const extracto = archivoCsv('extracto-banco.csv', [
+      'Fecha;Movimiento;Oficina;Valor;Saldo',
+      `${dmy(dia(3))};CONSIGNACION SOCIO;Principal;6.000.000,00;6.000.000,00`,
+      `${dmy(dia(8))};PAGO ARRIENDO;Principal;-800.000,00;5.200.000,00`,
+      `${dmy(dia(12))};TRANSFERENCIA RECIBIDA;Virtual;1.250.000,00;6.450.000,00`,
+      `${dmy(dia(15))};ABONO NEQUI;Virtual;500.000,00;6.950.000,00`,
+      `${dmy(dia(19))};PAGO PROVEEDOR;Virtual;-430.000,00;6.520.000,00`,
+      `${dmy(dia(19))};GMF 4X1000;Virtual;-1.720,00;6.518.280,00`,
+    ])
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const banco = p.getByRole('list', { name: 'Movimientos del banco' })
+    const resumen = p.getByRole('group', { name: 'Resumen de la conciliación' })
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('ui:con-01 la pestaña Conciliación cabe con las otras ocho y muestra solo los bancos', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      await p.getByRole('tab', { name: 'Conciliación' }).click()
+      await visible(p, 'Todavía no se ha conciliado.')
+      await visible(p, 'Descarga del banco los movimientos del mes en Excel o CSV y cárgalos aquí.')
+      await noVisible(p, 'Caja menor (efectivo)')
+      const pestanas = p.getByRole('tab')
+      if ((await pestanas.count()) !== 9) throw new Error(`hay ${await pestanas.count()} pestañas`)
+      const ultima = await pestanas.last().boundingBox()
+      if (ultima.x + ultima.width > 1280) throw new Error('las pestañas no caben en el computador')
+    })
+    await verificar('ui:con-01 al cargar el extracto se dice una vez qué es cada columna y se empareja solo', async () => {
+      await p.getByRole('button', { name: 'Cargar extracto' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Archivo del extracto (Excel o CSV)').setInputFiles(extracto)
+      // «Movimiento» no se reconoce como descripción: hay que decirlo.
+      await hoja.getByText('Di cuál columna trae la descripción.').waitFor()
+      if (await hoja.getByRole('button', { name: 'Cargar y emparejar' }).isEnabled()) throw new Error('deja cargar sin saber cuál es la descripción')
+      await hoja.getByLabel('Descripción', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'B · Movimiento' }).click()
+      const leido = hoja.getByRole('region', { name: 'Así se leyó el archivo' })
+      await leido.getByText('CONSIGNACION SOCIO').waitFor()
+      await leido.getByText('…y 2 más.').waitFor()
+      // El periodo y los saldos se proponen: el mes del archivo y la columna de saldo.
+      if ((await hoja.getByLabel('Extracto desde').inputValue()) !== dia(1) || (await hoja.getByLabel('Hasta', { exact: true }).inputValue()) !== fin) {
+        throw new Error(`propone ${await hoja.getByLabel('Extracto desde').inputValue()} a ${await hoja.getByLabel('Hasta', { exact: true }).inputValue()}`)
+      }
+      await noVisible(p, 'Los saldos no cuadran con los movimientos')
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/83-cargar-extracto-escritorio.png` })
+      await hoja.getByRole('button', { name: 'Cargar y emparejar' }).click()
+      await visible(p, 'Extracto cargado: se emparejaron 4 de 6 movimientos.')
+      await p.waitForURL(/extracto=1/)
+      const e = db.extractos_bancarios[0]
+      if (e.saldo_inicial !== 0 || e.saldo_final !== 6518280 || e.desde !== dia(1) || e.hasta !== fin) throw new Error(JSON.stringify(e))
+      if (db.extracto_lineas.length !== 6 || db.conciliacion_partidas.length !== 4 || db.conciliacion_partidas.some((x) => !x.automatico)) {
+        throw new Error(JSON.stringify(db.conciliacion_partidas))
+      }
+      if (db.cuentas_tesoreria[1].formato_extracto?.descripcion !== 1 || db.cuentas_tesoreria[1].formato_extracto?.valor !== 3) {
+        throw new Error(JSON.stringify(db.cuentas_tesoreria[1].formato_extracto))
+      }
+    })
+    await verificar('ui:con-01 lo emparejado se ve con su comprobante y lo demás queda «sin origen»', async () => {
+      await p.getByRole('heading', { name: /^Banco · .* Abierta$/ }).waitFor()
+      // De entrada solo lo que falta por explicar.
+      await banco.getByText('ABONO NEQUI').waitFor()
+      await banco.getByText('GMF 4X1000').waitFor()
+      if ((await banco.getByText('Sin origen').count()) !== 2 || (await banco.getByText('Explicado').count()) !== 0) throw new Error('no filtra lo que falta')
+      await p.getByRole('button', { name: 'Todos (6)' }).click()
+      await banco.getByText('CONSIGNACION SOCIO').waitFor()
+      if ((await banco.getByText('Explicado').count()) !== 4) throw new Error(`explicados: ${await banco.getByText('Explicado').count()}`)
+      // El pago al proveedor salió del banco dos días después de registrarlo: cruza por fecha cercana.
+      await p.getByRole('list', { name: 'Lo que explica PAGO PROVEEDOR' }).getByText(/CE-2 · Pago al proveedor de leche · .* · emparejado solo/).waitFor()
+      const libros = p.getByRole('list', { name: 'Movimientos de los libros sin cruzar' })
+      for (const texto of ['Venta a Café Amada Mía', 'Venta a Los Arrayanes', 'Servicios públicos']) await libros.getByText(texto).waitFor()
+      if ((await libros.getByRole('listitem').count()) !== 3) throw new Error('libros sin cruzar')
+      await visible(p, /2 movimientos del banco por explicar \(\$\s?498\.280\)\./)
+      if (await p.getByRole('button', { name: 'Cerrar la conciliación' }).isEnabled()) throw new Error('deja cerrar con movimientos sin explicar')
+      await p.getByRole('heading', { name: 'Contabilidad', exact: true }).scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/84-conciliacion-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:con-01 el 4×1000 se registra desde aquí, confirmando la cuenta la primera vez', async () => {
+      await p.getByRole('button', { name: 'Explicar GMF 4X1000' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('¿Qué fue este movimiento?').waitFor()
+      await hoja.getByLabel('Qué fue').click()
+      // Es una salida: no se ofrecen los motivos de plata que entra.
+      if (await p.getByRole('listbox').getByRole('option', { name: 'Pago de un cliente' }).count()) throw new Error('ofrece un motivo de entrada')
+      await p.getByRole('listbox').getByRole('option', { name: 'Impuesto 4×1000' }).click()
+      await hoja.getByText('Cuenta contable (por confirmar)').waitFor()
+      await hoja.getByText(/La cuenta propuesta es provisional/).waitFor()
+      await hoja.getByText(/530505/).first().waitFor()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/85-clasificar-banco-escritorio.png` })
+      await hoja.getByRole('button', { name: 'Confirmar la cuenta y registrar' }).click()
+      await visible(p, 'Registrado. El movimiento quedó explicado.')
+      await p.getByRole('list', { name: 'Lo que explica GMF 4X1000' }).getByText('NB-1 · Impuesto 4×1000').waitFor()
+      const nota = db.comprobantes.find((c) => c.tipo === 'NB')
+      if (!nota || nota.fecha !== dia(19) || nota.origen_tabla !== 'extracto_clasificaciones' || saldoDe('530505') !== 1720) throw new Error(JSON.stringify(nota))
+      const reglas = db.reglas_contables.filter((r) => r.por_confirmar).map((r) => r.evento).sort().join()
+      if (reglas !== 'gasto_bancario,rendimiento_bancario') throw new Error(`por confirmar: ${reglas}`)
+    })
+    await verificar('ui:con-01 un abono que son dos ventas se empareja a mano', async () => {
+      await p.getByRole('button', { name: 'Explicar ABONO NEQUI' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByRole('button', { name: 'Ya está registrado (2)' }).click()
+      await hoja.getByRole('checkbox', { name: /Venta a Café Amada Mía/ }).click()
+      await hoja.getByText(/Marcado: \$\s?200\.000\. Quedarían \$\s?300\.000 por explicar\./).waitFor()
+      await hoja.getByRole('checkbox', { name: /Venta a Los Arrayanes/ }).click()
+      await hoja.getByText('Explica todo el movimiento.', { exact: false }).waitFor()
+      await hoja.getByRole('button', { name: 'Emparejar', exact: true }).click()
+      await visible(p, 'Emparejado.')
+      if ((await p.getByRole('list', { name: 'Lo que explica ABONO NEQUI' }).getByRole('listitem').count()) !== 2) throw new Error('no quedaron las dos ventas')
+      await visible(p, '6 movimientos, todos explicados.')
+      await visible(p, 'Cuadra: el saldo del extracto es el de los libros con sus partidas.')
+      // Lo registrado que el banco aún no trae queda como partida del informe.
+      await resumen.getByText(/CE-3 · Servicios públicos/).waitFor()
+      if (!(await p.getByRole('button', { name: 'Cerrar la conciliación' }).isEnabled())) throw new Error('no deja cerrar con todo explicado')
+    })
+    await verificar('ui:con-01 el cierre de mes avisa que falta conciliar el banco y deja cerrar', async () => {
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+      if (anio !== Number(hoy.slice(0, 4))) {
+        await p.getByLabel('Año', { exact: true }).click()
+        await p.getByRole('listbox').getByRole('option', { name: String(anio) }).click()
+      }
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('Falta conciliar el banco').waitFor()
+      await hoja.getByText(/Banco no se ha conciliado\. Conviene conciliar antes de cerrar, pero el mes se puede cerrar igual\./).waitFor()
+      await hoja.getByRole('link', { name: 'Ir a Conciliación' }).waitFor()
+      await hoja.getByRole('button', { name: 'Cerrar el mes' }).click()
+      await visible(p, 'Mes cerrado.')
+      if (db.periodos_contables.find((x) => x.anio === anio).estado !== 'cerrado') throw new Error('no cerró el mes')
+    })
+    await verificar('ui:con-01 se cierra la conciliación: el informe cuadra, se descarga y ya no se cambia', async () => {
+      await p.getByRole('tab', { name: 'Conciliación' }).click()
+      await p.getByRole('button', { name: 'Continuar la conciliación' }).click()
+      await p.getByRole('button', { name: 'Cerrar la conciliación' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText('¿Cerrar la conciliación?').waitFor()
+      await dialogo.getByRole('button', { name: 'Cerrar la conciliación' }).click()
+      await visible(p, 'Conciliación cerrada.')
+      await p.getByRole('heading', { name: /^Banco · .* Cerrada$/ }).waitFor()
+      const textos = (await resumen.innerText()).replace(/\s+/g, ' ')
+      for (const esperado of ['Saldo en los libros $ 6.338.280', 'Saldo conciliado $ 6.518.280', 'Saldo según el extracto $ 6.518.280', 'Diferencia $ 0']) {
+        if (!textos.includes(esperado)) throw new Error(`falta «${esperado}» en: ${textos}`)
+      }
+      if (await p.getByRole('button', { name: /^(Explicar|Deshacer|Eliminar|Volver a emparejar)/ }).count()) throw new Error('una conciliación cerrada se puede cambiar')
+      await p.getByRole('button', { name: 'Reabrir' }).waitFor()
+      const [descarga] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar' }).click()])
+      const texto = (await (await import('node:fs/promises')).readFile(await descarga.path())).toString('utf8')
+      if (descarga.suggestedFilename() !== `conciliacion-banco-${fin}.csv`) throw new Error(descarga.suggestedFilename())
+      for (const esperado of ['Estado;Cerrada', 'Saldo conciliado;;;;6518280', `;${dia(26)};CE-3;Servicios públicos;180000`, `Explicado;${dia(15)};RC-2 RC-3;ABONO NEQUI;500000`]) {
+        if (!texto.includes(esperado)) throw new Error(`falta «${esperado}» en:\n${texto}`)
+      }
+      const e = db.extractos_bancarios[0]
+      if (e.estado !== 'cerrada' || e.resumen.diferencia !== 0 || e.resumen.en_libros_no_banco.total !== -180000) throw new Error(JSON.stringify(e.resumen))
+      await capturaLimpia(p, { path: `${CAPTURAS}/86-conciliacion-cerrada-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:con-01 el siguiente extracto recuerda las columnas y arranca donde terminó el anterior', async () => {
+      await p.getByRole('button', { name: 'Extractos' }).click()
+      await visible(p, /Conciliado hasta el /)
+      await p.getByRole('list', { name: 'Extractos de Banco' }).getByText('Cerrada').waitFor()
+      await p.getByRole('button', { name: 'Cargar extracto' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Archivo del extracto (Excel o CSV)').setInputFiles(archivoCsv('extracto-banco-2.csv', [
+        'Fecha;Movimiento;Oficina;Valor;Saldo', `${dmy(hoy)};ABONO INTERESES;Virtual;350,00;6.518.630,00`]))
+      await hoja.getByText('Las columnas se leen como la última vez.', { exact: false }).waitFor()
+      if (await hoja.getByText('Qué es cada columna').count()) throw new Error('vuelve a preguntar las columnas')
+      await hoja.getByText('Es el saldo final del extracto anterior.').waitFor()
+      if (await hoja.getByLabel('Saldo inicial').isEnabled()) throw new Error('deja cambiar el saldo inicial')
+      if ((await hoja.getByLabel('Extracto desde').inputValue()) !== `${hoy.slice(0, 8)}01`) throw new Error(await hoja.getByLabel('Extracto desde').inputValue())
+      await hoja.getByRole('button', { name: 'Cargar y emparejar' }).click()
+      await visible(p, 'Extracto cargado: se emparejaron 0 de 1 movimiento.')
+      await banco.getByText('ABONO INTERESES').waitFor()
+      if (db.extractos_bancarios.length !== 2 || db.extracto_lineas.some((l) => l.tipo === 'saldo_inicial')) throw new Error(JSON.stringify(db.extractos_bancarios))
+    })
+    await verificar('ui:con-01 en Reglas los motivos del banco sin confirmar se ven «Por confirmar»', async () => {
+      await p.getByRole('tab', { name: 'Configuración' }).click()
+      await p.getByRole('button', { name: 'Reglas', exact: true }).click()
+      await p.getByText('Por confirmar', { exact: true }).first().waitFor()
+      if ((await p.getByText('Por confirmar', { exact: true }).count()) !== 2) throw new Error(`por confirmar: ${await p.getByText('Por confirmar', { exact: true }).count()}`)
+      await p.getByRole('button', { name: 'Confirmar esta cuenta' }).first().waitFor()
+    })
+    await verificar('ui:con-01 quien solo consulta ve las conciliaciones y el informe, sin acciones', async () => {
+      await p.goto(`${BASE}/cuenta`)
+      await p.getByRole('button', { name: /Cerrar sesión en este dispositivo/ }).click()
+      await p.waitForURL(/\/ingresar/)
+      await ingresar(p, 'contadora@monet.test')
+      await p.waitForURL(`${BASE}/`)
+      await p.goto(`${BASE}/contabilidad?vista=conciliacion`)
+      const lista = p.getByRole('list', { name: 'Extractos de Banco' })
+      await lista.getByText('Abierta').waitFor()
+      if (await p.getByRole('button', { name: /Cargar extracto|Continuar la conciliación/ }).count()) throw new Error('la contadora puede cargar extractos')
+      await lista.getByRole('button', { name: /Abierta/ }).click()
+      await banco.getByText('ABONO INTERESES').waitFor()
+      await banco.getByText('Sin origen').waitFor()
+      if (await p.getByRole('button', { name: /^(Explicar|Deshacer|Eliminar|Volver a emparejar|Cerrar la conciliación|Reabrir)/ }).count()) {
+        throw new Error('la contadora puede cambiar la conciliación')
+      }
+      await p.getByRole('button', { name: 'Extractos' }).click()
+      await lista.getByRole('button', { name: /Cerrada/ }).click()
+      await visible(p, 'Cuadra: el saldo del extracto es el de los libros con sus partidas.')
+      await p.getByRole('button', { name: 'Descargar' }).waitFor()
+    })
+    await contexto.close()
+  }
+
+  // En el celular: un pago de un cliente que solo aparece en el banco se registra desde la conciliación, y se deshace.
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    const { dia, fin, dmy } = mesPasado()
+    db.ajustes_contables[0].fecha_inicio_contable = dia(1)
+    db.pedidos.push({ id: 1, cliente_id: 1, fecha_pedido: `${dia(5)}T15:00:00Z`, fecha_solicitada: null, estado: 'entregado', notas: null, origen: 'interno',
+      total: 150000, precio_pendiente: false })
+    sembrarBanco(db, [['RC', dia(3), 'Aporte de capital', '310505', 2_000_000]])
+    const saldoDe = (codigo) => {
+      const id = db.cuentas_contables.find((c) => c.codigo === codigo).id
+      return db.comprobante_lineas.filter((l) => l.cuenta_id === id).reduce((t, l) => t + l.debito - l.credito, 0)
+    }
+    const banco = p.getByRole('list', { name: 'Movimientos del banco' })
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('ui:con-02 en el celular se carga un extracto que trae lo que entra y lo que sale en dos columnas', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=conciliacion`)
+      await p.getByRole('button', { name: 'Cargar extracto' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Archivo del extracto (Excel o CSV)').setInputFiles(archivoCsv('movimientos.csv', [
+        'Fecha,Descripción,Débitos,Créditos',
+        `${dmy(dia(3))},CONSIGNACION SOCIO,,"2,000,000.00"`,
+        `${dmy(dia(10))},TRANSFERENCIA DE PARGO ROJO,,"100,000.00"`,
+      ]))
+      await hoja.getByRole('region', { name: 'Así se leyó el archivo' }).getByText('TRANSFERENCIA DE PARGO ROJO').waitFor()
+      // El archivo no trae saldos: se escriben como aparecen en el extracto.
+      await hoja.getByText('Escribe el saldo inicial y el saldo final, como aparecen en el extracto.').waitFor()
+      await hoja.getByLabel('Saldo inicial').fill('0')
+      await hoja.getByLabel('Saldo final').fill('2000000')
+      await hoja.getByText('Los saldos no cuadran con los movimientos').waitFor()
+      await hoja.getByText(/sobran \$\s?100\.000/).waitFor()
+      await hoja.getByLabel('Saldo final').fill('2100000')
+      await hoja.getByRole('button', { name: 'Cargar y emparejar' }).click()
+      await visible(p, 'Extracto cargado: se emparejaron 1 de 2 movimientos.')
+      await banco.getByText('TRANSFERENCIA DE PARGO ROJO').waitFor()
+      if (db.extractos_bancarios[0].hasta !== fin || db.cuentas_tesoreria[1].formato_extracto?.decimal !== '.') throw new Error(JSON.stringify(db.cuentas_tesoreria[1].formato_extracto))
+    })
+    await verificar('ui:con-02 el pago de un cliente se registra desde la conciliación y baja lo que debe el pedido', async () => {
+      await p.getByRole('button', { name: 'Explicar TRANSFERENCIA DE PARGO ROJO' }).click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByLabel('Qué fue').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Pago de un cliente' }).click()
+      await hoja.getByLabel('Pedido', { exact: true }).click()
+      await p.getByRole('option', { name: /#1 · Restaurante Pargo Rojo/ }).click()
+      await hoja.getByText(/Debe \$\s?150\.000\./).waitFor()
+      // Al banco entran Nequi, Daviplata, Transferencia y Tarjeta: hay que decir cuál fue.
+      await hoja.getByLabel('Cómo pagó').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Transferencia' }).click()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/87-pago-cliente-conciliacion-movil.png` })
+      await hoja.getByRole('button', { name: 'Registrar', exact: true }).click()
+      await visible(p, 'Registrado. El movimiento quedó explicado.')
+      await visible(p, '2 movimientos, todos explicados.')
+      const m = db.movimientos_financieros[0]
+      if (!m || m.pedido_id !== 1 || m.valor !== 100000 || m.fecha !== dia(10) || m.tipo !== 'ingreso') throw new Error(JSON.stringify(m))
+      if (saldoDe('130505') !== -100000 || saldoDe('111005') !== 2100000) throw new Error(`cartera ${saldoDe('130505')} banco ${saldoDe('111005')}`)
+      await p.getByRole('button', { name: 'Resumen', exact: true }).click()
+      await visible(p, 'Cuadra: el saldo del extracto es el de los libros con sus partidas.')
+      await p.getByRole('heading', { name: 'Contabilidad', exact: true }).scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/88-conciliacion-movil.png`, fullPage: true })
+    })
+    await verificar('ui:con-02 deshacer borra el pago que se registró desde aquí y el movimiento vuelve a quedar sin origen', async () => {
+      // Con todo explicado no hay filtro: se ven todos los movimientos.
+      await p.getByRole('button', { name: 'Banco', exact: true }).click()
+      await p.getByRole('button', { name: 'Deshacer TRANSFERENCIA DE PARGO ROJO' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText('El movimiento vuelve a quedar sin explicar y se deshace lo que se registró desde aquí.').waitFor()
+      await dialogo.getByRole('button', { name: 'Deshacer' }).click()
+      await visible(p, 'Deshecho.')
+      await banco.getByText('Sin origen').waitFor()
+      if (db.movimientos_financieros.length !== 0 || db.extracto_clasificaciones.length !== 0 || saldoDe('130505') !== 0 || saldoDe('111005') !== 2000000) {
+        throw new Error(`cartera ${saldoDe('130505')} banco ${saldoDe('111005')}`)
+      }
+      if (await p.getByRole('button', { name: 'Cerrar la conciliación' }).isEnabled()) throw new Error('deja cerrar con un movimiento sin explicar')
     })
     await contexto.close()
   }

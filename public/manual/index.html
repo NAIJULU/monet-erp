@@ -1253,7 +1253,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Llevar los libros de la empresa sin digitar dos veces y dejar que la asesora o la contadora los revisen.</p></div>
     <div><b>Cuándo usarla</b><p>Cuando aparezca un número en <span class="ui">Por contabilizar</span> y al cierre de cada mes.</p></div>
-    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Estados, Cierre, Terceros, Equipos y Configuración. En el celular, desliza la fila de pestañas para ver las últimas.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Conciliación, Estados, Cierre, Terceros, Equipos y Configuración. En el celular, desliza la fila de pestañas para ver las últimas.</p></div>
   </div>
 
   <div class="tabla"><table>
@@ -1262,6 +1262,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
       <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar), inventario (lo que vale contra lo que dicen los libros) e <a href="#informe-impuestos">impuestos</a> (retenciones, IVA e ICA del periodo).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Conciliación</b></td><td>Cada banco o billetera con hasta qué fecha está conciliado y sus extractos.</td><td><a href="#conciliacion">Cargar el extracto</a> del mes, explicar lo que no cruza y cerrar la conciliación.</td></tr>
       <tr><td><b>Estados</b></td><td>Los <a href="#estados-financieros">estados financieros</a> de un año hasta el mes que elijas, con el año anterior al lado, y sus notas.</td><td>Ver cómo va la empresa, descargarlos para Excel o imprimirlos.</td></tr>
       <tr><td><b>Cierre</b></td><td>Los meses del año (abiertos o cerrados) y el <a href="#cierre">cierre del año</a>.</td><td><span class="ui">Revisar y cerrar</span> cada mes ya revisado; al terminar el año, cerrarlo.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
@@ -1374,12 +1375,55 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <p>Desde ahí, <b>cada vez que se cierra un mes la app registra sola el desgaste de ese mes</b> (lo que falta por desgastar, repartido en los meses de vida que quedan). La lista muestra cuánto lleva desgastado cada equipo y cuánto falta. La pestaña <span class="ui">Equipos</span> muestra un número mientras haya equipos sin vida útil: esos no se desgastan en los libros, pero no impiden cerrar el mes.</p>
   <p><span class="ui">Agregar un equipo que ya tenías</span> sirve para los equipos comprados antes de llevar las compras en la app: escribes qué es, cuándo se compró, cuánto costó y, si ya traía desgaste, cuánto. No genera comprobante: su valor entra con los saldos iniciales que registra la contadora.</p>
 
+  <h3 id="conciliacion">Conciliación bancaria</h3>
+  <p>Conciliar es comprobar que <b>lo que dice el banco es lo que está registrado</b>. Se hace en <span class="ui">Contabilidad → Conciliación</span>, una vez al mes, antes de cerrarlo. La hace la administración o quien tenga el permiso Contabilidad; quien solo consulta ve las conciliaciones y su informe.</p>
+  <ol class="pasos">
+    <li><b>Descarga del banco</b> los movimientos del mes en <b>Excel o CSV</b> (no en PDF).</li>
+    <li>En la tarjeta del banco toca <span class="ui">Cargar extracto</span> y elige el archivo. La <b>primera vez</b> la app pregunta qué es cada columna: cuál trae la fecha, cuál la descripción y cuál el valor (en una columna con signo menos, o en dos: lo que entra y lo que sale). Propone lo que reconoce y <b>lo recuerda</b> para esa cuenta.</li>
+    <li>Revisa <span class="ui">Extracto desde</span>, <span class="ui">Hasta</span> y los saldos <b>inicial y final</b>, como aparecen en el extracto. Si el saldo inicial más los movimientos no da el saldo final, la app lo dice y no deja cargar: al archivo le falta algo o un saldo está mal.</li>
+    <li>Toca <span class="ui">Cargar y emparejar</span>. La app cruza sola cada movimiento del banco con el registro del mismo valor y fecha igual o cercana.</li>
+  </ol>
+  <div class="capturas"><figure class="ancha"><a href="media/img/cargar-extracto.webp"><img src="media/img/cargar-extracto.webp" width="1280" height="860" loading="lazy" alt="Ventana Cargar extracto de Banco con el archivo leído y la sección Qué es cada columna: fecha, descripción, valor y saldo."></a><figcaption>La primera vez se dice qué es cada columna; queda guardado. Datos de ejemplo.</figcaption></figure></div>
+  <p>Después ves dos listas: <b>Lo que dice el banco</b> y, al lado, <b>Registrado y sin cruzar</b> (lo que está en la app y el banco todavía no trae). Cada movimiento del banco queda como:</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Dice</th><th scope="col">Qué significa</th><th scope="col">Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Explicado</b></td><td>Ya tiene su registro; debajo dice cuál.</td><td>Nada. Si quedó mal cruzado, <span class="ui">Deshacer</span>.</td></tr>
+      <tr><td><b>Sin origen</b></td><td>El banco lo trae y la app no encontró con qué cruzarlo.</td><td><span class="ui">Explicar</span>.</td></tr>
+      <tr><td><b>Falta una parte</b></td><td>Se explicó solo una parte del valor.</td><td><span class="ui">Explicar</span> lo que falta.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="capturas"><figure class="ancha"><a href="media/img/conciliacion.webp"><img src="media/img/conciliacion.webp" width="1280" height="1907" loading="lazy" alt="Conciliación abierta del banco: el resumen con dos movimientos por explicar, la lista de lo que dice el banco con movimientos explicados y sin origen, y lo registrado y sin cruzar."></a><figcaption>Una conciliación abierta: cuatro movimientos se emparejaron solos y dos quedan por explicar.</figcaption></figure></div>
+  <h4 id="conciliacion-explicar">Explicar un movimiento sin origen</h4>
+  <p>Al tocar <span class="ui">Explicar</span> hay dos caminos:</p>
+  <ul>
+    <li><b>Ya está registrado.</b> Marca el registro (o los registros) que corresponden. Sirve, por ejemplo, cuando el banco trae un solo abono que son dos ventas.</li>
+    <li><b>No está registrado.</b> Elige <span class="ui">Qué fue</span> y la app lo registra con la fecha del banco: gasto o comisión del banco, impuesto 4×1000, intereses que pagó el banco, consignación de la caja, retiro para la caja, <b>pago de un cliente</b> (eliges el pedido y baja lo que debe) u otro (lo elige quien lleva la contabilidad).</li>
+  </ul>
+  <div class="capturas"><figure class="ancha"><a href="media/img/clasificar-banco.webp"><img src="media/img/clasificar-banco.webp" width="1280" height="860" loading="lazy" alt="Ventana ¿Qué fue este movimiento? con el motivo Impuesto 4×1000, la cuenta contable por confirmar 530505 Gastos bancarios y el botón Confirmar la cuenta y registrar."></a><figcaption>La primera vez que se usa un motivo, se confirma su cuenta.</figcaption></figure><figure><a href="media/img/pago-cliente-conciliacion.webp"><img src="media/img/pago-cliente-conciliacion.webp" width="390" height="794" loading="lazy" alt="En el celular, un movimiento del banco explicado como Pago de un cliente: el pedido de Restaurante Pargo Rojo, cómo pagó, el valor y la fecha."></a><figcaption>Un pago que solo aparecía en el banco, registrado desde aquí.</figcaption></figure></div>
+  <div class="aviso nota"><strong>Cuentas por confirmar</strong><p>Las comisiones, el 4×1000 y los intereses llegan con una cuenta contable <b>propuesta</b>. La primera vez que se usa cada motivo, la app pide confirmarla o cambiarla: decídelo con quien lleva la contabilidad. Queda guardada para las siguientes veces.</p></div>
+  <div class="aviso ojo"><strong>Bueno saber</strong><ul>
+    <li>¿Fue el pago a un proveedor o un gasto con factura? Regístralo en <span class="ui">Compras</span> o en <span class="ui">Ingresos y gastos</span> con la fecha del banco y vuelve: aparecerá en «Ya está registrado».</li>
+    <li>Si el mes de ese movimiento ya está cerrado, usa una fecha del mes abierto en <span class="ui">Fecha del registro</span>.</li>
+    <li><span class="ui">Deshacer</span> suelta lo emparejado; si el registro se creó desde la conciliación, también lo borra.</li>
+    <li><span class="ui">Volver a emparejar</span> repite el cruce automático sin tocar lo que hiciste a mano. Los días de diferencia que acepta (3) se cambian en <span class="ui">Configuración → Caja y bancos</span>.</li>
+  </ul></div>
+  <h4 id="conciliacion-cerrar">Cerrar la conciliación</h4>
+  <p>Con todo explicado, el resumen dice <b>«Cuadra»</b> y se activa <span class="ui">Cerrar la conciliación</span>. Queda el informe: saldo en los libros, menos lo registrado que el banco aún no trae, más lo que el banco ya trae y se registró después, igual al saldo del extracto. Se puede <span class="ui">Descargar</span> para Excel o <span class="ui">Imprimir o PDF</span>, con espacio para las firmas.</p>
+  <div class="capturas"><figure class="ancha"><a href="media/img/conciliacion-cerrada.webp"><img src="media/img/conciliacion-cerrada.webp" width="1280" height="1587" loading="lazy" alt="Conciliación cerrada: el resumen cuadra, con el saldo en libros, un pago que el banco aún no trae, el saldo conciliado igual al del extracto y los seis movimientos explicados."></a><figcaption>El informe de una conciliación cerrada. Datos de ejemplo.</figcaption></figure></div>
+  <div class="aviso ojo"><strong>Después de cerrar</strong><ul>
+    <li>Los registros que se cruzaron con el banco <b>ya no se pueden corregir ni borrar</b>. Si hace falta, la administración <span class="ui">reabre</span> la conciliación (solo la última de cada cuenta), se corrige y se vuelve a cerrar.</li>
+    <li>El siguiente extracto empieza al día siguiente y con el saldo final de este como saldo inicial.</li>
+    <li>Si cargaste un archivo equivocado, <span class="ui">Eliminar</span> lo quita mientras la conciliación esté abierta.</li>
+  </ul></div>
+
   <h3 id="cierre">Cierre: cerrar el mes y el año</h3>
   <p>En <span class="ui">Contabilidad → Cierre</span> están los meses del año. Cuando un mes ya se revisó, toca <span class="ui">Revisar y cerrar</span>. Antes de confirmar, la app te muestra:</p>
   <ul>
     <li>si queda algo en <span class="ui">Por contabilizar</span> o un mes anterior sin cerrar (con eso no deja cerrar);</li>
     <li>el <b>desgaste de los equipos</b> que va a registrar, equipo por equipo;</li>
-    <li>los equipos sin vida útil (aviso; se puede cerrar igual) y si el mes todavía no termina.</li>
+    <li>los equipos sin vida útil (aviso; se puede cerrar igual) y si el mes todavía no termina;</li>
+    <li>si <b>falta conciliar el banco</b> hasta el fin de ese mes (aviso con enlace a <a href="#conciliacion">Conciliación</a>; se puede cerrar igual, pero conviene conciliar antes).</li>
   </ul>
   <div class="capturas"><figure class="ancha"><a href="media/img/cierre-revisar-mes.webp"><img src="media/img/cierre-revisar-mes.webp" width="1280" height="860" loading="lazy" alt="Ventana Cerrar el mes con el aviso de que el mes todavía no termina, el desgaste de 40.000 pesos del congelador horizontal y el botón Cerrar el mes."></a><figcaption>Lo que pasa al cerrar el mes, antes de confirmarlo. Datos de ejemplo.</figcaption></figure></div>
   <p>Con el mes cerrado nadie puede registrar, corregir ni borrar nada con esa fecha. Si hace falta, la administración lo <span class="ui">reabre</span>: el desgaste de ese mes se deshace y se vuelve a calcular al cerrarlo de nuevo.</p>
@@ -1417,6 +1461,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Si el error está en un gasto, un pago, un pedido o una venta:</b> corrige ese registro donde siempre (Finanzas, Pedidos, Ferias). El comprobante viejo se reversa solo y sale uno nuevo. Los comprobantes nunca se borran ni se editan.</li>
     <li><b>Si el error está en una compra o en su pago:</b> se anula en <a href="#compras">Compras</a>, con el motivo, y se registra de nuevo.</li>
     <li><b>Si el mes ya está cerrado:</b> la app no deja cambiar nada con fecha de ese mes. La administración puede reabrirlo en <a href="#cierre">Contabilidad → Cierre</a>.</li>
+    <li><b>Si el registro ya se cruzó con el banco en una conciliación cerrada:</b> la app tampoco deja cambiarlo y dice de qué extracto es. La administración puede reabrir esa <a href="#conciliacion">conciliación</a>.</li>
+    <li><b>Si salió de la conciliación</b> (comisión del banco, 4×1000, intereses): se deshace con <span class="ui">Deshacer</span> en ese movimiento del banco.</li>
     <li><b>Si es el desgaste de los equipos, el cierre del año o la provisión de renta:</b> no se reversan a mano. Se deshacen en <a href="#cierre">Cierre</a>: reabriendo el mes, reabriendo el año o anulando la provisión.</li>
     <li><b>Si es un asiento hecho a mano:</b> ábrelo en Comprobantes y toca <span class="ui">Reversar</span>.</li>
   </ul>
@@ -1572,6 +1618,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li>En <span class="ui">Ingresos y gastos</span> → «Este mes», busca registros sin clip y adjunta su comprobante. Luego <span class="ui">Exportar a Excel (CSV)</span>.</li>
       <li>En <span class="ui">Informes</span> mira Ventas y Margen, y descarga <span class="ui">Exportar detalle a Excel (CSV)</span>. Si el margen dejó ventas por fuera, confirma esos costos.</li>
       <li>Cierra los eventos de feria que ya terminaron.</li>
+      <li>Descarga del banco los movimientos del mes y haz la <a href="#conciliacion">conciliación</a> en <span class="ui">Contabilidad → Conciliación</span> (administración o quien tenga el permiso Contabilidad).</li>
       <li>Cuando la asesora o la contadora haya revisado el mes, en <span class="ui">Contabilidad → Cierre</span> toca <span class="ui">Revisar y cerrar</span> (administración o quien tenga el permiso Contabilidad). La app registra sola el desgaste de los equipos.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> los números del mes completos, dos archivos de Excel para guardar o enviar a quien lleve tu contabilidad y el mes cerrado en los libros.</div>

@@ -11,6 +11,7 @@ import { useAjustesContables, useColaPendiente } from '@/lib/queries/contabilida
 import { useEquipos, useImpuestosPorProducto } from '@/lib/queries/impuestos'
 import { Cierre } from './Cierre'
 import { Comprobantes } from './Comprobantes'
+import { Conciliacion } from './Conciliacion'
 import { Configuracion } from './Configuracion'
 import { Equipos, sinVidaUtil } from './Equipos'
 import { EstadosFinancieros } from './EstadosFinancieros'
@@ -18,7 +19,7 @@ import { Libros } from './Libros'
 import { PorContabilizar } from './PorContabilizar'
 import { Terceros } from './Terceros'
 
-const VISTAS = ['pendientes', 'comprobantes', 'libros', 'estados', 'cierre', 'terceros', 'equipos', 'configuracion'] as const
+const VISTAS = ['pendientes', 'comprobantes', 'libros', 'conciliacion', 'estados', 'cierre', 'terceros', 'equipos', 'configuracion'] as const
 
 export function Contabilidad() {
   const { data: perfil } = usePerfil()
@@ -34,7 +35,7 @@ export function Contabilidad() {
 
   return (
     <>
-      {/* Al imprimir un estado financiero solo sale el estado. */}
+      {/* Al imprimir un estado financiero o una conciliación solo sale el informe. */}
       <div className="print:hidden">
         <EncabezadoPagina
           titulo="Contabilidad"
@@ -82,6 +83,7 @@ export function Contabilidad() {
           </TabsTrigger>
           <TabsTrigger value="comprobantes">Comprobantes</TabsTrigger>
           <TabsTrigger value="libros">Libros</TabsTrigger>
+          <TabsTrigger value="conciliacion">Conciliación</TabsTrigger>
           <TabsTrigger value="estados">Estados</TabsTrigger>
           <TabsTrigger value="cierre">Cierre</TabsTrigger>
           <TabsTrigger value="terceros">Terceros</TabsTrigger>
@@ -99,6 +101,9 @@ export function Contabilidad() {
         </TabsContent>
         <TabsContent value="libros">
           <Libros />
+        </TabsContent>
+        <TabsContent value="conciliacion">
+          <Conciliacion edita={edita} />
         </TabsContent>
         <TabsContent value="estados">
           <EstadosFinancieros />

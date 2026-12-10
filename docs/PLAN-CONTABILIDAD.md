@@ -224,7 +224,7 @@ Reglas comunes: nombres en español; dinero `numeric(14,2)`, costos unitarios `n
 | `inventario_consumos` | movimiento de inventario, capa, cantidad, costo | solo `privado` | admin, contador |
 | `impuestos`, `uvt`, `ica_municipios`, `ajustes_tributarios` | tarifa, base mínima en UVT, cuenta, vigencia; UVT por año; tarifa por municipio y actividad; régimen de la empresa | admin, `perm_contabilidad` | personal |
 | `activos_fijos` | descripción, fecha, costo, vida útil, valor residual, cuentas, línea de compra | RPC | admin, contador |
-| `extractos_bancarios`, `extracto_lineas` | archivo, saldos; líneas con estado y comprobante conciliado | RPC `importar_extracto`, `conciliar` | admin, contador |
+| `extractos_bancarios`, `extracto_lineas`, `extracto_clasificaciones`, `conciliacion_partidas` | periodo, saldos y estado del extracto; sus movimientos; lo registrado desde la conciliación; el enlace de cada movimiento del banco con los de los libros | RPC `importar_extracto`, `emparejar_linea`, `clasificar_linea`, `cerrar_conciliacion` | admin, contador |
 | `documentos_electronicos` | tipo (FE, POS, DS, NC), origen, estado, número, CUFE/CUDS, enlaces, intentos, error | Edge Function | admin, contador, autor |
 
 Columnas aditivas en tablas existentes: `perfiles.perm_compras`, `perfiles.perm_contabilidad` y `rol = 'contador'`; `clientes.tercero_id`; `categorias_finanzas.cuenta_id` y `tratamiento`; `metodos_pago.cuenta_tesoreria_id`; `insumos.cuenta_inventario_id`; `productos.cuenta_ingreso_id`, `cuenta_costo_id` e `impuesto_venta_id`; `movimientos_financieros.tercero_id` y `compra_id`. Vistas `security_invoker`: `kardex_valorizado`, `saldos_tesoreria`, `inventario_capas_saldo`.
@@ -713,13 +713,61 @@ Común a todas las fases:
 
 **Alcance.** Importar el extracto del banco; emparejar con el mayor; clasificar lo que no cruza.
 
-**Migración.** `…_cont_f8_conciliacion.sql`. **Archivos.** `src/lib/conciliacion.ts` y prueba · `src/features/contabilidad/Conciliacion.tsx` · `supabase/tests/conciliacion.test.sql`.
+**Migración.** `…_cont_f8_conciliacion.sql`. **Archivos.** `src/lib/conciliacion.ts`, `src/lib/extracto.ts` y prueba · `src/features/contabilidad/{Conciliacion,CargarExtracto,ClasificarLinea,InformeConciliacion}.tsx` · `supabase/tests/conciliacion.test.sql`.
 
 | CA | Dado / Cuando / Entonces | Prueba |
 |---|---|---|
 | 8.1 (R17) | Dado un extracto, cuando se importa, entonces cada línea se empareja con un movimiento de igual valor y fecha cercana. | db:con-01 · unit:con-01 |
 | 8.2 (R17) | Dada una consignación del banco sin movimiento en contabilidad, cuando termina el emparejamiento, entonces queda como "sin origen" y la conciliación no se puede cerrar hasta clasificarla. | db:con-02 |
-| 8.3 (R17) | Dada una conciliación cerrada, cuando se consulta, entonces saldo del extracto es igual a saldo en libros más o menos partidas explicadas. | unit:con-02 |
+| 8.3 (R17) | Dada una conciliación cerrada, cuando se consulta, entonces saldo del extracto es igual a saldo en libros más o menos partidas explicadas. | db:con-02 · unit:con-02 · ui:con-01 |
+
+**Decisiones del dueño (2026-12-10).** **Aún no hay banco (D-4):** el importador es general; una sola vez se dice qué columna del archivo es la fecha, la descripción y el valor, y queda guardado para esa cuenta. No se inventó el formato de ningún banco. **Lo que no tiene origen se clasifica desde la conciliación:** se elige qué fue y la app crea el comprobante; las cuentas de cada motivo nacen **por confirmar**. **Cierre de mes:** avisa si el banco no está conciliado, pero deja cerrar. **Movimiento ya conciliado y cerrado:** no se corrige ni se borra hasta que la administración reabra esa conciliación (igual que un mes cerrado).
+
+**Estado: ejecutada el 2026-12-10** (CA 8.1 a 8.3). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/conciliacion.test.sql` (db:con-01 y 02, y lo demás de la lista de abajo), `src/lib/conciliacion.test.ts` (unit:con-01 y 02) y `scripts/probar-ui.mjs` (ui:con-01 y 02). Migración: `20261220090000_cont_f8_conciliacion.sql`.
+
+**Qué quedó.** **Nada cambia en los libros ni para la operadora hasta que alguien cargue un extracto.** La única regla nueva para ella: un registro que ya se cruzó con el banco en una conciliación **cerrada** no se puede corregir ni borrar, y el mensaje le dice a quién pedirle que la reabra. Ninguna cuenta quedó decidida en el código: las de comisiones, 4×1000 e intereses llegan propuestas y **no se usan hasta que alguien las confirme**.
+
+- **Dónde** (Contabilidad › Conciliación, novena pestaña). Una tarjeta por cada banco o billetera con hasta qué fecha está conciliado y sus extractos (abierta o cerrada). La caja no se concilia aquí: para eso está «Contar la caja».
+- **Cargar el extracto** (`CargarExtracto.tsx`, `src/lib/extracto.ts`). Excel (`.xlsx`) o CSV/TXT descargado del banco; el archivo se lee en el dispositivo y a la base solo van sus movimientos y el nombre. La primera vez se dice el renglón de los títulos, qué columna es la fecha, la descripción y el valor (en una columna con signo, o en dos: lo que entra y lo que sale), y opcionalmente el saldo y la referencia; la app propone lo que reconoce por el título y **lo recuerda para esa cuenta** (`cuentas_tesoreria.formato_extracto`). Se confirman el periodo y los saldos inicial y final; si el archivo trae columna de saldo, se proponen. No deja cargar si saldo inicial + movimientos ≠ saldo final. `.xls` antiguo, PDF y HTML se rechazan diciendo qué hacer.
+- **En cadena.** Los extractos de una cuenta van uno tras otro: el nuevo empieza después del anterior, con su saldo final como saldo inicial, y el anterior debe estar cerrado. En el primero, el saldo con que arranca el banco es una línea más («Saldo inicial del extracto») que se explica contra lo que los libros traían antes.
+- **Emparejar** (CA 8.1; `privado.emparejar_pendientes`). Al cargar, cada movimiento del banco se cruza con el movimiento de los libros de esa cuenta que tenga **el mismo valor**: primero el de la misma fecha, después el más cercano dentro de la tolerancia (3 días, parámetro `ajustes_contables.dias_conciliacion`, editable en Configuración › Caja y bancos). Un comprobante anulado y su reversa no se cruzan. «Volver a emparejar» repite el cruce sin tocar lo hecho a mano.
+- **Lo que no cruza** queda «Sin origen» (CA 8.2) y se explica con «Explicar» (`ClasificarLinea.tsx`):
+  - *Ya está registrado*: se marcan uno o varios movimientos de los libros (por ejemplo, un abono del banco que son dos ventas).
+  - *No está registrado*: se elige qué fue y la app lo registra con la fecha del banco y lo deja emparejado — gasto o comisión del banco, impuesto 4×1000, intereses, consignación de la caja, retiro para la caja, pago de un cliente (elige el pedido con saldo; baja lo que debe) u otro (se elige la cuenta y, si aplica, el tercero). Se puede explicar una parte y luego el resto (una consignación que llega neta de comisión). Si el mes de la fecha del banco ya está cerrado, se usa una fecha del mes abierto y la diferencia queda como partida del informe.
+  - Un pago a un proveedor o un gasto con categoría se registran en su pantalla (Compras, Finanzas) con la fecha del banco y luego aparecen en «Ya está registrado».
+  - «Deshacer» suelta lo emparejado y borra lo que se registró desde ahí.
+- **Cerrar** (CA 8.2 y 8.3). Solo con todos los movimientos del banco explicados y si cuadra: *saldo del extracto = saldo en libros al corte − lo registrado que el banco aún no trae + lo que el banco ya trae y se registró después del corte*. Al cerrar se guarda esa foto (`extractos_bancarios.resumen`): es el informe, que se descarga en CSV o se imprime con espacio para «Elaboró» y «Revisó». Reabrir es solo de la administración y solo la última de la cuenta; un extracto abierto se puede eliminar para cargarlo de nuevo.
+- **Correcciones** (`privado.exigir_periodo_abierto`, disparador `zz_conciliacion`). Con la conciliación abierta, corregir o borrar un registro emparejado lo suelta y el movimiento del banco vuelve a «Sin origen». Con la conciliación cerrada, se rechaza con un mensaje que dice qué extracto es y a quién pedirle que lo reabra.
+- **Cierre de mes.** «Revisar y cerrar» avisa qué bancos con movimientos no tienen una conciliación cerrada hasta el fin de ese mes, con enlace a Conciliación; deja cerrar.
+- **Otros ajustes.** La Matriz muestra «Por confirmar» en las reglas provisionales, con «Confirmar esta cuenta». Los comprobantes `NB` dicen de dónde salen y cómo se deshacen. «Reiniciar la práctica» borra las conciliaciones. La cuenta contable de un banco que ya tiene extractos no se puede cambiar.
+
+**Nombres reales.** Columnas `cuentas_tesoreria.formato_extracto`, `ajustes_contables.dias_conciliacion` y `reglas_contables.por_confirmar`. Tablas `extractos_bancarios`, `extracto_lineas`, `extracto_clasificaciones` y `conciliacion_partidas`. Tipo `NB` (nota bancaria); hechos `gasto_bancario`, `gmf`, `rendimiento_bancario` y `otro_bancario`. RPC `importar_extracto`, `emparejar_extracto`, `emparejar_linea`, `clasificar_linea`, `deshacer_linea`, `cerrar_conciliacion`, `reabrir_conciliacion`, `eliminar_extracto`, `conciliacion` y `pedidos_por_cobrar`. `revision_cierre` devuelve además `bancos_sin_conciliar`.
+
+**Además de los CA, las pruebas de base cubren:** un motivo por confirmar se rechaza; el pago de un cliente baja el saldo del pedido; explicar por partes; deshacer; primer extracto, continuidad y saldo inicial que no coincide; importación repetida (no duplica) y saldos que no cuadran; mes cerrado y fecha alterna; corregir un registro emparejado con la conciliación abierta (se suelta) y cerrada (se rechaza; al reabrir se permite); permisos (la contadora lee, la operadora no ve nada, reabrir es de la administración); el aviso en el cierre de mes; el reinicio.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El lector de archivos quedó aparte (`src/lib/extracto.ts`) y se descarga solo al cargar un extracto. | Leer Excel pesa; así no se le cobra a quien nunca concilia. |
+| No hay un formato por banco: se mapea una vez y se guarda por cuenta. | Todavía no hay banco (D-4); el mapeo sirve para cualquiera que entregue Excel o CSV. |
+| El enlace entre banco y libros es una tabla propia (`conciliacion_partidas`), no una columna en las líneas del extracto. | Una línea del banco puede explicarse con varios movimientos de los libros, y por partes. |
+| Hay cuatro tablas, sin llave foránea a comprobantes. | «Reiniciar la práctica» trunca los comprobantes; el enlace es por identificador, como en el cierre. |
+| Lo registrado desde la conciliación usa un tipo de comprobante propio (`NB`) y hechos en la Matriz. | Las cuentas se cambian sin código y cada comprobante dice de dónde salió. |
+| La conciliación no bloquea el cierre de mes. | Decisión del dueño: avisar, no bloquear. |
+
+**Riesgos conocidos:**
+
+- **El emparejamiento automático es por valor y fecha, no por referencia.** Dos movimientos del mismo valor en días cercanos pueden quedar cruzados al revés; no cambia ningún saldo y se corrige con «Deshacer».
+- **Las ventas de feria entran al banco una por una** en los libros; si el banco trae un solo abono por día, hay que marcarlas a mano.
+- **Cada banco exporta distinto.** El lector se probó con archivos inventados (CSV con `;`, `,` o tabulador, comillas, Windows-1252, y `.xlsx`); el primer extracto real puede pedir un ajuste.
+- **Al reiniciar la práctica** se borran las conciliaciones y también los gastos bancarios, 4×1000 e intereses creados desde ellas (como las notas hechas a mano). Las consignaciones y los pagos de clientes se conservan.
+
+**Al publicar:** aplicar la migración antes de publicar la app (se detiene si falta o está desactivada alguna de las cuentas 530505 o 429505). No hay función que redesplegar.
+
+**Pendiente del negocio (no bloquea):** elegir el banco (D-4); confirmar las cuentas de comisiones, 4×1000 e intereses (C-17); el tratamiento del 4×1000 (C-18); cada cuánto se concilia y quién firma (C-19).
+
+**Fuera de esta entrega:** crear desde la conciliación un pago a proveedor o un gasto con categoría; varios pedidos en una sola clasificación; una línea de los libros contra varias del banco; emparejar solo el total de un día de feria; archivos `.xls` antiguo, PDF u OFX; guardar el archivo original; corregir un extracto ya cargado (se elimina y se carga de nuevo); reglas automáticas por el texto de la descripción; conciliar la caja.
 
 ### Fase 9 — Integración con InstaPOS (R19, R9)
 
@@ -780,7 +828,7 @@ Común a todas las fases:
 | R14 ICA por municipio | 6 | db:imp-04 · ui:imp-02 |
 | R15 Bancos y caja | 2 | db:tes-01 · db:tes-03 |
 | R16 Consignación y alerta | 2 | db:tes-02 · unit:tes-01 · db:tes-04 |
-| R17 Conciliación bancaria | 8 | db:con-01 · db:con-02 · unit:con-02 |
+| R17 Conciliación bancaria | 8 | db:con-01 · db:con-02 · unit:con-01 · unit:con-02 · ui:con-01 · ui:con-02 |
 | R18 Estados financieros comparativos | 7 | db:ef-01 · db:ef-02 · unit:ef-01 · ui:ef-01 |
 | R19 Factura de venta enlazada | 9 | db:fe-01 · db:fe-02 |
 | R20 Base de exógena | 10 | db:exo-01 · unit:exo-01 |
@@ -850,7 +898,7 @@ Común a todas las fases:
 | D-1 | ¿Qué registros de 2026 son reales y cuáles de prueba? | No depurar uno por uno: fijar la fecha de inicio y hacer conteo físico ese día | Fase 1 (arranque) |
 | D-2 (R23) | ¿Algún negocio recibe producto en consignación? | Confirmar que todo es de contado; si lo hay, activar CA 4.9 | Solo CA 4.9 |
 | D-3 (R19) | ¿Se hacen los ajustes de InstaPOS de la fase 9, y cuándo? | Hacerlos antes de integrar; corregir ya la exposición del token | Fase 9 |
-| D-4 | ¿En qué banco estará la cuenta y qué archivo de extracto entrega? | Elegir uno con descarga en CSV o Excel | Fase 8 |
+| D-4 | ¿En qué banco estará la cuenta y qué archivo de extracto entrega? | **Resuelta para la app (2026-12-10):** aún no hay banco; la conciliación lee cualquier Excel o CSV y recuerda las columnas. Al elegir el banco, preferir uno con descarga en Excel o CSV | Nada |
 | D-5 | ¿La dueña tendrá salario u honorarios por producir? | Sí, para que su trabajo sea costo; decidirlo con la contadora | Fase 4 |
 | D-6 | ¿Habrá venta directa al consumidor en el local de Restrepo? | Decirlo ya: cambia el impuesto (T-2). Si aplica el impuesto al consumo, se agrega como otro impuesto de venta en Configuración, sin tocar código | Configurar la fase 6 |
 | D-7 | ¿A qué buzón se reenviará el correo del RUT? | Un buzón solo para facturas | Fase 11 |
@@ -889,6 +937,9 @@ Común a todas las fases:
 | C-14 | ¿La tarifa de renta es 35 %? Si la empresa queda en el SIMPLE, ¿cómo se provisiona el impuesto? | Confirmar la tarifa en Configuración › Impuestos; en el SIMPLE la app no propone provisión y se registra con nota contable | Provisión de renta (primer cierre anual) |
 | C-15 | Al cerrar un año, ¿el resultado del año anterior pasa solo a utilidades o pérdidas acumuladas? | Así lo hace la app; la distribución de utilidades y las reservas se registran con nota contable según el acta | Segundo cierre anual |
 | C-16 | ¿La depreciación de los equipos de producción entra al costo de cada producto? | En Grupo 2, sí (13.8): configurar la cuenta 730510 como costo indirecto (fase 4b); en Grupo 3 es su decisión | Nada (queda en el resultado del mes) |
+| C-17 | ¿A qué cuentas van las comisiones del banco, el 4×1000 y los intereses que paga el banco? | La app propone 530505, 530505 y 429505 **sin confirmar**; se confirman o cambian la primera vez que se usan, o en Configuración › Reglas | Usar esos motivos en la conciliación |
+| C-18 | ¿Cómo se trata el 4×1000 (qué parte es deducible, si va en cuenta aparte)? | No se cotejó la norma: la app solo lo registra en la cuenta que ella confirme; si pide separarlo, se le asigna otra cuenta en la regla | Nada |
+| C-19 | ¿Cada cuánto se concilia y quién firma el informe? | Cada mes, antes de cerrarlo; el informe impreso trae «Elaboró» y «Revisó» | Nada |
 
 ## 11. Fuera de alcance
 

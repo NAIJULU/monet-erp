@@ -49,7 +49,7 @@ export function useAjustesContables() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('ajustes_contables')
-        .select('estado, fecha_inicio_contable, cuenta_tesoreria_defecto_id, dias_max_efectivo, fondo_caja, marco_contable')
+        .select('estado, fecha_inicio_contable, cuenta_tesoreria_defecto_id, dias_max_efectivo, fondo_caja, marco_contable, dias_conciliacion')
         .maybeSingle()
       if (error) throw error
       return data ? ({ ...data, fondo_caja: Number(data.fondo_caja) } as AjustesContables) : null
@@ -93,7 +93,7 @@ export function useCuentasTesoreria() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('cuentas_tesoreria')
-        .select('id, nombre, tipo, cuenta_id, orden, activo')
+        .select('id, nombre, tipo, cuenta_id, orden, activo, formato_extracto')
         .order('orden')
         .order('nombre')
       if (error) throw error
@@ -141,7 +141,7 @@ export function useMatriz() {
         supabase.from('eventos_contables').select('codigo, nombre, descripcion, tipo_comprobante, orden').order('orden'),
         supabase
           .from('reglas_contables')
-          .select('id, evento, orden, lado, origen_cuenta, cuenta_id, importe, con_tercero, activo')
+          .select('id, evento, orden, lado, origen_cuenta, cuenta_id, importe, con_tercero, activo, por_confirmar')
           .order('orden')
           .order('id'),
       ])
@@ -392,11 +392,11 @@ export function useImportarCatalogo() {
   })
 }
 
-/** Cambia la cuenta fija de una regla o la activa/desactiva. */
+/** Cambia la cuenta fija de una regla, la confirma o la activa/desactiva. */
 export function useGuardarRegla() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
-    mutationFn: async ({ id, ...d }: { id: number; cuenta_id?: number; activo?: boolean }) => {
+    mutationFn: async ({ id, ...d }: { id: number; cuenta_id?: number; activo?: boolean; por_confirmar?: boolean }) => {
       const { error } = await supabase.from('reglas_contables').update(d).eq('id', id)
       if (error) throw error
     },
@@ -421,7 +421,7 @@ export function useGuardarAjustesContables() {
   const invalidar = useInvalidarContabilidad()
   return useMutation({
     mutationFn: async (
-      d: Partial<Pick<AjustesContables, 'cuenta_tesoreria_defecto_id' | 'dias_max_efectivo' | 'fondo_caja' | 'marco_contable'>>,
+      d: Partial<Pick<AjustesContables, 'cuenta_tesoreria_defecto_id' | 'dias_max_efectivo' | 'fondo_caja' | 'marco_contable' | 'dias_conciliacion'>>,
     ) => {
       const { error } = await supabase.from('ajustes_contables').update(d).eq('id', 1)
       if (error) throw error
