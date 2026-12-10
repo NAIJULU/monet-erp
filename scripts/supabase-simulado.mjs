@@ -353,6 +353,8 @@ function datosIniciales() {
     archivos: [],
     // Bucket «facturas»: el XML de cada factura cargada, <usuario>/<cufe>.xml.
     facturas: [],
+    // --- Facturas por correo (fase 11): la bandeja y los archivos que sube la función ---
+    facturas_recibidas: [],
     proveedor_items: [],
     estados_pedido: [
       ['recibido', 'Recibido', 10, 'info'], ['confirmado', 'Confirmado', 20, 'primary'], ['en_produccion', 'En producción', 30, 'warning'],
@@ -415,7 +417,8 @@ export async function simularSupabase(contexto) {
   }).map((f, i) => ({ id: i + 1, ...f }))
   const escrituras = []
   // fallarFacturar: true = InstaPOS no responde; 'respuesta' = recibe la solicitud pero la respuesta se pierde.
-  const control = { fallarSubidas: false, fallarFacturar: false, instaposSinConfigurar: false, instapos: new Map() }
+  // correo: los archivos que dejó la función «recibir-factura» ('facturas/correo/<cufe>.xml' → bytes).
+  const control = { fallarSubidas: false, fallarFacturar: false, instaposSinConfigurar: false, instapos: new Map(), correo: new Map() }
   let correoActual = null
 
   const anidarProducto = (p) => ({
@@ -2190,6 +2193,8 @@ export async function simularSupabase(contexto) {
     }
     if (tabla === 'notas_internas' && perfil?.rol !== 'admin') return puedePedidos() ? filas.filter((n) => n.entidad === 'pedido') : []
     if (tabla === 'presentaciones') return filas.map(anidarPresentacion)
+    // Igual que «facturas_recibidas: ver»: quien ve las compras.
+    if (tabla === 'facturas_recibidas') return veCompras() ? [...filas].sort((a, b) => b.recibido_en.localeCompare(a.recibido_en)) : []
     const veInventario = puede('inventario') || puede('produccion')
     if (tabla === 'existencias_productos') {
       return db.presentaciones.filter((pr) => pr.activo).map((pr) => {
@@ -2317,6 +2322,13 @@ export async function simularSupabase(contexto) {
       const propio = ruta.startsWith(`${cuentas[correoActual].id}/`)
       if (!db.archivos.includes(ruta) || !(propio || perfilActual().rol === 'admin' || veContabilidad() || (veCompras() && (db.compras.some((c) => c.soporte_path === ruta) || db.terceros.some((t) => t.rut_path === ruta))))) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
       return responder({ signedURL: `/object/sign/comprobantes/${ruta}?token=firmado` })
+    }
+    if (req.method() === 'GET' && /^\/storage\/v1\/object\/(facturas|comprobantes)\/correo\//.test(url.pathname)) {
+      // «facturas: ver» y «comprobantes: ver correo»: quien ve las compras.
+      const clave = decodeURIComponent(url.pathname.replace('/storage/v1/object/', ''))
+      const bytes = control.correo.get(clave)
+      if (!bytes || !veCompras()) return responder({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400)
+      return route.fulfill({ status: 200, headers: cors, contentType: clave.endsWith('.pdf') ? 'application/pdf' : 'application/xml', body: Buffer.from(bytes) })
     }
     if (url.pathname.startsWith('/storage/v1/object/facturas/')) {
       // Igual que la política «facturas: subir»: en la carpeta propia, con el CUFE por nombre y con permiso de Compras. Nadie reemplaza.
@@ -3312,6 +3324,16 @@ export async function simularSupabase(contexto) {
         }
         return responder(i.id)
       }
+      if (fn === 'descartar_factura_recibida') {
+        if (!puede('compras')) return regla('No tienes permiso para registrar compras.')
+        const r = db.facturas_recibidas.find((x) => x.id === args.p_id)
+        if (!r) return regla('Esa factura ya no está en la bandeja.')
+        if (r.estado === 'registrada') return regla('Esa factura ya se registró como compra. Si quieres deshacerla, anula la compra.')
+        if (r.estado !== 'descartada') {
+          Object.assign(r, { estado: 'descartada', descartada_en: new Date().toISOString(), descartada_por: cuentas[correoActual].id, motivo_descarte: args.p_motivo?.trim() || null })
+        }
+        return responder(null)
+      }
       if (fn === 'registrar_compra') {
         if (!puede('compras')) return sinPermiso('No tienes permiso para registrar compras.')
         const previa = db.compras.find((c) => c.client_uuid === args.p_client_uuid)
@@ -3400,6 +3422,12 @@ export async function simularSupabase(contexto) {
         db.compras.push(c)
         proveedorCompra.es_proveedor = true
         if (cufe) {
+          // Disparador compras_marcar_factura_recibida: la factura sale de la bandeja.
+          for (const r of db.facturas_recibidas) {
+            if (r.cufe === cufe && (r.estado === 'por_confirmar' || (r.estado === 'rechazada' && ['ya_en_bandeja', 'otro_nit', 'consumidor_final'].includes(r.motivo)))) {
+              Object.assign(r, { estado: 'registrada', compra_id: c.id, motivo: null })
+            }
+          }
           // Lo que la factura deja saber del proveedor, si no se sabía.
           if (proveedorCompra.numero_documento == null) {
             Object.assign(proveedorCompra, { tipo_documento: ['NIT', 'CC', 'CE', 'PAS'].includes(d.emisor.tipo_documento) ? d.emisor.tipo_documento : 'OTRO',
@@ -3670,6 +3698,7 @@ export async function simularSupabase(contexto) {
     escrituras.push({ metodo, tabla, params: Object.fromEntries(params), cuerpo })
     const LIBROS = ['comprobantes', 'comprobante_lineas', 'cola_contable', 'periodos_contables', 'tipos_comprobante', 'eventos_contables',
       'traslados_tesoreria', 'arqueos_caja', 'extractos_bancarios', 'extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas']
+    if (tabla === 'facturas_recibidas') return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)
     const CONFIG_CONTABLE = ['cuentas_contables', 'reglas_contables', 'cuentas_tesoreria', 'ajustes_contables', 'terceros']
     if (perfilActual().rol === 'contador' || LIBROS.includes(tabla) || (CONFIG_CONTABLE.includes(tabla) && !puede('contabilidad'))) {
       return responder({ code: '42501', message: `permission denied for table ${tabla}` }, 403)

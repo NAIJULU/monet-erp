@@ -2814,10 +2814,10 @@ try {
   }
 
   // =========================================================================
-  // Contabilidad, fase 5: la factura del proveedor por XML
+  // Contabilidad, fase 5: la factura del proveedor por XML (y fase 11: por correo)
   // =========================================================================
   {
-    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, movil)
+    const { contexto, p, db, escrituras, control } = await nuevoContexto(navegador, movil)
     db.insumos.find((i) => i.nombre === 'Arequipe').unidad_base = 'g'
     db.insumos.find((i) => i.nombre === 'Leche').unidad_base = 'ml'
     const UID = '00000000-0000-0000-0000-0000000000d7'
@@ -3046,6 +3046,85 @@ try {
       await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra', exact: true }).click()
       await p.waitForURL(`${BASE}/compras/4`)
       if (db.compras[3].cufe != null || db.compras[3].total !== 78000 || db.facturas.length !== 3) throw new Error(JSON.stringify(db.compras[3]))
+    })
+
+    // Fase 11: las facturas llegan por correo. Lo que deja la función «recibir-factura».
+    const cufeCorreo = cufeDePrueba(5)
+    control.correo.set(`facturas/correo/${cufeCorreo}.xml`, Buffer.from(xmlFactura({ cufe: cufeCorreo, numero: 'FE-1080', fecha: haceDias(1), renglones: renglones(1, 6) }), 'utf8'))
+    control.correo.set(`comprobantes/correo/${cufeCorreo}.pdf`, Buffer.from('%PDF-1.4 factura por correo'))
+    const llego = (min) => new Date(Date.now() - min * 60000).toISOString()
+    const recibida = (fila) => ({
+      correo_id: `correo-${fila.id}`, adjunto: '', remitente: 'Lácteos La Pradera <facturas@pradera.test>', asunto: null, fragmento: null, motivo: null, detalle: null,
+      cufe: null, numero: null, fecha: null, emisor_documento: null, emisor_nombre: null, adquirente_documento: null, adquirente_nombre: null, total: null,
+      xml_path: null, pdf_path: null, compra_id: null, tercero_id: null, descartada_en: null, ...fila,
+    })
+    db.facturas_recibidas.push(
+      recibida({ id: 1, adjunto: 'adj-1', recibido_en: llego(5), asunto: 'Factura FE-1080', estado: 'por_confirmar', cufe: cufeCorreo, numero: 'FE-1080', fecha: haceDias(1),
+        emisor_documento: '900123456', emisor_nombre: 'Lácteos La Pradera S.A.S.', adquirente_documento: '901234567', adquirente_nombre: 'Alimentos de Prueba S.A.S.',
+        total: 89500, xml_path: `correo/${cufeCorreo}.xml`, pdf_path: `correo/${cufeCorreo}.pdf` }),
+      recibida({ id: 2, adjunto: 'adj-2', recibido_en: llego(30), asunto: 'Factura FE-1042', estado: 'rechazada', motivo: 'ya_registrada', cufe: cufeDePrueba(1),
+        numero: 'FE-1042', fecha: haceDias(3), emisor_nombre: 'Lácteos La Pradera S.A.S.', total: 262500, xml_path: `correo/${cufeDePrueba(1)}.xml`, compra_id: 1 }),
+      recibida({ id: 3, recibido_en: llego(60), remitente: 'Equipo de Gmail <forwarding-noreply@google.test>', asunto: 'Confirmación de reenvío de Gmail',
+        estado: 'otro_correo', fragmento: 'Recibimos una solicitud para reenviar tu correo.\nCódigo de confirmación: 123456789' }),
+    )
+    await verificar('ui:xml-02 la factura que llegó por correo aparece en Inicio y en Compras, por confirmar', async () => {
+      await p.goto(`${BASE}/`)
+      const tarjeta = p.getByText('1 factura por confirmar')
+      await tarjeta.waitFor()
+      await p.locator('[data-lista="facturas-por-confirmar"]').getByText(/Lácteos La Pradera S\.A\.S\..*\$\s?89\.500/).waitFor()
+      await p.getByRole('link', { name: 'Revisarlas' }).click()
+      await p.waitForURL(`${BASE}/compras?ver=por_confirmar`)
+      await p.getByRole('button', { name: 'Por confirmar (1)', pressed: true }).waitFor()
+      const lista = p.getByRole('list', { name: 'Facturas recibidas' })
+      await lista.getByText('Lácteos La Pradera S.A.S.').waitFor()
+      await lista.getByText(/Factura FE-1080/).waitFor()
+      await lista.getByText(/^\$\s?89\.500$/).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/64b-facturas-por-correo-movil.png` })
+    })
+    await verificar('ui:xml-02 «Revisar» abre la compra llena, como al cargar el archivo, y al guardarla sale de la bandeja', async () => {
+      await p.getByRole('link', { name: 'Revisar' }).click()
+      await p.waitForURL(`${BASE}/compras/nueva?recibida=1`)
+      await cargada.getByText('Factura FE-1080').waitFor()
+      await p.getByLabel('Proveedor de la factura').getByText('Lácteos La Pradera S.A.S.', { exact: true }).waitFor()
+      await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
+      await cargada.getByText('El PDF que venía en el ZIP queda como soporte.').waitFor()
+      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra y factura' }).click()
+      await visible(p, /Compra guardada y pagada: \$\s?89\.500\./)
+      await p.waitForURL(`${BASE}/compras/5`)
+      const c = db.compras[4]
+      if (c.cufe !== cufeCorreo || c.xml_path !== `${UID}/${cufeCorreo}.xml` || !c.soporte_path?.startsWith(`${UID}/`)) throw new Error(JSON.stringify(c))
+      const r = db.facturas_recibidas[0]
+      if (r.estado !== 'registrada' || r.compra_id !== 5) throw new Error(JSON.stringify(r))
+      await p.goto(`${BASE}/compras?ver=por_confirmar`)
+      await visible(p, 'No hay facturas por confirmar')
+      await p.getByRole('button', { name: 'Por confirmar (0)' }).waitFor()
+      cuadra()
+    })
+    await verificar('ui:xml-02 una rechazada dice por qué y lleva a la compra; un correo sin factura muestra su código y se descarta', async () => {
+      await p.getByRole('button', { name: 'Rechazadas' }).click()
+      const rechazadas = p.getByRole('list', { name: 'Facturas recibidas' })
+      await rechazadas.getByText('Esta factura ya está registrada como compra.').waitFor()
+      if (await rechazadas.getByRole('link', { name: /Revisar/ }).count()) throw new Error('deja revisar una factura ya registrada')
+      await p.getByRole('button', { name: 'Otros correos' }).click()
+      const otros = p.getByRole('list', { name: 'Otros correos' })
+      await otros.getByText('Confirmación de reenvío de Gmail').waitFor()
+      await otros.getByText(/Código de confirmación: 123456789/).waitFor()
+      await p.waitForTimeout(300)
+      await p.screenshot({ path: `${CAPTURAS}/64c-otros-correos-movil.png` })
+      await otros.getByRole('button', { name: 'Descartar' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByRole('button', { name: 'Descartar' }).click()
+      await dialogo.getByText('Escribe por qué la sacas.').waitFor()
+      await dialogo.getByLabel('¿Por qué la sacas de la bandeja?').fill('Ya confirmé el reenvío')
+      await dialogo.getByRole('button', { name: 'Descartar' }).click()
+      await visible(p, 'Ningún otro correo')
+      const r = db.facturas_recibidas[2]
+      if (r.estado !== 'descartada' || r.motivo_descarte !== 'Ya confirmé el reenvío') throw new Error(JSON.stringify(r))
+      await p.getByRole('button', { name: 'Rechazadas' }).click()
+      await p.getByRole('list', { name: 'Facturas recibidas' }).getByRole('link', { name: 'Ver la compra' }).click()
+      await p.waitForURL(`${BASE}/compras/1`)
     })
 
     // La contadora llega del comprobante a la factura.

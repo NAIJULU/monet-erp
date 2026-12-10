@@ -49,6 +49,7 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `20261221090000_cont_f9_documentos_electronicos.sql` | Contabilidad, fase 9: facturación electrónica con InstaPOS, **apagada** (`ajustes_facturacion.activa = false`). Tabla `documentos_electronicos` (un documento vivo por venta o compra; su `client_uuid` es el `source_id` de InstaPOS; solo lectura para el personal, se escribe por RPC y por la función `facturar`); columnas `pedidos.facturar_a`, `clientes.plazo_dias`, `terceros.municipio_codigo`, `impuestos_venta.codigo_instapos`, `metodos_pago.nombre_instapos` y `evento_ventas.renglones_grupo`; disparadores en `pedidos` y `evento_ventas` que crean el documento solo con la facturación encendida; RPC `elegir_destinatario_factura`, `pedir_documento_soporte`, `pedir_factura_venta`, `reintentar_documento`, `marcar_documento_anulado`, `guardar_ajustes_facturacion`, `control_facturacion` y `documento_de_comprobante`; solo para `service_role`: `facturacion_tomar`, `facturacion_datos` y `facturacion_guardar`; `revision_cierre` y `cambiar_periodo` no dejan cerrar un mes con ventas sin factura o facturas sin venta (con la facturación apagada ambas valen cero). No siembra códigos, topes ni plazos. Mientras siga apagada, nada cambia para nadie |
 | `20261222090000_cont_f10_exogena.sql` | Contabilidad, fase 10a: base de la exógena. Columnas `terceros.primer_apellido`, `segundo_apellido`, `primer_nombre`, `otros_nombres`, `pais_codigo` y `movimientos_financieros.tercero_id` («¿A quién se le pagó?», opcional). Tablas `ajustes_exogena`, `exogena_formatos`, `exogena_conceptos` y `exogena_cuentas`, sembradas **por confirmar** desde la Resolución DIAN 227 de 2025 (solo lectura para quien ve la contabilidad; se escriben por RPC). RPC `exogena`, `exogena_terceros`, `guardar_exogena_config`, `asignar_tercero_gasto` y `proveedores_para_gasto`. No cambia los libros ni nada de lo que ya existía |
 | `20261223090000_cont_f10b_negocio.sql` | Contabilidad, fase 10b: paquete por negocio. `ajustes_negocio.categoria_procesos_id` (la categoría donde se registra el pago de los procesos hechos por fuera; en Monet, «Procesos delegados») y `privado.proponer_cuentas_exogena()`, que vuelve a proponer, por confirmar, las cuentas de la exógena (solo la usan las semillas). Para Monet no cambia nada. Para instalar otro negocio, ver [NUEVO-NEGOCIO.md](NUEVO-NEGOCIO.md) |
+| `20261224090000_cont_f11_correo.sql` | Contabilidad, fase 11: facturas de proveedor por correo. Tabla `facturas_recibidas` (la bandeja: por confirmar, rechazada, otro correo, registrada o descartada; solo lectura para quien ve las compras), RPC `recibir_factura_correo` (solo la llave de servicio, la usa la función `recibir-factura`) y `descartar_factura_recibida` (permiso Compras), disparador en `compras` que saca de la bandeja la factura registrada y política `comprobantes: ver correo` para el PDF. No cambia `registrar_compra` ni los libros. **Exige desplegar `recibir-factura`** (sección 6c) |
 
 **Opción A: con la CLI** (recomendada)
 
@@ -126,6 +127,19 @@ npx supabase functions deploy facturar
 - Además, en la app, **Contabilidad › Configuración › Facturación electrónica** debe estar encendida; trae el botón «Probar la conexión con InstaPOS» (solo administración).
 - No hay tarea programada en el servidor: la app del personal la llama al entregar, al abrir y cada pocos minutos mientras haya documentos pendientes.
 - Vuelve a desplegarla cada vez que cambie `supabase/functions/facturar/`.
+
+## 6c. Función que recibe facturas por correo
+
+```bash
+npx supabase functions deploy recibir-factura
+```
+
+- La llama **Resend** cuando llega un correo al buzón de facturas (fase 11 de la contabilidad), no una persona: `verify_jwt = false` en `supabase/config.toml` y la función comprueba la **firma** del aviso antes de hacer nada (401 si no es válida). Usa el lector de facturas de la app (`supabase/functions/_compartido/ubl.ts`); su `deno.json` resuelve `fast-xml-parser` y `fflate`.
+- Por cada correo deja filas en `facturas_recibidas`: las facturas a nombre del NIT de **Ajustes** quedan «por confirmar» y su XML y PDF se guardan en `facturas/correo/<CUFE>.xml` y `comprobantes/correo/<CUFE>.pdf`; las repetidas, a nombre de otro o ilegibles quedan «rechazadas» con el motivo; un correo sin factura queda en «otros correos» con sus primeras líneas (así se lee el código de Gmail para confirmar el reenvío). Nada entra a las compras hasta que alguien lo confirma en la app.
+- Necesita dos secretos que **pone solo la dueña** en *Edge Functions → Secrets*, nunca en el chat ni en la base: `RESEND_API_KEY` (llave de la API de Resend, para leer el correo y sus adjuntos) y `RESEND_WEBHOOK_SECRET` (el secreto de firma del webhook, empieza por `whsec_`). Sin ellos responde «no configurada» y no toca nada.
+- En **Resend**: el dominio del buzón con la **recepción** activada (registro MX que indique Resend) y un **webhook** con el evento `email.received` que apunte a `https://<proyecto>.supabase.co/functions/v1/recibir-factura`.
+- En el correo del RUT: reenvío automático al buzón (en el manual, «Facturas que llegan por correo»).
+- Vuelve a desplegarla cada vez que cambie `supabase/functions/recibir-factura/` o `supabase/functions/_compartido/`.
 
 ## 7. Primer administrador
 

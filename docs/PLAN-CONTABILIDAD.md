@@ -937,6 +937,26 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 | 11.1 (R6) | Dado un correo con un `AttachedDocument` dirigido al NIT de la empresa, cuando llega, entonces aparece una compra en borrador con sus datos. | unit:ubl-03 · ui:xml-02 |
 | 11.2 (R6) | Dado un adjunto con CUFE repetido o dirigido a otro NIT, cuando llega, entonces no crea compra y queda listado como rechazado. | db:xml-03 |
 
+**Estado: ejecutada el 2026-12-10** (CA 11.1 y 11.2). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db`, `npm run test:ui` y `deno check` de la función en verde. Pruebas: `src/lib/correo.test.ts` (unit:ubl-03), `supabase/tests/xml.test.sql` (db:xml-03) y `scripts/probar-ui.mjs` (ui:xml-02). Migración: `20261224090000_cont_f11_correo.sql`. Función: `supabase/functions/recibir-factura/`.
+
+**Decisiones del dueño (2026-12-10).** El buzón es Resend, en el subdominio que ya se usaba para enviar correos. Las facturas llegan por reenvío automático desde el correo del RUT.
+
+**Qué quedó.**
+
+- **Buzón y función.** Resend avisa (webhook `email.received`, firmado) a `recibir-factura`, que pide el correo y sus adjuntos con la llave de Resend, lee cada XML o ZIP con el mismo lector de la app (ahora en `supabase/functions/_compartido/ubl.ts`, reexportado por `src/lib/ubl.ts`) y deja una fila por factura en la bandeja. Las llaves (`RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`) las pone la dueña como secretos de la función; sin ellas no hace nada.
+- **Bandeja (`facturas_recibidas`).** La base decide el estado: por confirmar (a nombre del NIT de Ajustes, sin registrar ni repetida), rechazada con su motivo (ya registrada, ya en la bandeja, a nombre de otro NIT, consumidor final, ilegible) u otro correo (sin factura: se guardan remitente, asunto y primeras líneas, para el código de Gmail). Un aviso repetido no duplica. Al registrar la compra con ese CUFE, un disparador la marca registrada y la enlaza.
+- **Pantalla.** Compras tiene «Por confirmar (N)», «Rechazadas» y «Otros correos» para quien ve las compras; «Revisar» abre la compra llena por el mismo camino de la fase 5 (`?recibida=<id>`). Inicio muestra «N facturas por confirmar». El manual explica el reenvío en Gmail.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El «borrador» es la fila de la bandeja, no una compra con estado borrador. | `registrar_compra` mueve inventario y contabilidad en el acto; un estado nuevo en `compras` tocaba muchas funciones. La fila trae proveedor, número, fecha y total, y nada entra a los libros hasta confirmar. |
+| Una rechazada por estar a nombre de otro se puede «Revisar igual». | La fase 5 solo avisa en ese caso; bloquearla aquí dejaría a la operadora sin salida si la factura sí es del negocio. |
+| El lector se movió a `supabase/functions/_compartido/`. | Una sola fuente para la app y la función, como `facturar/nucleo.ts`. |
+
+**Riesgos conocidos:** cualquier correo al dominio del buzón cae en «Otros correos» (se descarta a mano); la forma de los adjuntos de Resend se confirmó contra su API, pero la primera factura real dirá si algún proveedor manda formatos que el lector no conoce (quedan en «Rechazadas» con el motivo).
+
 ## 8. Matriz de cumplimiento
 
 | Requisito o norma | Fase | Prueba que lo demuestra |

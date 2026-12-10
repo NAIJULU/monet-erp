@@ -1,6 +1,6 @@
-import { ChevronRight, FileUp, Paperclip, Plus, ShoppingBasket, TriangleAlert } from 'lucide-react'
+import { ChevronRight, FileUp, Inbox, Paperclip, Plus, ShoppingBasket, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
@@ -11,24 +11,34 @@ import { Pastillas } from '@/features/contabilidad/Pastillas'
 import { usePerfil } from '@/lib/auth'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { esPendiente, textoAviso } from '@/lib/impuestos'
-import { tienePermiso } from '@/lib/permisos'
+import { tienePermiso, veCompras } from '@/lib/permisos'
 import { useCompras, useSaldosProveedores } from '@/lib/queries/compras'
+import { usePorConfirmar, type VistaBandeja } from '@/lib/queries/correo'
 import { coincide, contar } from '@/lib/texto'
+import { BandejaCorreo } from './BandejaCorreo'
 import { InsigniaPago } from './InsigniaPago'
 
-type Vista = 'por_pagar' | 'pendientes' | 'todas'
+type Vista = 'por_pagar' | 'pendientes' | 'todas' | VistaBandeja
+
+const DE_LA_BANDEJA: readonly Vista[] = ['por_confirmar', 'rechazadas', 'otros_correos']
 
 /** Las compras a proveedores: lo que se debe y todo lo comprado. */
 export function Compras() {
   const perfil = usePerfil()
   const registra = tienePermiso(perfil.data, 'compras')
-  const [vista, setVista] = useState<Vista>('por_pagar')
+  const ve = veCompras(perfil.data)
+  const [params] = useSearchParams()
+  // Desde Inicio se llega directo a la bandeja.
+  const [vista, setVista] = useState<Vista>(() => (params.get('ver') === 'por_confirmar' ? 'por_confirmar' : 'por_pagar'))
   const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
   const [rango, setRango] = useState<Rango>(rangoDe('mes'))
   const [busqueda, setBusqueda] = useState('')
 
+  const enBandeja = DE_LA_BANDEJA.includes(vista)
   const saldos = useSaldosProveedores()
-  const compras = useCompras(vista === 'todas' ? rango : vista)
+  const compras = useCompras(vista === 'todas' ? rango : vista === 'pendientes' ? 'pendientes' : 'por_pagar', !enBandeja)
+  const porConfirmar = usePorConfirmar(ve)
+  const nPorConfirmar = porConfirmar.data ?? 0
   const deuda = (saldos.data ?? []).reduce((s, p) => s + p.saldo, 0)
 
   const filas = useMemo(
@@ -93,12 +103,36 @@ export function Compras() {
           </Card>
         )}
 
+        {nPorConfirmar > 0 && vista !== 'por_confirmar' && (
+          <Card aria-label="Facturas por correo">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Inbox className="size-5 text-primary" aria-hidden="true" />
+                {nPorConfirmar === 1 ? 'Llegó una factura por correo' : `Llegaron ${nPorConfirmar} facturas por correo`}
+              </CardTitle>
+              <CardDescription>Ya están leídas: solo hay que revisarlas y guardarlas.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button type="button" variant="outline" onClick={() => setVista('por_confirmar')}>
+                Verlas
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         <Pastillas
           etiqueta="Qué compras ver"
           opciones={[
             ['por_pagar', 'Por pagar'],
             ['pendientes', 'Con pendientes'],
             ['todas', 'Todas'],
+            ...(ve
+              ? ([
+                  ['por_confirmar', `Por confirmar (${nPorConfirmar})`],
+                  ['rechazadas', 'Rechazadas'],
+                  ['otros_correos', 'Otros correos'],
+                ] as const)
+              : []),
           ]}
           valor={vista}
           alCambiar={setVista}
@@ -114,9 +148,11 @@ export function Compras() {
             }}
           />
         )}
-        <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por proveedor, producto o número" />
+        {!enBandeja && <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por proveedor, producto o número" />}
 
-        {compras.isPending ? (
+        {enBandeja ? (
+          <BandejaCorreo vista={vista as VistaBandeja} registra={registra} />
+        ) : compras.isPending ? (
           <ListaCargando />
         ) : compras.isError ? (
           <ErrorCarga error={compras.error} alReintentar={() => compras.refetch()} />

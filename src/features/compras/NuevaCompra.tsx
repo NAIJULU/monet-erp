@@ -52,6 +52,7 @@ import {
   useUltimosPrecios,
   type InsumoCompra,
 } from '@/lib/queries/compras'
+import { useFacturaRecibida } from '@/lib/queries/correo'
 import { useCategorias, useMetodosPago } from '@/lib/queries/finanzas'
 import { useAjustesTributarios } from '@/lib/queries/impuestos'
 import type { Unidad } from '@/lib/tipos'
@@ -94,6 +95,8 @@ export function NuevaCompra() {
   const navigate = useNavigate()
   const perfil = usePerfil()
   const baseId = params.get('base') ? Number(params.get('base')) : null
+  // Una factura que llegó por correo (Compras › Por confirmar › Revisar).
+  const recibidaId = Number(params.get('recibida')) > 0 ? Number(params.get('recibida')) : null
 
   const proveedores = useProveedores()
   const insumos = useInsumosCompra()
@@ -101,6 +104,7 @@ export function NuevaCompra() {
   const metodos = useMetodosPago()
   const precios = useUltimosPrecios()
   const base = useCompra(baseId)
+  const recibida = useFacturaRecibida(recibidaId)
   const registrar = useRegistrarCompra()
   const ajustesTributarios = useAjustesTributarios()
   const qc = useQueryClient()
@@ -133,6 +137,8 @@ export function NuevaCompra() {
   const factura = cargada?.factura ?? null
   // Se llegó a cargar la factura: el formulario espera a que se cargue o se decida ir a mano.
   const soloCargar = params.get('factura') === '1' && !cargada
+  // La factura del correo se está abriendo: el formulario espera.
+  const abriendoRecibida = recibidaId !== null && !cargada && !recibida.isError
 
   const itemsProveedor = useItemsProveedor(terceroId)
   const equivalencias = useEquivalencias(factura ? terceroId : null)
@@ -238,6 +244,15 @@ export function NuevaCompra() {
     setFalta(null)
   }
 
+  // La factura que llegó por correo se carga igual que si se hubiera elegido el archivo.
+  const recibidaAplicada = useRef(false)
+  useEffect(() => {
+    if (recibidaAplicada.current || !recibida.data || !proveedores.data) return
+    recibidaAplicada.current = true
+    cargarFactura(recibida.data.cargada)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recibida.data, proveedores.data])
+
   // Lo cargado queda como una compra a mano, para poder corregirla.
   const quitarFactura = () => {
     if (!factura) return
@@ -246,7 +261,7 @@ export function NuevaCompra() {
     setCargada(null)
     setEmparejes([])
     setFalta(null)
-    if (params.has('factura')) setParams({}, { replace: true })
+    if (params.has('factura') || params.has('recibida')) setParams({}, { replace: true })
   }
 
   const cambiarEmpareje = (indice: number, e: Empareje) => {
@@ -380,7 +395,23 @@ export function NuevaCompra() {
       <EncabezadoPagina titulo="Registrar compra" descripcion="Lo comprado entra al inventario y queda anotado lo que se pagó o se debe." />
 
       <div className="mb-4 flex max-w-3xl flex-col gap-4">
-        <CargarXml cargada={cargada} alCargar={cargarFactura} alQuitar={quitarFactura} destacado={soloCargar} />
+        {abriendoRecibida ? (
+          <Card aria-label="Factura del correo">
+            <CardHeader>
+              <CardTitle className="text-lg">Abriendo la factura que llegó por correo…</CardTitle>
+              <CardDescription>En un momento la compra queda llena con sus datos.</CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+          <CargarXml cargada={cargada} alCargar={cargarFactura} alQuitar={quitarFactura} destacado={soloCargar} />
+        )}
+        {recibidaId !== null && recibida.isError && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              No pude abrir la factura que llegó por correo: {mensajeError(recibida.error)} Puedes cargar el archivo o registrar la compra a mano.
+            </AlertDescription>
+          </Alert>
+        )}
         {soloCargar && (
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button asChild type="button" variant="outline">
@@ -414,7 +445,7 @@ export function NuevaCompra() {
         )}
       </div>
 
-      <form onSubmit={revisar} noValidate className={soloCargar ? 'hidden' : 'flex max-w-3xl flex-col gap-4'}>
+      <form onSubmit={revisar} noValidate className={soloCargar || abriendoRecibida ? 'hidden' : 'flex max-w-3xl flex-col gap-4'}>
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">¿A quién le compraste?</CardTitle>
