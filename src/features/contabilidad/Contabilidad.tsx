@@ -17,9 +17,10 @@ import { Equipos, sinVidaUtil } from './Equipos'
 import { EstadosFinancieros } from './EstadosFinancieros'
 import { Libros } from './Libros'
 import { PorContabilizar } from './PorContabilizar'
+import { Seguimiento } from './Seguimiento'
 import { Terceros } from './Terceros'
 
-const VISTAS = ['pendientes', 'comprobantes', 'libros', 'conciliacion', 'estados', 'cierre', 'terceros', 'equipos', 'configuracion'] as const
+const VISTAS = ['pendientes', 'seguimiento', 'comprobantes', 'libros', 'conciliacion', 'estados', 'cierre', 'terceros', 'equipos', 'configuracion'] as const
 
 export function Contabilidad() {
   const { data: perfil } = usePerfil()
@@ -81,6 +82,7 @@ export function Contabilidad() {
             Por contabilizar
             {pendientes > 0 && <Badge variant="warning">{pendientes}</Badge>}
           </TabsTrigger>
+          <TabsTrigger value="seguimiento">Seguimiento</TabsTrigger>
           <TabsTrigger value="comprobantes">Comprobantes</TabsTrigger>
           <TabsTrigger value="libros">Libros</TabsTrigger>
           <TabsTrigger value="conciliacion">Conciliación</TabsTrigger>
@@ -95,6 +97,9 @@ export function Contabilidad() {
         </TabsList>
         <TabsContent value="pendientes">
           <PorContabilizar edita={edita} />
+        </TabsContent>
+        <TabsContent value="seguimiento">
+          <Seguimiento />
         </TabsContent>
         <TabsContent value="comprobantes">
           <Comprobantes edita={edita} />

@@ -889,12 +889,13 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="aviso ojo"><strong>Cambió después de grabar el video</strong><p>Lo que compras ya no se anota con «Entrada»: se registra en <a href="#compras">Compras</a> y entra solo al inventario. El botón <span class="ui">Entrada</span> queda solo para la administración, para lo que no se compró o para corregir.</p></div>
   <p class="atajos">En este video la receta del Envuelto ya tiene rendimiento (40 por tanda) y la cantidad de arequipe (2 kg por tanda), como quedó en el video 2. Son datos de ejemplo.</p>
 
-  <h3>Las cuatro acciones</h3>
+  <h3>Las acciones</h3>
   <div class="tarjetas">
     <div class="tarjeta"><h4>Registrar producción</h4><p>Suma producto terminado y descuenta los ingredientes que la receta permita. Permiso <b>Producción</b>.</p></div>
     <div class="tarjeta"><h4>Entrada sin compra</h4><p>Suma algo que no se compró (un regalo, una corrección). <b>Solo administración.</b> Lo comprado entra por <a href="#compras">Compras</a>.</p></div>
     <div class="tarjeta"><h4>Merma</h4><p>Resta lo que se perdió, con su motivo. Permiso <b>Inventario</b>.</p></div>
     <div class="tarjeta"><h4>Ajustar por conteo</h4><p>Escribes lo que contaste y la app guarda solo la diferencia. Permiso <b>Inventario</b>.</p></div>
+    <div class="tarjeta"><h4>Contar todo</h4><p>El conteo de todo el inventario de una vez, por ejemplo al empezar el mes. Permiso <b>Inventario</b>.</p></div>
   </div>
 
   <h3>Cómo empezar: registra una producción</h3>
@@ -932,6 +933,16 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Cada producción, merma y conteo queda además con su costo, sin que tengas que escribirlo: lo calcula la app con lo que costaron las compras. Lo ven la administración y quien lleva la contabilidad en <a href="#costo-inventario">Contabilidad</a> e <a href="#informes">Informes</a>.</li>
   </ul>
   <div class="capturas"><figure><a href="media/img/merma-normal-accidente.webp"><img src="media/img/merma-normal-accidente.webp" width="390" height="587" loading="lazy" alt="Registrar merma de 100 mililitros de Leche con el motivo Vencido y, debajo, la pregunta ¿Fue algo normal o un accidente? con los botones Normal y Accidente."></a><figcaption>La merma pregunta si fue normal o un accidente. Datos de ejemplo.</figcaption></figure></div>
+  <h3 id="contar-todo">Contar todo el inventario</h3>
+  <p>Para contar todo de una vez, toca <span class="ui">Contar todo</span>. Sale la lista de productos e insumos con lo que dice la app; al lado de cada uno escribe lo que contaste, en la unidad que prefieras. Lo que dejes en blanco no se cuenta.</p>
+  <ol>
+    <li>Pon la <b>fecha del conteo</b>: el día en que contaste.</li>
+    <li>Escribe lo contado. Abajo la app dice cuántos llevas y cuántos tienen diferencia.</li>
+    <li>Toca <span class="ui">Revisar</span>: ves solo las diferencias. Toca <span class="ui">Guardar el conteo</span>.</li>
+  </ol>
+  <p>Cada diferencia queda como un ajuste por conteo, igual que si los hicieras uno por uno. Si todo coincide, el conteo queda guardado sin ajustes.</p>
+  <div class="aviso"><strong>El conteo de arranque</strong><p>El día antes de que empiece la contabilidad (la práctica o la oficial), haz un conteo completo con esa fecha. Así la app arranca con lo que de verdad hay.</p></div>
+
   <h3>Existencias, alertas y «por producir»</h3>
   <ul>
     <li><b>Alertas:</b> aparecen cuando algo queda por debajo de su mínimo o en negativo.</li>
@@ -1533,6 +1544,19 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <h3>Práctica y contabilidad oficial</h3>
   <p>Mientras la empresa se constituye, la contabilidad está <b>en práctica</b>: los comprobantes son de ensayo y sirven para revisar que todo quede bien. Cuando la empresa esté constituida, la administración entra a <span class="ui">Configuración → Arranque</span>, pone la fecha de constitución y toca <span class="ui">Iniciar la contabilidad oficial</span>. Los comprobantes de ensayo se borran, se contabiliza de nuevo desde esa fecha y los consecutivos empiezan en 1. Los pedidos, gastos y ventas no se tocan.</p>
   <div class="aviso ojo"><strong>Iniciar la oficial no tiene vuelta atrás</strong><p>Después no se puede volver a práctica ni cambiar la fecha de inicio. Hazlo cuando la asesora o la contadora hayan revisado el catálogo de cuentas y las reglas.</p></div>
+
+  <h3 id="seguimiento">Seguimiento del día</h3>
+  <p>En <span class="ui">Contabilidad → Seguimiento</span> se ve, día por día desde que empezó la contabilidad, lo que se registró: pedidos entregados, ventas en feria, ingresos y cobros, gastos, compras, producciones, mermas, conteos y cierres de caja. Sirve para ver que no falte nada mientras la contabilidad está en práctica.</p>
+  <ul>
+    <li><b>Lo pendiente</b>, arriba: lo que espera a alguien, de cualquier día (por contabilizar, facturas por confirmar, pedidos sin cobrar, efectivo sin consignar). Cada punto lleva a su pantalla.</li>
+    <li><b>Día por día</b>: cada día dice «Sin registros», «Sin revisar», «Revisado» o «Sin movimiento». Si hubo registros y no se hizo el cierre de caja, lo avisa.</li>
+    <li>La administración toca <span class="ui">Marcar</span> y elige <b>Revisado</b> (está todo registrado) o <b>Sin movimiento</b> (no se trabajó), con una nota si quiere. La contadora solo lo consulta.</li>
+  </ul>
+  <p>En el Inicio de la administración, la tarjeta <b>Seguimiento del día</b> dice cómo quedó ayer y cuántos días de la última semana faltan por revisar.</p>
+
+  <h3 id="arranque-oficial">Arranque oficial</h3>
+  <p>En <span class="ui">Configuración → Arranque</span>, encima del botón <span class="ui">Iniciar la contabilidad oficial</span>, está la <b>lista de arranque</b>: lo que conviene tener listo para la fecha elegida. La app revisa sola el NIT de la empresa, el marco contable, la UVT del año, la tarifa de renta, el IVA de las compras, los impuestos de cada producto, las reglas por confirmar, el renglón de las cuentas en los estados, lo pendiente por contabilizar y que haya un <a href="#contar-todo">conteo completo</a> en los 3 días anteriores. La administración marca a mano cuatro cosas: el catálogo revisado con la contadora, el régimen confirmado, los usuarios revisados (desactivar las cuentas de prueba) y los saldos de apertura listos.</p>
+  <p>La lista no obliga: si falta algo, al iniciar la oficial la app lo dice y pide marcar «Entiendo y quiero iniciar igual». También avisa cuántos asientos hechos a mano (apertura, notas, aportes) se borran con la práctica: esos no se vuelven a crear solos. Después de iniciar, la apertura y los aportes se registran con la contadora en Comprobantes.</p>
 
   <h3>Cómo se corrige un error</h3>
   <ul>

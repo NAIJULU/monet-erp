@@ -21,6 +21,7 @@ export function ConfirmarAccion({
   textoConfirmar,
   peligrosa = false,
   pendiente = false,
+  bloqueada = false,
   error,
   alConfirmar,
 }: {
@@ -31,6 +32,8 @@ export function ConfirmarAccion({
   textoConfirmar: string
   peligrosa?: boolean
   pendiente?: boolean
+  /** Deja el botón de confirmar apagado (por ejemplo, hasta marcar una casilla de la descripción). */
+  bloqueada?: boolean
   error?: string | null
   alConfirmar: () => void
 }) {
@@ -50,7 +53,7 @@ export function ConfirmarAccion({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pendiente}>Cancelar</AlertDialogCancel>
-          <Button variant={peligrosa ? 'destructive' : 'default'} onClick={alConfirmar} disabled={pendiente}>
+          <Button variant={peligrosa ? 'destructive' : 'default'} onClick={alConfirmar} disabled={pendiente || bloqueada}>
             {pendiente && <Loader2 className="animate-spin" data-icon="inline-start" />}
             {pendiente ? 'Guardando…' : textoConfirmar}
           </Button>
