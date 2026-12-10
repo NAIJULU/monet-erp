@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { CampoComprobante } from '@/components/CampoComprobante'
 import { CampoMoneda } from '@/components/CamposNumericos'
+import { SelectorBuscable } from '@/components/SelectorBuscable'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ import { mensajeError } from '@/lib/errores'
 import type { MovimientoFinanciero, TipoFinanciero } from '@/lib/finanzas'
 import { formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
 import { tienePermiso } from '@/lib/permisos'
+import { useProveedoresParaGasto } from '@/lib/queries/exogena'
 import { useCategorias, useGuardarMovimientoFinanciero, useMetodosPago } from '@/lib/queries/finanzas'
 import { usePedidos } from '@/lib/queries/pedidos'
 import { cn } from '@/lib/utils'
@@ -33,6 +35,7 @@ const esquema = z.object({
   categoria_id: z.number().nullable(),
   metodo_pago_id: z.number().nullable(),
   pedido_id: z.number().nullable(),
+  tercero_id: z.number().nullable(),
 }).superRefine((d, ctx) => {
   if (d.valor === null) ctx.addIssue({ code: 'custom', path: ['valor'], message: 'Escribe el valor.' })
   if (d.categoria_id === null) ctx.addIssue({ code: 'custom', path: ['categoria_id'], message: 'Elige la categoría.' })
@@ -85,6 +88,7 @@ export function FormularioFinanciero({
       categoria_id: movimiento?.categoria_id ?? categoria,
       metodo_pago_id: movimiento?.metodo_pago_id ?? null,
       pedido_id: movimiento?.pedido_id ?? iniciales?.pedido_id ?? null,
+      tercero_id: movimiento?.tercero_id ?? null,
     })
     setArchivo(null)
     setErrorArchivo(null)
@@ -95,6 +99,8 @@ export function FormularioFinanciero({
 
   const tipo = form.watch('tipo')
   const e = form.formState.errors
+  const proveedores = useProveedoresParaGasto(abierta && tipo === 'gasto')
+  const nombreProveedor = (id: number | null) => proveedores.data?.find((p) => p.id === id)?.nombre
   // Las ventas de feria se contabilizan solas, el pago de un pedido necesita saber cuál pedido,
   // y los ingredientes y empaques se registran en Compras (así entran al inventario).
   const opcionesCategoria = (categorias.data ?? []).filter(
@@ -120,6 +126,7 @@ export function FormularioFinanciero({
         categoria_id: d.categoria_id,
         metodo_pago_id: d.metodo_pago_id,
         pedido_id: d.pedido_id,
+        tercero_id: d.tipo === 'gasto' ? d.tercero_id : null,
         evento_id: movimiento?.evento_id ?? null,
         clientUuid: uuid,
         archivo,
@@ -279,6 +286,35 @@ export function FormularioFinanciero({
               habilitado={abierta && tipo === 'gasto' && !movimiento}
               fecha={form.watch('fecha') || null}
             />
+            {tipo === 'gasto' && (
+              <Controller
+                control={form.control}
+                name="tercero_id"
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="fn-tercero">¿A quién se le pagó? (opcional)</FieldLabel>
+                    <div className="flex gap-2">
+                      <div className="min-w-0 flex-1">
+                        <SelectorBuscable
+                          id="fn-tercero"
+                          opciones={(proveedores.data ?? []).map((p) => ({ valor: String(p.id), texto: p.nombre }))}
+                          valor={field.value === null ? null : String(field.value)}
+                          alCambiar={(v) => field.onChange(Number(v))}
+                          marcador="No sé o no aplica"
+                          etiquetaBuscar="Buscar proveedor"
+                        />
+                      </div>
+                      {field.value !== null && (
+                        <Button type="button" variant="ghost" onClick={() => field.onChange(null)}>
+                          Quitar
+                        </Button>
+                      )}
+                    </div>
+                    <FieldDescription>Si lo sabes, elige el proveedor. Si no, déjalo así: se puede completar después.</FieldDescription>
+                  </Field>
+                )}
+              />
+            )}
             <Field data-invalid={Boolean(e.fecha)}>
               <FieldLabel htmlFor="fn-fecha">Fecha</FieldLabel>
               <Input id="fn-fecha" type="date" max={hoyBogota()} {...form.register('fecha')} />
@@ -356,6 +392,12 @@ export function FormularioFinanciero({
               <dd>{nombreMetodo(confirmando.metodo_pago_id)}</dd>
               <dt className="text-muted-foreground">Fecha</dt>
               <dd>{formatoFecha(confirmando.fecha, 'larga')}</dd>
+              {confirmando.tipo === 'gasto' && confirmando.tercero_id !== null && (
+                <>
+                  <dt className="text-muted-foreground">Se le pagó a</dt>
+                  <dd>{nombreProveedor(confirmando.tercero_id)}</dd>
+                </>
+              )}
               {confirmando.pedido_id && (
                 <>
                   <dt className="text-muted-foreground">Pedido</dt>

@@ -3895,6 +3895,122 @@ try {
     await contexto.close()
   }
 
+  // Fase 10a: exógena. La operadora dice, si quiere, a quién le pagó un gasto; la contabilidad revisa y descarga.
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, { ...escritorio, acceptDownloads: true })
+    const fs = await import('node:fs/promises')
+    const proveedor = (id, nombre, extra = {}) => db.terceros.push({ id, cliente_id: null, nombre, tipo_documento: null, numero_documento: null,
+      digito_verificacion: null, direccion: null, municipio: null, telefono: null, correo: null, es_cliente: false, es_proveedor: true, es_socio: false,
+      es_empleado: false, notas: null, activo: true, tipo_persona: null, regimen: null, declarante: null, responsable_iva: null, facturador_electronico: null,
+      rut_path: null, rut_fecha: null, ...extra })
+    proveedor(90, 'Refrigeración Andina', { tipo_documento: 'NIT', numero_documento: '900123456', digito_verificacion: 8 })
+    proveedor(91, 'Plomería Ríos')
+    const anio = Number(haceDias(0).slice(0, 4))
+    const salir = async () => {
+      await p.goto(`${BASE}/cuenta`)
+      await p.getByRole('button', { name: /Cerrar sesión en este dispositivo/ }).click()
+      await p.waitForURL(/\/ingresar/)
+    }
+    const gasto = async (valor, concepto, aQuien) => {
+      await p.getByRole('button', { name: 'Gasto', exact: true }).click()
+      await p.getByLabel('Valor', { exact: true }).fill(valor)
+      await p.getByLabel('Concepto', { exact: true }).fill(concepto)
+      await p.getByLabel('Categoría', { exact: true }).click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Servicios' }).click()
+      await p.getByLabel('Método de pago').click()
+      await p.getByRole('listbox').getByRole('option', { name: 'Transferencia' }).click()
+      if (aQuien) {
+        await p.getByLabel('¿A quién se le pagó? (opcional)').click()
+        await p.getByPlaceholder('Buscar proveedor').fill(aQuien.slice(0, 5))
+        await p.getByRole('option', { name: aQuien }).click()
+      }
+      await p.getByRole('button', { name: 'Revisar' }).click()
+    }
+
+    await ingresar(p, 'caja@monet.test')
+    await p.getByRole('heading', { name: /Sofía/ }).waitFor({ timeout: 5000 })
+    await verificar('ui:exo-01 en un gasto se puede decir a quién se le pagó, y es opcional', async () => {
+      await p.goto(`${BASE}/finanzas`)
+      await gasto('200000', 'Mantenimiento del congelador', 'Refrigeración Andina')
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText('Se le pagó a').waitFor()
+      await dialogo.getByText('Refrigeración Andina').waitFor()
+      await dialogo.getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Gasto guardado: \$\s?200\.000 · Servicios\./)
+      await gasto('50000', 'Arreglo de la chapa')
+      if (await dialogo.getByText('Se le pagó a').count()) throw new Error('muestra a quién sin haberlo elegido')
+      await dialogo.getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, /Gasto guardado: \$\s?50\.000 · Servicios\./)
+      const [con, sin] = db.movimientos_financieros
+      if (con?.tercero_id !== 90 || (sin?.tercero_id ?? null) !== null) throw new Error(JSON.stringify(db.movimientos_financieros))
+      // En un ingreso no se pregunta.
+      await p.getByRole('button', { name: 'Ingreso', exact: true }).click()
+      await p.getByLabel('Valor', { exact: true }).waitFor()
+      await noVisible(p, '¿A quién se le pagó? (opcional)')
+      await p.keyboard.press('Escape')
+    })
+    await salir()
+
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('ui:exo-01 Libros › Exógena muestra el 1001 por tercero, lo sin identificar y el cruce', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=libros&libro=exogena`)
+      await visible(p, 'Formato 1001 · Pagos o abonos en cuenta y retenciones practicadas')
+      await visible(p, 'Por confirmar antes de presentar')
+      const fila = p.getByRole('row', { name: /Refrigeración Andina/ })
+      await fila.getByText('NIT 900123456-8').waitFor()
+      await fila.getByText('5004').waitFor()
+      await p.getByText('Cuadra', { exact: true }).waitFor()
+      await p.getByText('Arreglo de la chapa').first().waitFor()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/97-exogena-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:exo-01 se descarga el formato y todos en un .zip', async () => {
+      let [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar formato 1001' }).click()])
+      const texto = (await fs.readFile(await d.path())).toString('utf8')
+      if (d.suggestedFilename() !== `exogena-${anio}-formato-1001.csv` || !texto.startsWith('﻿Concepto;Tipo de documento;Número de identificación;DV;')) throw new Error(texto)
+      if (!texto.includes('5004;NIT;900123456;8;;;;;Refrigeración Andina;') || !texto.includes(';200000;0;0;0;0')) throw new Error(texto)
+      ;[d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Descargar todos' }).click()])
+      if (d.suggestedFilename() !== `exogena-${anio}.zip`) throw new Error(d.suggestedFilename())
+      const zip = await fs.readFile(await d.path())
+      if (zip.subarray(0, 2).toString() !== 'PK' || !zip.includes(Buffer.from(`exogena-${anio}-formato-1010.csv`))) throw new Error('el zip no trae los ocho formatos')
+    })
+    await verificar('ui:exo-01 un gasto sin identificar se asigna sin tocar los libros', async () => {
+      const comprobantes = db.comprobantes.length
+      await p.getByLabel('¿A quién se le pagó «Arreglo de la chapa»?').click()
+      await p.getByPlaceholder('Buscar proveedor').fill('Plomer')
+      await p.getByRole('option', { name: 'Plomería Ríos' }).click()
+      await p.getByRole('button', { name: 'Asignar', exact: true }).click()
+      await visible(p, 'Asignado.')
+      await p.getByRole('row', { name: /Plomería Ríos/ }).waitFor()
+      await noVisible(p, 'Arreglo de la chapa')
+      if (db.movimientos_financieros[1].tercero_id !== 91 || db.comprobantes.length !== comprobantes) throw new Error('no asignó o tocó los libros')
+    })
+    await verificar('ui:exo-01 la lista de terceros incompletos dice qué falta y abre el tercero', async () => {
+      await p.getByText('Falta si es persona o empresa, la dirección, el código del municipio, el país · formatos 1001').waitFor()
+      await p.getByText('Falta el documento, la dirección, el código del municipio, el país · formatos 1001').waitFor()
+      await p.getByRole('button', { name: 'Completar datos' }).first().click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('Editar tercero').waitFor()
+      await hoja.getByLabel('Código del país (opcional)').waitFor()
+      await hoja.getByRole('button', { name: 'Cancelar' }).click()
+    })
+    await verificar('ui:exo-01 en Configuración › Exógena se anotan y confirman los códigos', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=configuracion&apartado=exogena`)
+      await visible(p, 'Códigos de la DIAN')
+      await p.getByLabel('NIT', { exact: true }).fill('31')
+      await p.getByLabel('País (Colombia)').fill('169')
+      await p.getByRole('button', { name: 'Confirmar códigos' }).click()
+      await visible(p, 'Códigos confirmados.')
+      const a = db.ajustes_exogena[0]
+      if (!a.confirmado || a.tipos_documento.NIT !== '31' || a.pais_colombia !== '169') throw new Error(JSON.stringify(a))
+      await p.getByRole('button', { name: /^Confirmar las \d+ cuentas$/ }).click()
+      await visible(p, 'Cuentas confirmadas.')
+      if (db.exogena_cuentas.some((c) => c.formato === '1001' && !c.confirmado)) throw new Error('quedaron cuentas del 1001 sin confirmar')
+    })
+    await contexto.close()
+  }
+
 } finally {
   await navegador.close()
   servidor.kill()

@@ -15,6 +15,7 @@ import { esAdmin } from '@/lib/permisos'
 import { useAjustesContables, useReiniciarContabilidad } from '@/lib/queries/contabilidad'
 import { CajaYBancos } from './CajaYBancos'
 import { Catalogo } from './Catalogo'
+import { ConfigExogena } from './ConfigExogena'
 import { Facturacion } from './Facturacion'
 import { Impuestos } from './Impuestos'
 import { Mapeo } from './Mapeo'
@@ -28,6 +29,7 @@ const APARTADOS = [
   ['tesoreria', 'Caja y bancos'],
   ['impuestos', 'Impuestos'],
   ['facturacion', 'Facturación electrónica'],
+  ['exogena', 'Exógena'],
   ['estados', 'Estados financieros'],
   ['catalogo', 'Catálogo de cuentas'],
   ['matriz', 'Reglas'],
@@ -73,6 +75,7 @@ export function Configuracion({ edita }: { edita: boolean }) {
       {apartado === 'tesoreria' && <CajaYBancos edita={edita} />}
       {apartado === 'impuestos' && <Impuestos edita={edita} />}
       {apartado === 'facturacion' && <Facturacion />}
+      {apartado === 'exogena' && <ConfigExogena edita={edita} />}
       {apartado === 'estados' && <Renglones edita={edita} />}
       {apartado === 'catalogo' && <Catalogo edita={edita} />}
       {apartado === 'matriz' && <Matriz edita={edita} />}

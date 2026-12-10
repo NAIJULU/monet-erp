@@ -29,6 +29,12 @@ export interface Tercero {
   municipio: string | null
   /** Código del municipio (cinco números), para los documentos electrónicos. */
   municipio_codigo?: string | null
+  /** Para la exógena: los nombres de una persona natural, por partes, y el código del país. */
+  primer_apellido?: string | null
+  segundo_apellido?: string | null
+  primer_nombre?: string | null
+  otros_nombres?: string | null
+  pais_codigo?: string | null
   telefono: string | null
   correo: string | null
   es_cliente: boolean

@@ -15,6 +15,8 @@ export interface MovimientoFinanciero {
   metodo_pago: string | null
   pedido_id: number | null
   evento_id: number | null
+  /** A quién se le pagó un gasto (opcional; sirve para la exógena). */
+  tercero_id?: number | null
   comprobante_path: string | null
   creado_por: string | null
   creado_en: string

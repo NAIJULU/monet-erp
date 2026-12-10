@@ -15,6 +15,7 @@ import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { useAuxiliar, useBalancePrueba, useCuentas, useTerceros } from '@/lib/queries/contabilidad'
 import { cn } from '@/lib/utils'
 import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
+import { Exogena } from './Exogena'
 import { InformeImpuestos } from './InformeImpuestos'
 import { InventarioValorizado } from './InventarioValorizado'
 import { Pastillas } from './Pastillas'
@@ -22,14 +23,15 @@ import { SelectorCuenta } from './SelectorCuenta'
 
 const pesos = (n: number | null) => (n ? formatoPesos(n) : '')
 
-/** Balance de prueba, auxiliares (el "mayor" de una cuenta o de un tercero), caja, inventario e impuestos. */
-export function Libros() {
+/** Balance de prueba, auxiliares (el "mayor" de una cuenta o de un tercero), caja, inventario, impuestos y exógena. */
+export function Libros({ edita = false }: { edita?: boolean }) {
   const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
   const [rango, setRango] = useState(rangoPeriodo('mes'))
   const [params] = useSearchParams()
-  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja' | 'inventario' | 'impuestos'>(
-    params.get('libro') === 'inventario' ? 'inventario' : params.get('libro') === 'impuestos' ? 'impuestos' : 'balance',
-  )
+  const [libro, setLibro] = useState<'balance' | 'auxiliar' | 'caja' | 'inventario' | 'impuestos' | 'exogena'>(() => {
+    const p = params.get('libro')
+    return p === 'inventario' || p === 'impuestos' || p === 'exogena' ? p : 'balance'
+  })
   const [cuentaId, setCuentaId] = useState<number | null>(null)
   const [terceroId, setTerceroId] = useState<number | null>(null)
 
@@ -49,11 +51,12 @@ export function Libros() {
           ['caja', 'Caja y bancos'],
           ['inventario', 'Inventario'],
           ['impuestos', 'Impuestos'],
+          ['exogena', 'Exógena'],
         ]}
         valor={libro}
         alCambiar={setLibro}
       />
-      {libro !== 'caja' && libro !== 'inventario' && (
+      {libro !== 'caja' && libro !== 'inventario' && libro !== 'exogena' && (
         <SelectorPeriodo
           opciones={['mes', 'mes_anterior', 'personalizado']}
           periodo={periodo}
@@ -68,6 +71,8 @@ export function Libros() {
         <CajaYBancos soloLectura />
       ) : libro === 'inventario' ? (
         <InventarioValorizado />
+      ) : libro === 'exogena' ? (
+        <Exogena edita={edita} />
       ) : libro === 'impuestos' ? (
         <InformeImpuestos desde={rango.desde} hasta={rango.hasta} />
       ) : libro === 'balance' ? (
