@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { usePerfil } from '@/lib/auth'
 import { nombreMes } from '@/lib/contabilidad'
 import { mensajeError } from '@/lib/errores'
-import { bloqueoProvision, bloqueosCierreAnio, bloqueosCierreMes, NOMBRE_USO, provisionRenta, type RevisionAnio } from '@/lib/estados'
+import { bloqueoProvision, bloqueosCierreAnio, bloqueosCierreMes, NOMBRE_USO, porDepreciar, provisionRenta, type RevisionAnio } from '@/lib/estados'
 import { formatoCosto, formatoFecha, hoyBogota } from '@/lib/formato'
 import { textoPorcentaje } from '@/lib/impuestos'
 import { esAdmin } from '@/lib/permisos'
@@ -27,6 +27,7 @@ import {
   useRevisionAnio,
   useRevisionCierre,
 } from '@/lib/queries/estados'
+import { useEquipos } from '@/lib/queries/impuestos'
 import { contar } from '@/lib/texto'
 import { Renglon } from './Renglon'
 
@@ -35,6 +36,8 @@ interface MesDelAnio {
   mes: number
   estado: 'abierto' | 'cerrado' | 'sin_movimientos'
   cerrado_en: string | null
+  /** Un mes sin movimientos solo se cierra si hay equipos que desgastar. */
+  conDesgaste: boolean
 }
 
 /**
@@ -48,6 +51,7 @@ export function Cierre({ edita }: { edita: boolean }) {
   const anioActual = Number(hoy.slice(0, 4))
   const ajustes = useAjustesContables()
   const periodos = usePeriodos()
+  const equipos = useEquipos()
   const [anio, setAnio] = useState(anioActual)
 
   const inicio = ajustes.data?.fecha_inicio_contable ?? hoy
@@ -61,10 +65,13 @@ export function Cierre({ edita }: { edita: boolean }) {
       const clave = `${anio}-${String(mes).padStart(2, '0')}`
       if (clave < inicio.slice(0, 7) || clave > hoy.slice(0, 7)) continue
       const p = periodos.data?.find((x) => x.anio === anio && x.mes === mes)
-      lista.push({ anio, mes, estado: p?.estado ?? 'sin_movimientos', cerrado_en: p?.cerrado_en ?? null })
+      const conDesgaste = (equipos.data ?? []).some(
+        (e) => e.estado === 'activo' && e.vida_util_meses !== null && porDepreciar(e) > 0 && (e.inicio_depreciacion ?? e.fecha_compra).slice(0, 7) <= clave,
+      )
+      lista.push({ anio, mes, estado: p?.estado ?? 'sin_movimientos', cerrado_en: p?.cerrado_en ?? null, conDesgaste })
     }
     return lista
-  }, [anio, inicio, hoy, periodos.data])
+  }, [anio, inicio, hoy, periodos.data, equipos.data])
 
   if (ajustes.isPending || periodos.isPending) return <ListaCargando />
   if (periodos.isError) return <ErrorCarga error={periodos.error} alReintentar={() => periodos.refetch()} />
@@ -122,7 +129,7 @@ function Meses({ meses, edita, admin }: { meses: MesDelAnio[]; edita: boolean; a
                 <Badge variant={m.estado === 'abierto' ? 'success' : 'neutral'}>
                   {m.estado === 'cerrado' ? 'Cerrado' : m.estado === 'abierto' ? 'Abierto' : 'Sin movimientos'}
                 </Badge>
-                {m.estado !== 'cerrado' && edita && (
+                {(m.estado === 'abierto' || (m.estado === 'sin_movimientos' && m.conDesgaste)) && edita && (
                   <Button size="sm" variant="outline" onClick={() => setRevisar(m)}>
                     <Lock data-icon="inline-start" />
                     Revisar y cerrar

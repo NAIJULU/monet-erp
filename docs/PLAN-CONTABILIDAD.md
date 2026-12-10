@@ -649,7 +649,7 @@ Común a todas las fases:
 
 **Alcance.** Estado de situación financiera y estado de resultados comparativos; cambios en el patrimonio y flujos de efectivo si el marco es Grupo 2; plantilla de notas con las políticas vigentes; cierre mensual y anual; depreciación; provisión de renta guiada.
 
-**Migración.** `…_cont_f7_cierre_activos.sql`. **Archivos.** `src/lib/estados.ts` y prueba · `src/features/contabilidad/{EstadosFinancieros,Cierre,Activos,Notas}.tsx` · `supabase/tests/cierre.test.sql`.
+**Migración.** `…_cont_f7_cierre_activos.sql`. **Archivos.** `src/lib/estados.ts` y prueba · `src/features/contabilidad/{EstadosFinancieros,Cierre,Equipos,Notas,Renglones}.tsx` · `supabase/tests/cierre.test.sql`.
 
 | CA | Dado / Cuando / Entonces | Prueba |
 |---|---|---|
@@ -661,6 +661,53 @@ Común a todas las fases:
 | 7.6 (T-19) | Dada la utilidad antes de impuestos, cuando se usa "Provisión de renta", entonces se registra con la tarifa configurada. | db:ef-06 |
 | 7.7 (N1-N8, N11) | Dado `marco_contable = grupo2`, cuando se abren los estados, entonces aparecen cambios en el patrimonio y flujos de efectivo; con `grupo3`, entonces solo situación financiera, resultados y notas. | unit:ef-02 |
 | 7.8 (R21, N11, N12) | Dados los estados, cuando quien revisa los exporta o imprime, entonces obtiene los archivos y la plantilla de notas con fórmula de costo, vidas útiles y marco vigentes. | ui:ef-01 |
+
+**Decisiones del dueño (2026-12-09).** **Entrega completa** en una sola fase. **Estados del Grupo 2 incluidos:** cambios en el patrimonio y flujos de efectivo quedan hechos y solo se muestran si en Configuración se elige Grupo 2; el marco nace «por definir» (C-1). **Equipo sin vida útil:** el cierre avisa, no deprecia ese equipo y deja cerrar.
+
+**Estado: ejecutada el 2026-12-09** (CA 7.1 a 7.8). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/cierre.test.sql` (db:ef-01 a 06), `src/lib/estados.test.ts` (unit:ef-01 y 02) y `scripts/probar-ui.mjs` (ui:ef-01 y 02). Migración: `20261219090000_cont_f7_cierre_activos.sql`.
+
+**Qué quedó.** **Nada cambia para la operadora ni en los libros hasta que alguien cierre un mes con equipos definidos, cierre un año o registre una provisión.** Ninguna cifra legal quedó decidida en el código: la tarifa de renta llega «por confirmar», las vidas útiles las escribe una persona y la clasificación de las cuentas en renglones es provisional y se puede cambiar.
+
+- **Estados** (Contabilidad › Estados). Se elige el año y «hasta el mes». *Situación financiera* y *Resultados* siempre; *Cambios en el patrimonio* y *Flujos de efectivo* solo con el marco Grupo 2; *Notas*. Dos columnas: el periodo y el mismo periodo del año anterior; si el año anterior es previo al inicio de la contabilidad, la columna va vacía («—») con la nota «Primer año de la contabilidad…». «Descargar» da el CSV con las cuentas de cada renglón (las notas, en texto); «Imprimir o PDF» imprime solo el estado, con nombre y NIT, dónde firman el representante legal y el contador, y la marca «Borrador» mientras la contabilidad esté en práctica.
+- **De dónde salen** (`privado.ef_periodo`, RPC `informe_estados_financieros`). Todo sale de los libros. El «Resultado del periodo» se calcula con lo contabilizado mientras el año no esté cerrado, así activo = pasivo + patrimonio siempre; el estado de resultados no cuenta el comprobante de cierre, de modo que no cambia al cerrar el año. Los flujos de efectivo van por el método indirecto: la variación de cada renglón según su actividad (operación, inversión, financiación), y siempre concilian con la variación del efectivo. La apertura (AP) cuenta como saldo inicial.
+- **Renglones** (tabla `rubros_ef`; Configuración › Estados financieros). Cada cuenta va al renglón de su prefijo más largo (así sobrevive a cargar un plan de cuentas nuevo, A-1); las cajas y los bancos van siempre a efectivo; se puede asignar otro a mano (`cuentas_contables.rubro_ef_id`). Lo que no encaja cae en «Otros… (sin clasificar)» de su clase y la pantalla avisa cuántas cuentas hay así. El costo del equipo y la depreciación acumulada van en renglones separados; el saldo que quede en la clase 7 sale como «Costos de producción sin asignar».
+- **Equipos** (Contabilidad › Equipos). A cada equipo se le define vida útil en meses, uso (producción o administración y ventas), valor al final de su vida y desde cuándo se desgasta; la pantalla muestra lo desgastado y lo que falta, y la pestaña avisa cuántos están por definir. «Agregar un equipo que ya tenías» registra uno sin compra en la app: no genera comprobante (su valor entra con los saldos iniciales) y admite lo ya desgastado. Un equipo con desgaste registrado no se puede anular.
+- **Depreciación** (CA 7.4). Línea recta, por meses completos, al cerrar cada mes: lo que falta por depreciar entre los meses de vida que quedan (los centavos se reparten; el total es exacto). Un equipo configurado tarde o un cambio de vida útil se reparte en lo que queda, sin tocar meses cerrados. Un comprobante `DP` por mes: producción → 730510, administración → 516005, contra 159205 (reglas del hecho `depreciacion`, cambiables en la Matriz).
+- **Cierre de mes** (Contabilidad › Cierre; CA 7.3). «Revisar y cerrar» muestra antes de confirmar lo pendiente por contabilizar, si el mes aún no termina, el desgaste que se va a registrar y los equipos sin vida útil. Mantiene las reglas de la fase 1 (cola vacía, meses anteriores cerrados). Reabrir (solo administración) reversa la depreciación de ese mes; si el año ya está cerrado, pide reabrir primero el año. Un mes sin movimientos solo se cierra si tiene desgaste que registrar.
+- **Cierre del año** (CA 7.5), por pasos: los doce meses cerrados → provisión de renta (opcional) → cerrar. Un comprobante `CI` del 31 de diciembre deja en cero las clases 4 a 7 y lleva la diferencia a 360505 (utilidad) o 361005 (pérdida); lo que venía del año anterior en esas cuentas pasa a 370505 o 371005. Exige el año terminado, la cola vacía y los años anteriores cerrados. Reabrir el año (solo administración) reversa ese comprobante y exige que no haya nada cerrado después. Nadie más puede asentar en un mes cerrado.
+- **Provisión de renta** (CA 7.6). Paso opcional del cierre: base (se propone la utilidad antes de impuestos; se puede ajustar) × tarifa → débito 540505, crédito 240405, con fecha 31 de diciembre. Solo con régimen ordinario, tarifa confirmada (Configuración › Impuestos › «Impuesto de renta», sembrada en 35 % sin confirmar) y el año sin cerrar. Se puede anular.
+- **Notas** (CA 7.8). Plantilla armada con lo vigente: quién informa, marco, causación, fórmula de costo (PEPS por capas), modelo del costo y línea recta con la vida útil y el uso de cada equipo, ingresos e impuestos. Está marcada como plantilla para completar con la contadora.
+- **Otros ajustes.** «Reiniciar la práctica» también borra depreciaciones, cierres y provisiones. La base del ICA no cuenta el comprobante de cierre. Los comprobantes de depreciación, cierre y provisión dicen de dónde salen y cómo se deshacen (no se reversan a mano).
+
+**Nombres reales.** Columnas `ajustes_contables.marco_contable`, `ajustes_tributarios.tarifa_renta` y `tarifa_renta_confirmada`, `cuentas_contables.rubro_ef_id`, `activos_fijos.vida_util_meses`, `uso`, `valor_residual`, `inicio_depreciacion` y `depreciacion_inicial`. Tablas `rubros_ef`, `depreciaciones_mes`, `depreciacion_activos`, `cierres_anuales`, `provisiones_renta`. Cuentas nuevas 371005 y 540505. Tipos `DP` y `CI`; hechos `depreciacion`, `provision_renta` y `cierre_anual`. RPC `informe_estados_financieros`, `revision_cierre`, `revision_anio`, `cerrar_anio`, `reabrir_anio`, `registrar_provision_renta`, `anular_provision_renta`, `guardar_activo`, `lista_activos` (columnas nuevas), `rubros_de_cuentas`, `asignar_rubro_cuenta`. `cerrar_periodo` y `reabrir_periodo` conservan su nombre.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| La pantalla es `Equipos.tsx` (ampliada), no `Activos.tsx`; la clasificación vive en `Renglones.tsx`. | «Equipos» ya existía desde la fase 3 y es la palabra que usa el negocio. |
+| El cierre de mes salió de Configuración y tiene vista propia, «Cierre». | Cerrar ya no es solo bloquear fechas: registra el desgaste y conviene revisarlo antes. |
+| Las cuentas del cierre anual son reglas fijas del hecho `cierre_anual` en la Matriz. | Se cambian sin código y `proteger_cuenta_en_uso` ya las cuida; no hizo falta otra tabla de mapeo. |
+| Los renglones se asignan por prefijo de cuenta, con cambio a mano opcional. | El plan de cuentas definitivo todavía no está (A-1): al cargarlo, las cuentas nuevas caen solas en su renglón. |
+| `privado.asentar` acepta un mes cerrado solo cuando lo llama el cierre (`monet.asiento_de_cierre`), en vez de reabrir y volver a cerrar diciembre. | Un solo paso atómico; nadie más puede asentar en un mes cerrado. |
+| No hay columna `formula_costo`: las notas dicen PEPS porque es lo único que aplica el inventario (fase 4). | Evita un parámetro que nadie podría cambiar de verdad. |
+| Las tablas del cierre no tienen llave foránea a comprobantes ni a periodos. | «Reiniciar la práctica» trunca los comprobantes; el enlace es por origen, como en el resto del motor. |
+| Se puede cerrar el mes en curso (la app avisa). | Así funcionaba desde la fase 1 y hay pruebas que lo usan; exigir «mes terminado» habría sido un bloqueo nuevo. |
+
+**Riesgos conocidos:**
+
+- **N20 queda parcial.** La depreciación de los equipos de producción se registra en 730510 y entra al resultado como «Costos de producción sin asignar»; solo entra al costo de cada producto si la contadora la configura como costo indirecto (mecanismo de la fase 4b).
+- **El balance de prueba de diciembre** muestra las cuentas de resultado en cero después del cierre anual; el estado de resultados de ese año no cambia.
+- **La clasificación en renglones es provisional** hasta que la contadora la revise junto con el plan de cuentas (A-1).
+- **La provisión de renta es una estimación** sobre la base que escriba quien lleva la contabilidad: no hay depuración fiscal, impuesto diferido ni depreciación fiscal distinta de la contable.
+- **Un mes sin movimientos y sin cerrar** no registra su depreciación ese mes: el siguiente cierre la reparte en lo que queda de vida. El cierre del año marca cerrados los doce meses.
+- **Cuentas de resultado desactivadas con saldo** impiden cerrar el año hasta reactivarlas; la pantalla dice cuáles.
+
+**Al publicar:** aplicar la migración antes de publicar la app (la migración se detiene si falta o está desactivada alguna de las cuentas 159205, 516005, 730510, 240405, 360505, 361005, 370505). No hay función que redesplegar.
+
+**Pendiente del negocio (no bloquea):** elegir el marco (C-1); vidas útiles y valor final de cada equipo (C-6); revisar los renglones con el plan de cuentas definitivo (A-1, C-13); confirmar la tarifa de renta y el régimen (C-4, C-14); el paso automático del resultado anterior a acumulados (C-15).
+
+**Fuera de esta entrega:** venta o baja de un equipo, deterioro y revaluación; llevar sola la depreciación de planta al costo de cada producto; depreciación fiscal e impuesto diferido; editar nombres y orden de los renglones o el texto de las notas dentro de la app; distribución de utilidades y reservas (se hacen con nota contable); provisión contable del ICA (sigue solo informado); presentar declaraciones; conciliación bancaria (fase 8).
 
 ### Fase 8 — Conciliación bancaria (R17)
 
@@ -734,17 +781,17 @@ Común a todas las fases:
 | R15 Bancos y caja | 2 | db:tes-01 · db:tes-03 |
 | R16 Consignación y alerta | 2 | db:tes-02 · unit:tes-01 · db:tes-04 |
 | R17 Conciliación bancaria | 8 | db:con-01 · db:con-02 · unit:con-02 |
-| R18 Estados financieros comparativos | 7 | db:ef-01 · db:ef-02 |
+| R18 Estados financieros comparativos | 7 | db:ef-01 · db:ef-02 · unit:ef-01 · ui:ef-01 |
 | R19 Factura de venta enlazada | 9 | db:fe-01 · db:fe-02 |
 | R20 Base de exógena | 10 | db:exo-01 · unit:exo-01 |
 | R21 Revisión con lectura y exportes | 1, 7 | db:cont-07 · ui:cont-02 · ui:ef-01 |
-| R22 Cuentas de cobro, capital y activos | 1, 3, 7 | db:cont-08 · db:com-05 · db:ef-04 |
+| R22 Cuentas de cobro, capital y activos | 1, 3, 7 | db:cont-08 · db:com-05 · db:ef-04 · ui:ef-01 |
 | R23 Contado o consignación | 1, 4 | db:cont-10 · db:inv-09 (condicional) |
 | R24 Parametrizable para otros negocios | 10 | db:gen-01 |
 | T1 Energía de producción: gasto o costo | 4 | db:inv-07 |
 | N1-N8 Grupo y versión del marco | 7 | unit:ef-02 |
 | N9 Devengo | 1 | db:cont-10 |
-| N10 Comparativos | 7 | db:ef-02 |
+| N10 Comparativos | 7 | db:ef-02 · unit:ef-01 · ui:ef-02 |
 | N11 Juego de estados con notas | 7 | unit:ef-02 · ui:ef-01 |
 | N12 Políticas contables documentadas | 7 | ui:ef-01 |
 | N13 Costo o valor neto realizable | 4 | unit:inv-01 |
@@ -754,7 +801,7 @@ Común a todas las fases:
 | N17 Fórmula de costo | 4 | db:inv-01 |
 | N18 Costo de ventas con el ingreso | 4 | db:inv-03 |
 | N19 Toma física | 4 | db:inv-06 |
-| N20 Propiedad, planta y equipo | 3, 7 | db:com-05 · db:ef-04 |
+| N20 Propiedad, planta y equipo (la depreciación de planta al costo del producto queda a configurar: parcial) | 3, 7 | db:com-05 · db:ef-04 |
 | N21 Ingreso al transferir riesgos | 1 | db:cont-10 |
 | N22 Consignación | 4 | db:inv-09 (condicional) |
 | N23 Cuentas por cobrar y pagar al precio de la transacción | 1, 3 | db:cont-10 · db:com-01 |
@@ -775,7 +822,7 @@ Común a todas las fases:
 | T-14 a T-16 ICA | 6 | db:imp-04 |
 | T-17 Exógena | 10 | db:exo-01 |
 | T-18 Inventario fiscal | 4 | db:inv-04 |
-| T-19 Renta | 7 | db:ef-06 |
+| T-19 Renta | 7 | db:ef-06 · ui:ef-02 |
 
 ## 9. Riesgos
 
@@ -838,6 +885,10 @@ Común a todas las fases:
 | C-10 | ¿Aprueba el catálogo provisional y los ejemplos de la matriz? | Revisarlos junto con A-1 y A-7 | Fase 1 en producción |
 | C-11 | Si la empresa queda en el SIMPLE, ¿cómo se usan las cifras de IVA e ICA del informe? | El informe avisa cuando el régimen es SIMPLE y no cambia las cifras: decidir con ella qué se declara y dónde | Nada |
 | C-12 | ¿El IVA de las compras se descuenta completo si solo parte de lo vendido es gravado? | La app no prorratea: el informe muestra todo el IVA descontable contabilizado | Declaración de IVA |
+| C-13 | ¿En qué renglón de los estados va cada cuenta? | Revisar la propuesta de la app (Configuración › Estados financieros) junto con el plan de cuentas definitivo (A-1) | Primeros estados oficiales |
+| C-14 | ¿La tarifa de renta es 35 %? Si la empresa queda en el SIMPLE, ¿cómo se provisiona el impuesto? | Confirmar la tarifa en Configuración › Impuestos; en el SIMPLE la app no propone provisión y se registra con nota contable | Provisión de renta (primer cierre anual) |
+| C-15 | Al cerrar un año, ¿el resultado del año anterior pasa solo a utilidades o pérdidas acumuladas? | Así lo hace la app; la distribución de utilidades y las reservas se registran con nota contable según el acta | Segundo cierre anual |
+| C-16 | ¿La depreciación de los equipos de producción entra al costo de cada producto? | En Grupo 2, sí (13.8): configurar la cuenta 730510 como costo indirecto (fase 4b); en Grupo 3 es su decisión | Nada (queda en el resultado del mes) |
 
 ## 11. Fuera de alcance
 

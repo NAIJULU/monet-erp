@@ -1046,7 +1046,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   </ul>
 
   <h3 id="equipos">Equipos</h3>
-  <p>Un congelador o una máquina no es un gasto del mes ni entra al inventario: es de la empresa. Regístralo en la compra con <span class="ui">Agregar un equipo</span> (qué es y cuánto pagaste). Queda en <span class="ui">Contabilidad → Equipos</span> con su costo y su compra.</p>
+  <p>Un congelador o una máquina no es un gasto del mes ni entra al inventario: es de la empresa. Regístralo en la compra con <span class="ui">Agregar un equipo</span> (qué es y cuánto pagaste). Queda en <span class="ui">Contabilidad → Equipos</span> con su costo y su compra; allí quien lleva la contabilidad le <a href="#equipos-desgaste">define la vida útil</a>.</p>
 
   <h3>Si te equivocaste</h3>
   <ul>
@@ -1253,7 +1253,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Llevar los libros de la empresa sin digitar dos veces y dejar que la asesora o la contadora los revisen.</p></div>
     <div><b>Cuándo usarla</b><p>Cuando aparezca un número en <span class="ui">Por contabilizar</span> y al cierre de cada mes.</p></div>
-    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Terceros, Equipos y Configuración.</p></div>
+    <div><b>Dónde está</b><p><span class="ui">Más → Contabilidad</span>. Pestañas Por contabilizar, Comprobantes, Libros, Estados, Cierre, Terceros, Equipos y Configuración. En el celular, desliza la fila de pestañas para ver las últimas.</p></div>
   </div>
 
   <div class="tabla"><table>
@@ -1262,9 +1262,11 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
       <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar), inventario (lo que vale contra lo que dicen los libros) e <a href="#informe-impuestos">impuestos</a> (retenciones, IVA e ICA del periodo).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Estados</b></td><td>Los <a href="#estados-financieros">estados financieros</a> de un año hasta el mes que elijas, con el año anterior al lado, y sus notas.</td><td>Ver cómo va la empresa, descargarlos para Excel o imprimirlos.</td></tr>
+      <tr><td><b>Cierre</b></td><td>Los meses del año (abiertos o cerrados) y el <a href="#cierre">cierre del año</a>.</td><td><span class="ui">Revisar y cerrar</span> cada mes ya revisado; al terminar el año, cerrarlo.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
-      <tr><td><b>Equipos</b></td><td>Los equipos comprados (congelador, máquinas) con su costo y la compra de la que vienen.</td><td>Consultar qué equipos tiene la empresa. El desgaste (depreciación) se llevará más adelante.</td></tr>
-      <tr><td><b>Configuración</b></td><td>Arranque y meses, a qué cuenta va cada cosa, caja y bancos, impuestos, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto (su venta y su costo), y a qué cuenta de inventario entra lo comprado y lo producido; definir los impuestos; cerrar el mes.</td></tr>
+      <tr><td><b>Equipos</b></td><td>Los equipos de la empresa (congelador, máquinas) con su costo, su vida útil, lo que llevan desgastado y lo que falta.</td><td><a href="#equipos-desgaste">Definir la vida útil</a> de cada equipo y agregar los que ya se tenían.</td></tr>
+      <tr><td><b>Configuración</b></td><td>Arranque, a qué cuenta va cada cosa, caja y bancos, impuestos, estados financieros, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto (su venta y su costo), y a qué cuenta de inventario entra lo comprado y lo producido; definir los impuestos y el marco contable.</td></tr>
     </tbody>
   </table></div>
 
@@ -1275,6 +1277,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Régimen de la empresa:</b> por definir, ordinario o SIMPLE. Mientras esté por definir, la app no propone retenciones. En el SIMPLE la empresa no retiene.</li>
     <li><b>IVA de las compras:</b> si se descuenta, el IVA anotado en cada compra va aparte; si no (o mientras no se defina), queda en el costo de lo comprado.</li>
     <li><b>UVT:</b> el valor de cada año. Hay que cargar y confirmar la del año nuevo cuando la DIAN la publique.</li>
+    <li><b>Impuesto de renta:</b> la tarifa con la que se estima el impuesto al <a href="#cierre-anio">cerrar el año</a>. Solo se usa cuando se confirma.</li>
     <li><b>Retención en la fuente:</b> la tarifa, desde cuántas UVT aplica y la cuenta, para compras, servicios y honorarios. Cada una con su botón <span class="ui">Confirmar</span>.</li>
     <li><b>RUT y efectivo:</b> cada cuántos meses pedir un RUT nuevo y desde cuántas UVT avisar un pago en efectivo.</li>
     <li>En <span class="ui">A qué cuenta va cada cosa</span> se elige qué tipo de retención le aplica a cada categoría de gasto y la cuenta de los equipos.</li>
@@ -1360,22 +1363,68 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="aviso ojo"><strong>No marques «Procesos delegados»</strong><p>Lo que pagas por procesos hechos por otra persona ya entra al costo del lote por la receta. Si además lo llevas al costo de lo producido con una cifra, se cuenta dos veces.</p></div>
   <div class="aviso ojo"><strong>El costo de ventas necesita su cuenta</strong><p>Cada producto tiene dos cuentas en <span class="ui">Configuración → A qué cuenta va cada cosa</span>: la de su venta y la de su <b>costo de ventas</b>. Si a un producto nuevo le falta la segunda, la venta se contabiliza igual y el costo queda en <span class="ui">Por contabilizar</span> hasta que la asignes.</p></div>
 
+  <h3 id="equipos-desgaste">Equipos: vida útil y desgaste</h3>
+  <p>Un equipo no se gasta el día que se compra: se desgasta poco a poco. Para que la contabilidad lo refleje, en <span class="ui">Contabilidad → Equipos</span> toca <span class="ui">Definir</span> en cada equipo y llena:</p>
+  <ul>
+    <li><b>Vida útil</b>, en meses (5 años son 60). La decide quien lleva la contabilidad.</li>
+    <li><b>Para qué se usa:</b> <span class="ui">Producción</span> (congeladores y máquinas de la planta) o <span class="ui">Administración y ventas</span>.</li>
+    <li><b>Valor al final de su vida</b> (normalmente cero) y <b>desde cuándo se desgasta</b> (vacío: desde el mes de la compra).</li>
+  </ul>
+  <div class="capturas"><figure class="ancha"><a href="media/img/equipo-vida-util.webp"><img src="media/img/equipo-vida-util.webp" width="1280" height="860" loading="lazy" alt="Ventana de un congelador horizontal con la vida útil de 60 meses, el uso Producción, el valor al final de su vida en cero y la fecha desde la que se desgasta vacía."></a><figcaption>Vida útil y uso de un equipo. Datos de ejemplo.</figcaption></figure></div>
+  <p>Desde ahí, <b>cada vez que se cierra un mes la app registra sola el desgaste de ese mes</b> (lo que falta por desgastar, repartido en los meses de vida que quedan). La lista muestra cuánto lleva desgastado cada equipo y cuánto falta. La pestaña <span class="ui">Equipos</span> muestra un número mientras haya equipos sin vida útil: esos no se desgastan en los libros, pero no impiden cerrar el mes.</p>
+  <p><span class="ui">Agregar un equipo que ya tenías</span> sirve para los equipos comprados antes de llevar las compras en la app: escribes qué es, cuándo se compró, cuánto costó y, si ya traía desgaste, cuánto. No genera comprobante: su valor entra con los saldos iniciales que registra la contadora.</p>
+
+  <h3 id="cierre">Cierre: cerrar el mes y el año</h3>
+  <p>En <span class="ui">Contabilidad → Cierre</span> están los meses del año. Cuando un mes ya se revisó, toca <span class="ui">Revisar y cerrar</span>. Antes de confirmar, la app te muestra:</p>
+  <ul>
+    <li>si queda algo en <span class="ui">Por contabilizar</span> o un mes anterior sin cerrar (con eso no deja cerrar);</li>
+    <li>el <b>desgaste de los equipos</b> que va a registrar, equipo por equipo;</li>
+    <li>los equipos sin vida útil (aviso; se puede cerrar igual) y si el mes todavía no termina.</li>
+  </ul>
+  <div class="capturas"><figure class="ancha"><a href="media/img/cierre-revisar-mes.webp"><img src="media/img/cierre-revisar-mes.webp" width="1280" height="860" loading="lazy" alt="Ventana Cerrar el mes con el aviso de que el mes todavía no termina, el desgaste de 40.000 pesos del congelador horizontal y el botón Cerrar el mes."></a><figcaption>Lo que pasa al cerrar el mes, antes de confirmarlo. Datos de ejemplo.</figcaption></figure></div>
+  <p>Con el mes cerrado nadie puede registrar, corregir ni borrar nada con esa fecha. Si hace falta, la administración lo <span class="ui">reabre</span>: el desgaste de ese mes se deshace y se vuelve a calcular al cerrarlo de nuevo.</p>
+  <h4 id="cierre-anio">Cierre del año</h4>
+  <p>Cuando el año termina, la misma pantalla lo guía en tres pasos:</p>
+  <ol class="pasos">
+    <li><b>Cerrar los doce meses.</b></li>
+    <li><b>Provisión del impuesto de renta (opcional).</b> La app propone la utilidad antes de impuestos; quien lleva la contabilidad la ajusta si hace falta y toca <span class="ui">Registrar la provisión</span>. Solo aparece con el régimen ordinario y la tarifa de renta confirmada en <a href="#impuestos">Configuración → Impuestos</a>.</li>
+    <li><b>Cerrar el año.</b> Los ingresos, costos y gastos quedan en cero para empezar el siguiente y la utilidad o la pérdida pasa al patrimonio.</li>
+  </ol>
+  <div class="capturas"><figure><a href="media/img/cierre-anio.webp"><img src="media/img/cierre-anio.webp" width="390" height="844" loading="lazy" alt="Cierre del año en el celular: los doce meses cerrados, la provisión de renta con el impuesto estimado y el botón Cerrar el año."></a><figcaption>Los pasos del cierre del año. Datos de ejemplo.</figcaption></figure></div>
+  <p>Solo la administración puede reabrir un año cerrado. Mientras un año esté cerrado, sus meses no se pueden reabrir.</p>
+
+  <h3 id="estados-financieros">Estados financieros</h3>
+  <p>En <span class="ui">Contabilidad → Estados</span> eliges el <b>año</b> y <b>hasta qué mes</b>. Salen de los libros, con el mismo periodo del año anterior al lado; en el primer año esa columna va vacía.</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Estado</th><th scope="col">Qué muestra</th></tr></thead>
+    <tbody>
+      <tr><td><b>Situación financiera</b></td><td>Lo que la empresa tiene (activo), lo que debe (pasivo) y lo que es de los socios (patrimonio). El activo siempre es igual al pasivo más el patrimonio.</td></tr>
+      <tr><td><b>Resultados</b></td><td>Los ingresos menos los costos y los gastos del periodo: la utilidad o la pérdida.</td></tr>
+      <tr><td><b>Cambios en el patrimonio</b> y <b>Flujos de efectivo</b></td><td>Solo aparecen si el marco contable es el Grupo 2.</td></tr>
+      <tr><td><b>Notas</b></td><td>Una plantilla con las políticas que la app aplica: marco contable, cómo se costea el inventario y la vida útil de cada equipo. Se completa con la contadora antes de firmar.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="capturas"><figure class="ancha"><a href="media/img/estado-situacion.webp"><img src="media/img/estado-situacion.webp" width="1280" height="1100" loading="lazy" alt="Estado de situación financiera con el activo corriente y no corriente, el pasivo y el patrimonio; total activo y total pasivo y patrimonio de 9.210.000 pesos, y la columna del año anterior vacía."></a><figcaption>Estado de situación financiera del primer año. Datos de ejemplo.</figcaption></figure></div>
+  <p><span class="ui">Descargar</span> baja el estado para Excel, con las cuentas de cada renglón. <span class="ui">Imprimir o PDF</span> abre la impresión del navegador: sale solo el estado, con el nombre y el NIT de <a href="#ajustes">Ajustes → Negocio</a> y el espacio para las firmas; para guardarlo como PDF elige «Guardar como PDF». Mientras la contabilidad esté en práctica, el estado dice «Borrador».</p>
+  <p>En <span class="ui">Configuración → Estados financieros</span> quien lleva la contabilidad elige el <b>marco contable</b> (Grupo 2 o Grupo 3; nace «por definir») y, si hace falta, cambia en qué <b>renglón</b> sale cada cuenta. La app propone el renglón por el código de la cuenta; si una cuenta no tiene renglón propio sale en «Otros» y la pantalla lo avisa.</p>
+
   <h3>Práctica y contabilidad oficial</h3>
-  <p>Mientras la empresa se constituye, la contabilidad está <b>en práctica</b>: los comprobantes son de ensayo y sirven para revisar que todo quede bien. Cuando la empresa esté constituida, la administración entra a <span class="ui">Configuración → Arranque y meses</span>, pone la fecha de constitución y toca <span class="ui">Iniciar la contabilidad oficial</span>. Los comprobantes de ensayo se borran, se contabiliza de nuevo desde esa fecha y los consecutivos empiezan en 1. Los pedidos, gastos y ventas no se tocan.</p>
+  <p>Mientras la empresa se constituye, la contabilidad está <b>en práctica</b>: los comprobantes son de ensayo y sirven para revisar que todo quede bien. Cuando la empresa esté constituida, la administración entra a <span class="ui">Configuración → Arranque</span>, pone la fecha de constitución y toca <span class="ui">Iniciar la contabilidad oficial</span>. Los comprobantes de ensayo se borran, se contabiliza de nuevo desde esa fecha y los consecutivos empiezan en 1. Los pedidos, gastos y ventas no se tocan.</p>
   <div class="aviso ojo"><strong>Iniciar la oficial no tiene vuelta atrás</strong><p>Después no se puede volver a práctica ni cambiar la fecha de inicio. Hazlo cuando la asesora o la contadora hayan revisado el catálogo de cuentas y las reglas.</p></div>
 
   <h3>Cómo se corrige un error</h3>
   <ul>
     <li><b>Si el error está en un gasto, un pago, un pedido o una venta:</b> corrige ese registro donde siempre (Finanzas, Pedidos, Ferias). El comprobante viejo se reversa solo y sale uno nuevo. Los comprobantes nunca se borran ni se editan.</li>
     <li><b>Si el error está en una compra o en su pago:</b> se anula en <a href="#compras">Compras</a>, con el motivo, y se registra de nuevo.</li>
-    <li><b>Si el mes ya está cerrado:</b> la app no deja cambiar nada con fecha de ese mes. La administración puede reabrirlo.</li>
+    <li><b>Si el mes ya está cerrado:</b> la app no deja cambiar nada con fecha de ese mes. La administración puede reabrirlo en <a href="#cierre">Contabilidad → Cierre</a>.</li>
+    <li><b>Si es el desgaste de los equipos, el cierre del año o la provisión de renta:</b> no se reversan a mano. Se deshacen en <a href="#cierre">Cierre</a>: reabriendo el mes, reabriendo el año o anulando la provisión.</li>
     <li><b>Si es un asiento hecho a mano:</b> ábrelo en Comprobantes y toca <span class="ui">Reversar</span>.</li>
   </ul>
 
   <h3>Quién puede entrar</h3>
   <ul>
     <li><b>Administración:</b> ve y cambia todo.</li>
-    <li><b>Operador con el permiso Contabilidad:</b> ve y configura (catálogo, cuentas, asientos a mano, cerrar mes).</li>
+    <li><b>Operador con el permiso Contabilidad:</b> ve y configura (catálogo, cuentas, asientos a mano, equipos, cerrar el mes y el año). Reabrir un mes o un año es solo de la administración.</li>
     <li><b>Contador(a) o asesor(a):</b> un rol aparte, de <b>solo lectura</b>. Entra directo a Contabilidad, consulta y descarga, y no puede cambiar nada. Se invita en <a href="#ajustes">Ajustes → Usuarios</a>.</li>
   </ul>
   <div class="aviso ojo"><strong>Pagos de pedidos y ventas de feria</strong><p>Al registrar el pago de un pedido (categoría «Ventas a mayoristas») hay que elegir el pedido: así baja lo que debe ese cliente. La categoría «Ventas en ferias y eventos» ya no se elige a mano, porque cada venta de feria se contabiliza sola.</p></div>
@@ -1515,7 +1564,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
 
   <article class="flujo" id="flujo-cierre" aria-labelledby="t-flujo-cierre">
     <h3 id="t-flujo-cierre">6. Cierre de mes</h3>
-    <div class="ruta" aria-label="Funciones que usas"><span>Inventario</span><i aria-hidden="true">→</i><span>Pedidos</span><i aria-hidden="true">→</i><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Informes</span></div>
+    <div class="ruta" aria-label="Funciones que usas"><span>Inventario</span><i aria-hidden="true">→</i><span>Pedidos</span><i aria-hidden="true">→</i><span>Ingresos y gastos</span><i aria-hidden="true">→</i><span>Informes</span><i aria-hidden="true">→</i><span>Contabilidad</span></div>
     <ol class="pasos">
       <li>Cuenta lo principal y usa <span class="ui">Ajustar por conteo</span> donde no coincida.</li>
       <li>En <span class="ui">Pedidos</span> → «Activos», revisa los vencidos: ¿ya se entregaron? Márcalos.</li>
@@ -1523,8 +1572,9 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li>En <span class="ui">Ingresos y gastos</span> → «Este mes», busca registros sin clip y adjunta su comprobante. Luego <span class="ui">Exportar a Excel (CSV)</span>.</li>
       <li>En <span class="ui">Informes</span> mira Ventas y Margen, y descarga <span class="ui">Exportar detalle a Excel (CSV)</span>. Si el margen dejó ventas por fuera, confirma esos costos.</li>
       <li>Cierra los eventos de feria que ya terminaron.</li>
+      <li>Cuando la asesora o la contadora haya revisado el mes, en <span class="ui">Contabilidad → Cierre</span> toca <span class="ui">Revisar y cerrar</span> (administración o quien tenga el permiso Contabilidad). La app registra sola el desgaste de los equipos.</li>
     </ol>
-    <div class="resultado"><b>Obtienes:</b> los números del mes completos y dos archivos de Excel para guardar o enviar a quien lleve tu contabilidad.</div>
+    <div class="resultado"><b>Obtienes:</b> los números del mes completos, dos archivos de Excel para guardar o enviar a quien lleve tu contabilidad y el mes cerrado en los libros.</div>
   </article>
 
   <article class="flujo" id="flujo-equipo" aria-labelledby="t-flujo-equipo">
@@ -1652,7 +1702,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>«Mis precios» del portal no muestra las reglas generales «Todos los mayoristas»; en ese caso el portal dice «Precio por confirmar», aunque el servidor sí las aplica al enviar.</li>
     <li>La ficha de un cliente dice «Sin precio acordado» aunque le aplique una regla general.</li>
     <li>Un producto inactivo sigue apareciendo en Inventario y en el simulador «¿Cuánto pagaría?».</li>
-    <li>Los datos de <span class="ui">Ajustes → Negocio</span> no aparecen en otras pantallas; el resumen del pedido usa un encabezado fijo de Monet.</li>
+    <li>Los datos de <span class="ui">Ajustes → Negocio</span> solo aparecen en el encabezado de los estados financieros; el resumen del pedido usa un encabezado fijo de Monet.</li>
     <li>La pista de «$800 de ahorro por helado» está fija en la app.</li>
     <li>Se puede vender en un evento «Planeado» (sin iniciar).</li>
     <li>Un operador con permiso Pedidos ve los botones para editar o borrar notas internas del pedido, aunque el servidor solo se lo permite a la administración (no se pudo verificar en la app real).</li>
