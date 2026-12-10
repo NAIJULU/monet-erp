@@ -1029,7 +1029,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <thead><tr><th scope="col">Aviso</th><th scope="col">Qué significa</th><th scope="col">Cómo se resuelve</th></tr></thead>
     <tbody>
       <tr><td><b>No sirve para descontar impuestos: falta el RUT</b></td><td>El proveedor no da factura electrónica y no tiene guardado su documento o su RUT.</td><td>Toca <span class="ui">Completar datos de…</span>, escribe su número de documento y adjunta el RUT.</td></tr>
-      <tr><td><b>Falta el documento soporte</b></td><td>El proveedor no da factura electrónica: la empresa debe hacer el documento soporte.</td><td>Cuando esté hecho, la administración toca <span class="ui">Ya se hizo el documento soporte</span> y escribe su número.</td></tr>
+      <tr><td><b>Falta el documento soporte</b></td><td>El proveedor no da factura electrónica: la empresa debe hacer el documento soporte.</td><td>Con la <a href="#facturacion-soporte">facturación electrónica</a> encendida, quien lleva la contabilidad toca <span class="ui">Pedir documento soporte</span>. Si se hizo por fuera, la administración toca <span class="ui">Ya se hizo el documento soporte</span> y escribe su número.</td></tr>
       <tr><td><b>Faltan datos del proveedor</b></td><td>No se sabe si da factura electrónica.</td><td>Complétalo en sus datos.</td></tr>
       <tr><td><b>Retención por revisar</b> · <b>Falta la UVT del año</b></td><td>La compra podría llevar retención, pero falta un dato o confirmar una cifra.</td><td>Lo revisa quien lleva la contabilidad y toca <span class="ui">Dar por revisado</span>.</td></tr>
       <tr><td><b>La factura no salió a nombre del negocio</b></td><td>La factura electrónica que cargaste está a nombre de otra persona o de «consumidor final».</td><td>Pide al proveedor que la corrija. Quien lleva la contabilidad toca <span class="ui">Dar por revisado</span>.</td></tr>
@@ -1267,7 +1267,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <tr><td><b>Cierre</b></td><td>Los meses del año (abiertos o cerrados) y el <a href="#cierre">cierre del año</a>.</td><td><span class="ui">Revisar y cerrar</span> cada mes ya revisado; al terminar el año, cerrarlo.</td></tr>
       <tr><td><b>Terceros</b></td><td>Clientes, proveedores, socios y empleados con su documento.</td><td>Completar NIT o cédula. Cada cliente nuevo aparece aquí solo.</td></tr>
       <tr><td><b>Equipos</b></td><td>Los equipos de la empresa (congelador, máquinas) con su costo, su vida útil, lo que llevan desgastado y lo que falta.</td><td><a href="#equipos-desgaste">Definir la vida útil</a> de cada equipo y agregar los que ya se tenían.</td></tr>
-      <tr><td><b>Configuración</b></td><td>Arranque, a qué cuenta va cada cosa, caja y bancos, impuestos, estados financieros, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto (su venta y su costo), y a qué cuenta de inventario entra lo comprado y lo producido; definir los impuestos y el marco contable.</td></tr>
+      <tr><td><b>Configuración</b></td><td>Arranque, a qué cuenta va cada cosa, caja y bancos, impuestos, estados financieros, <a href="#facturacion-configurar">facturación electrónica</a>, catálogo de cuentas y reglas.</td><td>Decidir una sola vez a qué cuenta va cada categoría, método de pago y producto (su venta y su costo), y a qué cuenta de inventario entra lo comprado y lo producido; definir los impuestos y el marco contable.</td></tr>
     </tbody>
   </table></div>
 
@@ -1417,13 +1417,53 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Si cargaste un archivo equivocado, <span class="ui">Eliminar</span> lo quita mientras la conciliación esté abierta.</li>
   </ul></div>
 
+  <h3 id="facturacion">Facturación electrónica con InstaPOS</h3>
+  <div class="aviso nota"><strong>Todavía está apagada</strong><p>Por ahora las facturas se siguen haciendo directamente en InstaPOS. Mientras esté apagada, la app funciona igual que siempre: al entregar no pregunta nada y el cierre de mes no pide nada nuevo. Se enciende cuando InstaPOS tenga lista su parte.</p></div>
+  <p>Cuando esté encendida, la app le pide a InstaPOS la <b>factura</b> o el <b>POS electrónico</b> de cada venta, y el <b>documento soporte</b> de las compras a quien no factura. <b>La factura nunca frena una venta:</b> si InstaPOS o la DIAN no responden, el pedido queda entregado y contabilizado, y la factura sale después.</p>
+  <h4 id="facturacion-entregar">Al entregar un pedido</h4>
+  <ol class="pasos">
+    <li>Toca <span class="ui">Marcar como entregado</span>. La app pregunta <b>«¿A nombre de quién va la factura?»</b>: el cliente o <b>Consumidor final</b>.</li>
+    <li>Confirma. El pedido se entrega como siempre y en su detalle aparece la tarjeta <b>Factura</b>.</li>
+  </ol>
+  <p>Qué documento sale: a nombre del cliente, <b>factura electrónica</b>; a consumidor final, <b>POS electrónico</b> (o factura, si la venta supera el tope configurado). Si el pedido no se ha cobrado completo, la factura sale <b>a crédito</b>, con el plazo de ese cliente o el general. En las ferias es automático: cada cobro pide su POS electrónico (o factura, si supera el tope) y en el evento se ven sus documentos.</p>
+  <div class="tabla"><table>
+    <thead><tr><th scope="col">Dice</th><th scope="col">Qué significa</th><th scope="col">Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Factura lista · N.º…</b></td><td>La DIAN la aceptó. Debajo está su código (CUFE).</td><td>Nada.</td></tr>
+      <tr><td><b>Factura en camino</b></td><td>Se pidió y falta la respuesta, o InstaPOS no respondió.</td><td>Nada: la app vuelve a intentar sola. Si tienes prisa, <span class="ui">Volver a intentar</span>.</td></tr>
+      <tr><td><b>Falta un dato para la factura</b></td><td>Dice cuál (por ejemplo, el documento del cliente).</td><td>Complétalo con el enlace que aparece y toca <span class="ui">Volver a intentar</span>. Si el cliente no tiene sus datos, puedes cambiarla a consumidor final.</td></tr>
+      <tr><td><b>La DIAN la rechazó</b></td><td>Debajo dice el motivo.</td><td>Corrige lo que dice y <span class="ui">Volver a intentar</span>. Si no sabes qué es, avisa a quien lleva la contabilidad.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Si hay facturas rechazadas o con datos por completar, el <b>Inicio</b> lo avisa.</p>
+  <h4 id="facturacion-soporte">Documento soporte de una compra</h4>
+  <p>Cuando una compra dice <b>Falta el documento soporte</b>, quien lleva la contabilidad toca <span class="ui">Pedir documento soporte</span>. Si la compra no está pagada completa, la app pregunta hasta cuándo se paga. Al aceptarse, la compra muestra su número y su código (CUDS) y el aviso desaparece. Si el documento se hizo por fuera, sigue existiendo <span class="ui">Ya se hizo el documento soporte</span>.</p>
+  <h4 id="facturacion-pendientes">Documentos por resolver y cierre del mes</h4>
+  <p>En <span class="ui">Contabilidad → Por contabilizar</span>, la sección <b>Documentos electrónicos</b> reúne:</p>
+  <ul>
+    <li><b>Ventas sin factura:</b> ventas del mes que no tienen su factura aceptada. Las que se entregaron antes de encender se piden una por una con <span class="ui">Pedir la factura</span>.</li>
+    <li><b>Facturas sin venta:</b> una factura aceptada cuya venta se reabrió o se anuló. Se anula con una <b>nota crédito en InstaPOS</b>; luego, aquí, toca <span class="ui">Ya se anuló con una nota</span> y escribe su número.</li>
+    <li><b>Documentos soporte</b> que todavía no salen.</li>
+  </ul>
+  <p>Con la facturación encendida, <b>no se puede cerrar un mes</b> mientras haya ventas sin factura o facturas sin venta.</p>
+  <h4 id="facturacion-configurar">Configurar y encender (administración)</h4>
+  <p>En <span class="ui">Contabilidad → Configuración → Facturación electrónica</span>. Ningún valor viene puesto: decídelos con quien lleva la contabilidad.</p>
+  <ul>
+    <li><b>Facturar las ventas desde:</b> las ventas anteriores no piden factura ni se revisan al cerrar.</li>
+    <li><b>Tope del POS electrónico (en UVT)</b> y <b>plazo de las ventas a crédito</b>. Cada cliente puede tener su propio plazo en sus datos (<span class="ui">Días de plazo para pagar</span>).</li>
+    <li><b>Cómo se llama cada cosa en InstaPOS:</b> los tipos de documento, los impuestos de las ventas y los medios de pago, con el nombre exacto que usa InstaPOS.</li>
+    <li><span class="ui">Probar la conexión con InstaPOS</span> antes de encender. La llave de InstaPOS no se escribe en la app: la configura la dueña en el servidor.</li>
+  </ul>
+  <p>Sin el tope, la UVT del año confirmada y los nombres de InstaPOS, la app no deja encender.</p>
+
   <h3 id="cierre">Cierre: cerrar el mes y el año</h3>
   <p>En <span class="ui">Contabilidad → Cierre</span> están los meses del año. Cuando un mes ya se revisó, toca <span class="ui">Revisar y cerrar</span>. Antes de confirmar, la app te muestra:</p>
   <ul>
     <li>si queda algo en <span class="ui">Por contabilizar</span> o un mes anterior sin cerrar (con eso no deja cerrar);</li>
     <li>el <b>desgaste de los equipos</b> que va a registrar, equipo por equipo;</li>
     <li>los equipos sin vida útil (aviso; se puede cerrar igual) y si el mes todavía no termina;</li>
-    <li>si <b>falta conciliar el banco</b> hasta el fin de ese mes (aviso con enlace a <a href="#conciliacion">Conciliación</a>; se puede cerrar igual, pero conviene conciliar antes).</li>
+    <li>si <b>falta conciliar el banco</b> hasta el fin de ese mes (aviso con enlace a <a href="#conciliacion">Conciliación</a>; se puede cerrar igual, pero conviene conciliar antes);</li>
+    <li>con la <a href="#facturacion">facturación electrónica</a> encendida, si hay <b>ventas sin factura</b> o <b>facturas sin venta</b> (con eso no deja cerrar).</li>
   </ul>
   <div class="capturas"><figure class="ancha"><a href="media/img/cierre-revisar-mes.webp"><img src="media/img/cierre-revisar-mes.webp" width="1280" height="860" loading="lazy" alt="Ventana Cerrar el mes con el aviso de que el mes todavía no termina, el desgaste de 40.000 pesos del congelador horizontal y el botón Cerrar el mes."></a><figcaption>Lo que pasa al cerrar el mes, antes de confirmarlo. Datos de ejemplo.</figcaption></figure></div>
   <p>Con el mes cerrado nadie puede registrar, corregir ni borrar nada con esa fecha. Si hace falta, la administración lo <span class="ui">reabre</span>: el desgaste de ese mes se deshace y se vuelve a calcular al cerrarlo de nuevo.</p>
@@ -1551,7 +1591,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li><b>Primero</b>, en <a href="#pedidos">Pedidos</a> toca <span class="ui">Nuevo pedido</span>, elige Pargo Rojo y escribe 30 Envueltos. El precio acordado ($5.000) aparece solo: total $150.000. Toca <span class="ui">Revisar pedido</span> → <span class="ui">Crear pedido</span>.</li>
       <li><b>Luego</b> toca <span class="ui">Marcar como confirmado</span> y envíale el resumen con <span class="ui">WhatsApp</span>.</li>
       <li>En el Inicio, «Por producir» te dice cuántos faltan. Ve a <a href="#inventario">Inventario</a> → <span class="ui">Registrar producción</span> con esas unidades.</li>
-      <li>Avanza el pedido a «En producción» y «Listo». Al entregar, toca <span class="ui">Marcar como entregado</span>: los 30 salen del inventario.</li>
+      <li>Avanza el pedido a «En producción» y «Listo». Al entregar, toca <span class="ui">Marcar como entregado</span>: los 30 salen del inventario. Con la <a href="#facturacion">facturación electrónica</a> encendida, elige además a nombre de quién va la factura.</li>
       <li>Cuando te pague, en la tarjeta <b>Pagos</b> toca <span class="ui">Pago</span>, elige el método y guarda.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> el pedido cerrado y «Pagado», el inventario al día, $150.000 en las ventas del mes (Inicio e Informes, «Por cliente») y el ingreso en la caja.</div>
@@ -1618,6 +1658,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li>En <span class="ui">Ingresos y gastos</span> → «Este mes», busca registros sin clip y adjunta su comprobante. Luego <span class="ui">Exportar a Excel (CSV)</span>.</li>
       <li>En <span class="ui">Informes</span> mira Ventas y Margen, y descarga <span class="ui">Exportar detalle a Excel (CSV)</span>. Si el margen dejó ventas por fuera, confirma esos costos.</li>
       <li>Cierra los eventos de feria que ya terminaron.</li>
+      <li>Con la <a href="#facturacion">facturación electrónica</a> encendida, revisa en <span class="ui">Contabilidad → Por contabilizar</span> que no queden ventas sin factura ni facturas sin venta.</li>
       <li>Descarga del banco los movimientos del mes y haz la <a href="#conciliacion">conciliación</a> en <span class="ui">Contabilidad → Conciliación</span> (administración o quien tenga el permiso Contabilidad).</li>
       <li>Cuando la asesora o la contadora haya revisado el mes, en <span class="ui">Contabilidad → Cierre</span> toca <span class="ui">Revisar y cerrar</span> (administración o quien tenga el permiso Contabilidad). La app registra sola el desgaste de los equipos.</li>
     </ol>

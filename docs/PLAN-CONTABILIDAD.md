@@ -773,11 +773,11 @@ Común a todas las fases:
 
 **Alcance.** Al entregar un pedido o sincronizar una venta de feria, Monet pide a InstaPOS la factura o el POS electrónico y guarda número, CUFE y enlaces; al confirmar una compra a un no obligado a facturar, pide el documento soporte. Todo asíncrono y con reintento. Controles "ventas sin factura" y "facturas sin venta".
 
-**Prerrequisitos en `NAIJULU/quick-fe`** (repositorio aparte). **Hechos el 2026-12-10 en seis pull requests en pila, pendientes de revisión, fusión y despliegue por el equipo de InstaPOS** (D-3). La fase 9 de Monet empieza cuando estén al menos en el ambiente de pruebas.
+**Prerrequisitos en `NAIJULU/quick-fe`** (repositorio aparte). **Hechos el 2026-12-10 en seis pull requests en pila; el primero ya se fusionó y los demás siguen pendientes de revisión, fusión y despliegue por el equipo de InstaPOS** (D-3). El lado de Monet se construyó antes, contra el contrato y con InstaPOS simulado, y queda apagado: se enciende cuando estén al menos en el ambiente de pruebas.
 
 | PR | Qué deja listo | Antes de desplegar |
 |---|---|---|
-| [NAIJULU/quick-fe#141](https://github.com/NAIJULU/quick-fe/pull/141) | Base de pruebas que fotografía la API actual | — |
+| [NAIJULU/quick-fe#141](https://github.com/NAIJULU/quick-fe/pull/141) | Base de pruebas que fotografía la API actual (**fusionado el 2026-12-10**) | — |
 | [NAIJULU/quick-fe#142](https://github.com/NAIJULU/quick-fe/pull/142) | La API ya no devuelve `password`, `authorization_token` ni `users.key` | **Rotar** esas credenciales: hay que darlas por expuestas |
 | [NAIJULU/quick-fe#143](https://github.com/NAIJULU/quick-fe/pull/143) | Cliente, producto e insumo se buscan dentro de la cuenta; valor por línea del documento soporte | Correr las consultas de impacto del PR |
 | [NAIJULU/quick-fe#144](https://github.com/NAIJULU/quick-fe/pull/144) | Numeración con candado; se confirma antes de enviar; el reintento envía cada documento por su tipo | Revisar los documentos soporte y notas crédito fallidos: empezarán a emitirse |
@@ -807,6 +807,57 @@ InstaPOS siempre envía estos documentos a la DIAN (su modo «ágil» no aplica)
 | 9.3 (R19) | Dado un periodo, cuando se consulta el control, entonces lista ventas sin factura y facturas sin venta; y el cierre exige ambas en cero. | db:fe-02 |
 | 9.4 (R9, T-9) | Dada una compra con documento soporte, cuando se confirma, entonces se solicita a InstaPOS y se guarda el CUDS; mientras falte, la compra sigue marcada. | db:fe-03 |
 | 9.5 (T-12) | Dado un cobro de feria, cuando supera el tope configurado en UVT, entonces se pide factura; si no, POS electrónico. | unit:fe-02 |
+
+**Decisiones del dueño (2026-12-10).** **A nombre de quién va:** al entregar un pedido se elige el cliente o consumidor final. **Documento soporte:** se pide con un botón y lo pide quien lleva la contabilidad (no sale solo al registrar la compra). **Venta sin cobrar del todo:** factura a crédito; el plazo es el del cliente o, si no tiene, el general de Configuración. Los números los pone el dueño: ninguno viene sembrado.
+
+**Estado: ejecutada el 2026-12-10, apagada en producción** (CA 9.1 a 9.5). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/facturacion.test.sql` (db:fe-01 a 03), `src/lib/facturacion.test.ts` (unit:fe-01 y 02), `src/lib/estados.test.ts` (unit:fe-02, bloqueos del cierre) y `scripts/probar-ui.mjs` (ui:fe-01 y 02). Migración: `20261221090000_cont_f9_documentos_electronicos.sql`. Función: `supabase/functions/facturar/`. Las solicitudes que arma Monet se pasaron por la validación real de la rama `claude/instapos-6-api-v2` corriendo en local (201, repetidas 200, y se encuentran por `source_id`); **nada se probó contra InstaPOS real ni la DIAN**.
+
+**Qué quedó.** **Mientras siga apagada (`ajustes_facturacion.activa = false`), nada cambia para nadie:** no nace ningún documento, el diálogo de entrega no pregunta nada y el cierre de mes no exige nada nuevo. Encendida:
+
+- **Entregar un pedido** (`CambioEstado.tsx`). Con la facturación encendida y una fecha de entrega desde «Facturar las ventas desde», el diálogo pregunta «¿A nombre de quién va la factura?» (el cliente o Consumidor final). La entrega guarda, descuenta y contabiliza como siempre; además nace el documento «por solicitar» (disparador en `pedidos`, con captura de errores: si algo falla, la entrega no se frena). Reabrir el pedido descarta lo que no se haya enviado. En el detalle, la tarjeta «Factura» (`TarjetaFactura.tsx`) dice a nombre de quién va, su estado y su número, y permite cambiar el destinatario mientras no se haya emitido.
+- **Cobro de feria.** Cada cobro (`grupo`) es un documento; la venta manda cuántos renglones tiene (`evento_ventas.renglones_grupo`) y el documento espera a que lleguen todos. El detalle del evento lista sus documentos (`DocumentosEvento.tsx`).
+- **Qué se pide** (`tipoDocumentoVenta`, CA 9.5). Cliente → factura electrónica; consumidor final → POS electrónico, o factura si el total supera el tope en UVT (con la UVT del año de la venta confirmada). Cobrado completo → contado con los medios registrados; si no → crédito, con vencimiento al plazo del cliente o al general.
+- **Compra** (`DetalleCompra.tsx`, CA 9.4). En el aviso «Falta el documento soporte», quien edita la contabilidad toca «Pedir documento soporte»; si la compra no está pagada del todo, pide hasta cuándo se paga. Al aceptarse guarda el CUDS y quita el aviso; mientras falte, sigue marcada. «Ya se hizo el documento soporte» se conserva para los que se hagan por fuera.
+- **Envío** (`supabase/functions/facturar/`, CA 9.1). La función toma un documento con candado (3 minutos), arma la solicitud, la **congela** y la envía con `source_id` = `client_uuid`. Un reintento manda exactamente lo mismo o consulta por `source_id`: nunca dos documentos. Hasta 5 por llamada, en serie; espera 90 s al enviar y 20 s al consultar; si se agota, consulta.
+- **Reintento** (`useReintentoDeFacturas`, CA 9.2). Sin tareas en el servidor: la app del personal llama a `facturar` al entregar, al abrir y mientras haya documentos a los que les toque, con espera creciente (1, 2, 4… hasta 60 minutos). Más «Volver a intentar».
+- **Estados que ve la operadora** (`EstadoDocumento.tsx`): «Factura lista · N.º…», «Factura en camino», «Falta un dato para la factura: …» (con enlace para completarlo), «La DIAN la rechazó: …» (con los errores) y «… anulada con la nota …». Inicio muestra una tarjeta solo si hay rechazados o con datos por completar.
+- **Por contabilizar › Documentos electrónicos** (`DocumentosElectronicos.tsx`, CA 9.3): ventas sin factura, facturas sin venta y documentos soporte abiertos, con «Pedir la factura» (ventas entregadas antes de encender, una por una) y «Ya se anuló con una nota» (la nota crédito se hace en InstaPOS y aquí se anota su número).
+- **Cierre de mes** (CA 9.3). «Revisar y cerrar» no deja cerrar un mes con ventas sin factura o con documentos aceptados sin su venta o su compra.
+- **Comprobantes.** El detalle de un comprobante de venta o compra muestra el número y el CUFE, CUDE o CUDS de su documento (`documento_de_comprobante`).
+- **Configuración › Facturación electrónica** (`Facturacion.tsx`, solo la administración cambia). Encender o apagar, «Facturar las ventas desde», tope del POS en UVT, plazo general, medio de pago de las ventas a crédito, y cómo se llama en InstaPOS cada tipo de documento, impuesto de venta y medio de pago. No enciende sin lo mínimo. «Probar la conexión con InstaPOS». Los clientes tienen «Días de plazo para pagar» y los terceros «Código del municipio», visibles solo con la facturación encendida.
+
+**Nombres reales.** Tablas `ajustes_facturacion` y `documentos_electronicos` (no se borra al reiniciar la práctica; sin llaves foráneas al origen). Columnas `pedidos.facturar_a`, `clientes.plazo_dias`, `terceros.municipio_codigo`, `impuestos_venta.codigo_instapos`, `metodos_pago.nombre_instapos` y `evento_ventas.renglones_grupo`. RPC `elegir_destinatario_factura`, `pedir_documento_soporte`, `pedir_factura_venta`, `reintentar_documento`, `marcar_documento_anulado`, `guardar_ajustes_facturacion`, `control_facturacion` y `documento_de_comprobante`; solo para `service_role`: `facturacion_tomar`, `facturacion_datos` y `facturacion_guardar`. `revision_cierre` devuelve además `ventas_sin_factura` y `facturas_sin_venta`. Lógica pura en `supabase/functions/facturar/nucleo.ts` (`armarSolicitud`, `interpretarRespuesta`, `procesarDocumento`), reexportada por `src/lib/facturacion.ts`: una sola fuente para la función, la app, el simulador y las pruebas.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| `pedir_factura_venta`: las ventas entregadas antes de encender se piden una por una desde Documentos electrónicos. | Si «desde» queda antes del día en que se enciende, esas ventas quedaban sin factura y sin forma de pedirla. Nunca se piden solas. |
+| El reintento lo hace la app del personal, no el servidor. | No hay `pg_cron` en el proyecto; queda como mejora (ver «Fuera de esta entrega»). |
+| La lógica va en `nucleo.ts`, sin nada de Deno. | La función, la app y el simulador de pruebas corren el mismo código. |
+| La etiqueta del código cambia por documento: CUFE (factura), CUDE (POS), CUDS (documento soporte). | Es el nombre que usa la DIAN para cada uno. |
+| El campo de plazo del cliente y el de municipio del tercero solo aparecen con la facturación encendida. | Mientras esté apagada nadie ve campos que no sirven. |
+
+**Riesgos conocidos:**
+
+- **No se probó con InstaPOS real ni con la DIAN.** El contrato se validó contra la rama de InstaPOS en local; la primera prueba real va en su ambiente de pruebas.
+- **El reintento depende de que alguien del personal tenga la app abierta.** Si nadie la abre, los documentos esperan (la venta ya está guardada y contabilizada).
+- **La revisión de tipos de la función con Deno no se corrió** (el entorno no lo permitió). `nucleo.ts` sí pasa `tsc` con la app; `index.ts` se revisó a mano.
+- **El simulador de interfaz solo cubre pedidos.** Feria y documento soporte están cubiertos por las pruebas de base y las unitarias.
+- **Notas crédito:** se hacen en InstaPOS y en Monet solo se anota el número; si no se anota, el documento sigue vivo.
+
+**Al publicar:** aplicar la migración antes de publicar la app y desplegar la función `facturar` (sin secretos de InstaPOS: responde «no configurada» y no toca nada).
+
+**Para encender (no lo hace esta entrega):**
+
+1. El equipo de InstaPOS fusiona y despliega los PR de la tabla de arriba, primero en su ambiente de pruebas; **rota** las credenciales expuestas (#142).
+2. El dueño pone en Supabase › Edge Functions › Secrets `INSTAPOS_URL` (la del ambiente de pruebas primero) e `INSTAPOS_KEY`. Nunca en el chat ni en la base.
+3. En Configuración › Impuestos, confirmar la UVT del año.
+4. En Configuración › Facturación electrónica: «Probar la conexión con InstaPOS»; llenar fecha «desde», tope en UVT, plazo general, medio de pago de crédito y las correspondencias (tipos de documento, impuestos y medios de pago) con los nombres exactos de InstaPOS; encender.
+5. Probar en el ambiente de pruebas: un pedido a cliente, uno a consumidor final, un cobro de feria y un documento soporte. Luego cambiar `INSTAPOS_URL` a producción.
+6. Completar documento y municipio de los clientes que piden factura.
+
+**Fuera de esta entrega:** notas crédito y de ajuste desde Monet; descuentos; dos impuestos en un ítem; retenciones en el documento soporte; responsabilidad y régimen fiscal del cliente; enviar el PDF al cliente desde Monet; reintento programado en el servidor.
 
 ### Fase 10 — Exógena y paquete por negocio (R20, R24)
 
