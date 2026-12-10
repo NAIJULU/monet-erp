@@ -25,10 +25,10 @@ export default defineConfig(({ mode }) => {
           short_name: marca.nombre,
           description: `MiniERP de ${marca.nombre}: pedidos, inventario, costos y finanzas.`,
           lang: 'es-CO',
+          id: '/',
           start_url: '/',
           scope: '/',
           display: 'standalone',
-          orientation: 'portrait',
           background_color: '#fbf7f0',
           theme_color: '#1f4d2b',
           icons: [
@@ -42,14 +42,37 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-wght-normal-*.woff2', '**/*-latin-ext-wght-normal-*.woff2'],
           // El manual (public/manual) es una página aparte con videos: ni se precarga
           // ni la intercepta la navegación de la app.
-          globIgnores: ['manual/**'],
+          globIgnores: ['manual/**', 'assets/bajo-demanda/**'],
           navigateFallback: '/index.html',
           // Las respuestas de Supabase nunca se guardan en caché del service worker:
           // los datos vienen siempre del servidor (o de la cola de feria en IndexedDB).
           navigateFallbackDenylist: [/^\/auth\//, /^\/rest\//, /^\/storage\//, /^\/manual(\/|$)/],
+          // Contabilidad y Compras no se usan sin conexión: se guardan la primera vez
+          // que se abren, no en la instalación (ahorra datos en el celular).
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/assets/bajo-demanda/'),
+              handler: 'CacheFirst',
+              options: { cacheName: 'secciones-bajo-demanda', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+            },
+          ],
         },
       }),
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          // Lo de Contabilidad, Compras y el lector de XML va a su propia carpeta
+          // para dejarlo fuera de la precarga de la PWA (ver workbox arriba).
+          chunkFileNames: (fragmento) => {
+            const id = fragmento.facadeModuleId ?? fragmento.moduleIds.at(-1) ?? ''
+            return /\/src\/features\/(contabilidad|compras)\/|fast-xml-parser/.test(id)
+              ? 'assets/bajo-demanda/[name]-[hash].js'
+              : 'assets/[name]-[hash].js'
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),

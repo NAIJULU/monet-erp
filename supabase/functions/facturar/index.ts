@@ -14,7 +14,7 @@
 // src/lib/facturacion.test.ts). Aquí solo se toma el documento con candado, se
 // habla con InstaPOS y se guarda lo que pasó.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
-import { type DatosDocumento, type Instapos, procesarDocumento, type RespuestaInstapos } from './nucleo.ts'
+import { type DatosDocumento, type Instapos, procesarDocumento, puedeFacturar, type RespuestaInstapos } from './nucleo.ts'
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
 const CLAVE_PUBLICA = Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY')!
@@ -28,7 +28,6 @@ const ORIGENES_PERMITIDOS = (Deno.env.get('ORIGENES_PERMITIDOS') ?? URL_APP ?? '
   .map((o) => o.trim())
   .filter(Boolean)
 
-const ROLES_DEL_EQUIPO = ['admin', 'operador', 'contador']
 const MAXIMO_POR_LLAMADA = 5
 // La emisión espera a la DIAN: puede tardar. Una consulta no.
 const ESPERA_ENVIO_MS = 90_000
@@ -92,10 +91,10 @@ Deno.serve(async (req) => {
   // 2) ¿Es del equipo y está activa? Se lee su propio perfil con su propio token (RLS).
   const { data: perfil } = await comoUsuario
     .from('perfiles')
-    .select('rol, activo')
+    .select('rol, activo, perm_pedidos, perm_compras, perm_contabilidad, perm_ferias')
     .eq('id', datosUsuario.user.id)
     .maybeSingle()
-  if (!perfil || !perfil.activo || !ROLES_DEL_EQUIPO.includes(perfil.rol)) {
+  if (!perfil || !puedeFacturar(perfil)) {
     return responder(origen, 403, { error: 'No tienes permiso para esto.' })
   }
 

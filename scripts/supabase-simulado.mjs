@@ -4,7 +4,7 @@
 // para que cada rol vea lo que vería.
 
 // La misma lógica que usa la función «facturar» en producción (Node la importa sin compilar).
-import { procesarDocumento } from '../supabase/functions/facturar/nucleo.ts'
+import { procesarDocumento, puedeFacturar } from '../supabase/functions/facturar/nucleo.ts'
 
 export const SUPABASE = 'https://monet-prueba.supabase.co'
 export const CLAVE = 'clave-correcta-1'
@@ -2327,6 +2327,11 @@ export async function simularSupabase(contexto) {
     if (['extracto_lineas', 'extracto_clasificaciones', 'conciliacion_partidas'].includes(tabla)) return veContabilidad() ? filas : []
     if (tabla === 'traslados_tesoreria') return veContabilidad() || puede('finanzas') ? filas : []
     if (tabla === 'arqueos_caja') return veContabilidad() || puede('finanzas') ? filas : puede('ferias') ? filas.filter((a) => a.evento_id !== null) : []
+    if (tabla === 'ajustes_negocio') return ['admin', 'operador', 'contador'].includes(perfilActual().rol) && perfilActual().activo ? filas : []
+    // Igual que privado.ve_facturacion (fase 14).
+    if (tabla === 'ajustes_facturacion' || tabla === 'documentos_electronicos') {
+      return veContabilidad() || puedePedidos() || puede('compras') || puede('ferias') ? filas : []
+    }
     if (tabla === 'cuentas_tesoreria' || tabla === 'ajustes_contables') return ['admin', 'operador', 'contador'].includes(perfilActual().rol) ? filas : []
     if (tabla === 'bitacora') return perfilActual().rol === 'admin' ? [...filas].sort((a, b) => b.creado_en.localeCompare(a.creado_en)) : []
     if (tabla === 'eventos' || tabla === 'evento_productos') {
@@ -2460,7 +2465,7 @@ export async function simularSupabase(contexto) {
       const args = req.postDataJSON() ?? {}
       escrituras.push({ metodo: 'FUNCION', tabla: 'facturar', cuerpo: args })
       const pf = perfilActual()
-      if (!pf.activo || !['admin', 'operador', 'contador'].includes(pf.rol)) return responder({ error: 'No tienes permiso para esto.' }, 403)
+      if (!puedeFacturar(pf)) return responder({ error: 'No tienes permiso para esto.' }, 403)
       if (args.accion === 'probar') {
         if (pf.rol !== 'admin') return responder({ error: 'Solo la administración prueba la conexión.' }, 403)
         if (control.instaposSinConfigurar) return responder({ configurada: false, ok: false, mensaje: 'Falta poner la dirección y la llave de InstaPOS en los secretos de la función.' })
@@ -2563,7 +2568,7 @@ export async function simularSupabase(contexto) {
         return route.fulfill({ status: 204, headers: cors, body: '' })
       }
       if (fn === 'control_facturacion') {
-        if (!(veContabilidad() || ['admin', 'operador'].includes(perfilActual().rol))) return responder({ code: '42501', message: 'No tienes acceso a esto.' }, 403)
+        if (!(veContabilidad() || puedePedidos() || puede('compras') || puede('ferias'))) return responder({ code: '42501', message: 'No tienes acceso a la facturación.' }, 403)
         const conMes = args.p_anio != null && args.p_mes != null
         return responder(controlFacturacion(conMes ? `${args.p_anio}-${String(args.p_mes).padStart(2, '0')}-01` : '2000-01-01', conMes ? finDeMes(args.p_anio, args.p_mes) : hoy()))
       }

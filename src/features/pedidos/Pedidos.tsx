@@ -63,7 +63,7 @@ export function Pedidos() {
               aria-pressed={filtro === c.codigo}
               onClick={() => setFiltro(c.codigo)}
               className={cn(
-                'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
+                'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
                 filtro === c.codigo ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
               )}
             >

@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet } from 'react-router'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { useSincronizacionFeria } from '@/lib/offline/useSincronizacion'
@@ -14,7 +15,9 @@ function Sincronizacion() {
 export function Raiz() {
   return (
     <AuthProvider>
-      <Outlet />
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
       <Sincronizacion />
       <AvisoActualizacion />
     </AuthProvider>

@@ -1006,6 +1006,25 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 
 **Riesgos conocidos:** el inventario sin costo entra en $0 (la pantalla lo avisa); la depreciación de los equipos anteriores no se duplica, porque el cierre reparte lo pendiente en la vida que les queda y la apertura acredita solo lo ya desgastado.
 
+### Fase 14 — Revisión antes del arranque
+
+**Alcance.** Revisión de seguridad, permisos, accesibilidad y rendimiento antes de la contabilidad oficial: asesores de Supabase y permisos en producción (solo lectura), código de las funciones Edge, políticas por rol en las migraciones y axe con Playwright en 51 pantallas del simulador (celular, siete roles). No cambia lo que cada rol hace en la app.
+
+**Migración.** `20261227090000_seguridad_f14.sql`. **Archivos.** `supabase/functions/recibir-factura/` · `supabase/functions/facturar/` · `supabase/functions/_compartido/ubl.ts` · `src/features/compras/BandejaCorreo.tsx` · `src/app/ErrorRuta.tsx` · `src/app/router.tsx` · `src/features/contabilidad/Contabilidad.tsx` · `src/components/ui/{tabs,drawer}.tsx` · `vite.config.ts` · `supabase/tests/seguridad.test.sql`.
+
+| CA | Dado / Cuando / Entonces | Prueba |
+|---|---|---|
+| 14.1 | Dado un correo con el CUFE de una factura ya guardada pero otro contenido, cuando llega al buzón, entonces el XML y el PDF guardados no se reemplazan y la fila queda rechazada a la vista. Un ZIP con más de 20 archivos o más de 20 MB al abrirlo se rechaza sin abrirlo. Una factura por confirmar de un NIT desconocido avisa «Proveedor nuevo». | unit:correo-01 · unit:ubl-zip · unit:correo-02 |
+| 14.2 | Dada la contadora o una operadora sin pedidos, compras, ferias ni contabilidad, cuando llama a `facturar` o lee los documentos electrónicos, entonces se le niega. | unit:fe-03 · db:sec-03 |
+| 14.3 | Dado cualquier usuario, cuando consulta precios con cliente vacío, entonces se le niega; el mayorista al cancelar solo cambia el estado y no lee los ajustes del negocio. | db:sec-01 · db:sec-02 · db:sec-03 |
+| 14.4 | Dadas Ingresar, Inicio, Pedidos, Inventario, Compras, Finanzas, la feria, Contabilidad, Ajustes y el portal en celular, cuando se revisan con axe (WCAG 2.1 A/AA), entonces no hay violaciones serias ni críticas; las hojas toman y devuelven el foco y los botones de la venta en feria miden 44 px o más. | ui:a11y-01 |
+
+**Hallazgos que se dejan (con razón).** El aviso de webhook repetido (svix-id) no se guarda: la base ya evita los duplicados. La doble emisión si `facturar` se corta la evita InstaPOS v2 por `source_id`. La descarga de adjuntos sigue las redirecciones de Resend (su enlace firmado puede redirigir). Dexie sigue en el paquete inicial para no arriesgar el modo sin conexión. El nombre accesible de «Editar …» en Ajustes no repite el detalle visible (regla experimental de axe; el nombre sí empieza por lo que se ve).
+
+**Rendimiento.** Paquete inicial de 333 a 291 KB gzip (las pantallas de acceso y cada pestaña de Contabilidad se cargan al abrirse). La instalación de la PWA precarga 1,86 MB en vez de 2,27 MB: Contabilidad, Compras y el lector de XML (`assets/bajo-demanda/`) se guardan la primera vez que se abren. La feria sigue funcionando sin conexión.
+
+**Configuración de Auth en producción.** Se quita `localhost` de las direcciones permitidas, se activa el correo de «tu contraseña cambió» y, si el plan lo permite, el bloqueo de contraseñas filtradas.
+
 ## 8. Matriz de cumplimiento
 
 | Requisito o norma | Fase | Prueba que lo demuestra |
@@ -1153,7 +1172,7 @@ La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, 
 ## Verificación de cierre
 
 - **¿Todos los R están en la matriz?** Sí: R1 a R24 y T1 tienen fase y prueba en §8. R23 tiene además una prueba condicional.
-- **¿Cada fase tiene criterios verificables?** Sí: las 13 fases tienen criterios Dado/Cuando/Entonces con identificador de prueba y requisito asociado.
+- **¿Cada fase tiene criterios verificables?** Sí: las 14 fases tienen criterios Dado/Cuando/Entonces con identificador de prueba y requisito asociado.
 - **¿Queda alguna afirmación normativa sin fuente leída?** Sí, estas quedan para confirmar con la asesora o la contadora:
   1. Que el helado vendido por el fabricante esté gravado con IVA al 19 % es una inferencia; no hay norma que lo diga expresamente (T-1).
   2. Fecha exacta desde la que volvieron a regir las bases de 10 y 2 UVT, y que no exista sentencia de fondo (T-7).

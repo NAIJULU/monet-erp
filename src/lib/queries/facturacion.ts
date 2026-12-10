@@ -6,6 +6,7 @@ import {
   type ControlFacturacion,
   type DocumentoElectronico,
   type EstadoDocumento,
+  puedeFacturar,
   type TipoDocumento,
   tocaIntentar,
   type VentaSinFactura,
@@ -318,7 +319,7 @@ const PAUSA_POR_DOCUMENTO_MS = 60_000
  */
 export function useReintentoDeFacturas() {
   const { data: perfil } = usePerfil()
-  const delEquipo = Boolean(perfil?.activo && perfil.rol !== 'mayorista')
+  const delEquipo = puedeFacturar(perfil)
   const ajustes = useAjustesFacturacion(delEquipo)
   const abiertos = useDocumentosAbiertos(delEquipo)
   const facturar = useFacturar()

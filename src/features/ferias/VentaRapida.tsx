@@ -65,7 +65,7 @@ export function VentaRapida({
           />
           {fecha !== hoy && <Badge variant="warning">Día anterior</Badge>}
           {fechaSugerida && fecha === hoy && !deshabilitada && (
-            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => alCambiarFecha(fechaSugerida)}>
+            <Button type="button" variant="link" size="sm" className="min-h-11 px-0" onClick={() => alCambiarFecha(fechaSugerida)}>
               Usar la fecha del evento ({formatoFecha(fechaSugerida)})
             </Button>
           )}
@@ -108,11 +108,11 @@ export function VentaRapida({
                 <li key={l.producto.presentacion_id} className="flex items-center justify-between gap-2">
                   <span className="min-w-0 flex-1 truncate">{l.producto.producto}</span>
                   <span className="flex items-center gap-1" role="group" aria-label={`Cantidad de ${l.producto.producto}`}>
-                    <Button variant="outline" size="icon-sm" aria-label={`Quitar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, -1)}>
+                    <Button variant="outline" size="icon" aria-label={`Quitar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, -1)}>
                       <Minus />
                     </Button>
                     <span className="w-8 text-center font-semibold tabular-nums">{l.cantidad}</span>
-                    <Button variant="outline" size="icon-sm" aria-label={`Agregar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, 1)}>
+                    <Button variant="outline" size="icon" aria-label={`Agregar uno de ${l.producto.producto}`} onClick={() => cambiar(l.producto.presentacion_id, 1)}>
                       <Plus />
                     </Button>
                   </span>
@@ -125,7 +125,6 @@ export function VentaRapida({
                 <Button
                   key={m.id}
                   type="button"
-                  size="sm"
                   role="radio"
                   aria-checked={metodoActual === m.id}
                   variant={metodoActual === m.id ? 'default' : 'outline'}

@@ -2,14 +2,17 @@ import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
   type AdjuntoCorreo,
+  avisoProveedorNuevo,
   clasificarAdjuntos,
   datosParaBandeja,
   firmar,
   fragmentoDeTexto,
+  guardarSinPisar,
   hayQueDescargar,
   leerAdjuntos,
   leerCorreo,
   motivoParaMostrar,
+  yaExisteEnStorage,
   sePuedeRevisar,
   TOLERANCIA_FIRMA_S,
   verificarFirma,
@@ -90,6 +93,28 @@ describe('unit:ubl-03 · el correo con la factura deja una fila por confirmar', 
   })
 })
 
+describe('unit:correo-01 · un archivo guardado no se reemplaza', () => {
+  const XML = strToU8('<a/>')
+  const existe = { error: { statusCode: '409', message: 'The resource already exists' } }
+  it('si no estaba, se guarda; si estaba igual (reintento), sigue; si estaba distinto, se deja el de antes', async () => {
+    let bajadas = 0
+    const bajar = (b: Uint8Array) => async () => {
+      bajadas += 1
+      return b
+    }
+    expect(await guardarSinPisar(XML, async () => ({ error: null }), bajar(XML))).toBe('nuevo')
+    expect(bajadas).toBe(0)
+    expect(await guardarSinPisar(XML, async () => existe, bajar(strToU8('<a/>')))).toBe('igual')
+    expect(await guardarSinPisar(XML, async () => existe, bajar(strToU8('<b/>')))).toBe('distinto')
+    expect(await guardarSinPisar(XML, async () => existe, async () => null)).toBe('distinto')
+  })
+  it('otro error de Storage no se esconde', async () => {
+    await expect(guardarSinPisar(XML, async () => ({ error: new Error('sin red') }), async () => null)).rejects.toThrow('sin red')
+    expect(yaExisteEnStorage({ message: 'Duplicate' })).toBe(true)
+    expect(yaExisteEnStorage({ statusCode: '403', message: 'denied' })).toBe(false)
+  })
+})
+
 describe('unit:ubl-03 · la firma del aviso de Resend', () => {
   const secreto = `whsec_${btoa('secreto-de-prueba-0123456789')}`
   const cuerpo = JSON.stringify({ type: 'email.received', data: { email_id: 'c-1' } })
@@ -150,5 +175,13 @@ describe('la bandeja en la pantalla', () => {
     expect(sePuedeRevisar({ estado: 'rechazada', motivo: 'otro_nit', xml_path: 'correo/x.xml' })).toBe(true)
     expect(sePuedeRevisar({ estado: 'rechazada', motivo: 'ya_en_bandeja', xml_path: 'correo/x.xml' })).toBe(false)
     expect(sePuedeRevisar({ estado: 'por_confirmar', motivo: null, xml_path: null })).toBe(false)
+  })
+})
+
+describe('unit:correo-02 · la factura de un proveedor nuevo pide confirmarla', () => {
+  it('solo por confirmar y sin proveedor conocido', () => {
+    expect(avisoProveedorNuevo({ estado: 'por_confirmar', tercero_id: null })).toMatch(/Proveedor nuevo/)
+    expect(avisoProveedorNuevo({ estado: 'por_confirmar', tercero_id: 3 })).toBeNull()
+    expect(avisoProveedorNuevo({ estado: 'rechazada', tercero_id: null })).toBeNull()
   })
 })

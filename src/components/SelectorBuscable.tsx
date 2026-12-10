@@ -62,7 +62,7 @@ export function SelectorBuscable({
           role="combobox"
           aria-expanded={abierto}
           aria-invalid={invalido}
-          className={cn('h-auto min-h-10 w-full justify-between text-left font-normal', !elegida && 'text-muted-foreground')}
+          className={cn('h-auto min-h-11 w-full justify-between text-left font-normal', !elegida && 'text-muted-foreground')}
         >
           <span className="min-w-0 truncate">{elegida ? elegida.texto : marcador}</span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden="true" />

@@ -150,7 +150,7 @@ function FilaDia({ dia, admin, alMarcar }: { dia: DiaSeguimiento; admin: boolean
         )}
       </div>
       {admin && (
-        <Button variant="outline" size="sm" className="shrink-0" onClick={alMarcar}>
+        <Button variant="outline" className="shrink-0" onClick={alMarcar}>
           {dia.marca ? 'Cambiar' : 'Marcar'}
         </Button>
       )}

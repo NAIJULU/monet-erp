@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Button } from '@/components/ui/button'
-import { motivoParaMostrar, sePuedeRevisar, type FacturaRecibida } from '@/lib/correo'
+import { avisoProveedorNuevo, motivoParaMostrar, sePuedeRevisar, type FacturaRecibida } from '@/lib/correo'
 import { mensajeError } from '@/lib/errores'
 import { formatoCosto, formatoFecha, formatoFechaHora } from '@/lib/formato'
 import { useBandeja, useDescartarRecibida, type VistaBandeja } from '@/lib/queries/correo'
@@ -94,6 +94,7 @@ export function BandejaCorreo({ vista, registra }: { vista: VistaBandeja; regist
 
 function Factura({ f }: { f: FacturaRecibida }) {
   const motivo = motivoParaMostrar(f)
+  const nuevo = avisoProveedorNuevo(f)
   const titulo = f.emisor_nombre ?? f.remitente ?? 'Correo sin remitente'
   return (
     <div className="flex items-start gap-3">
@@ -102,6 +103,13 @@ function Factura({ f }: { f: FacturaRecibida }) {
         <span className="block text-sm text-muted-foreground">
           {[f.numero && `Factura ${f.numero}`, f.fecha && formatoFecha(f.fecha), `llegó ${formatoFechaHora(f.recibido_en)}`].filter(Boolean).join(' · ')}
         </span>
+        {f.remitente && f.remitente !== titulo && <span className="block truncate text-sm text-muted-foreground">La envió {f.remitente}</span>}
+        {nuevo && (
+          <span className="flex items-start gap-1 text-sm text-warning">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{nuevo}</span>
+          </span>
+        )}
         {motivo && (
           <span className={`flex items-start gap-1 text-sm ${f.estado === 'rechazada' ? 'text-destructive' : 'text-warning'}`}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

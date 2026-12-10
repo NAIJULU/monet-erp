@@ -28,7 +28,7 @@ export function Pastillas<T extends string>({
           aria-pressed={valor === v}
           onClick={() => alCambiar(v)}
           className={cn(
-            'inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium',
+            'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium',
             valor === v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
           )}
         >

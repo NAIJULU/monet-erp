@@ -1,10 +1,8 @@
 import { lazy, type ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
-import { Ingresar } from '@/features/auth/Ingresar'
-import { Recuperar } from '@/features/auth/Recuperar'
-import { Restablecer } from '@/features/auth/Restablecer'
 import { Inicio } from '@/features/inicio/Inicio'
+import { ErrorRuta } from './ErrorRuta'
 import { Guardia, RequiereSesion, SoloSinSesion } from './guardias'
 import { NoEncontrado } from './NoEncontrado'
 import { Raiz } from './Raiz'
@@ -13,6 +11,9 @@ import { Raiz } from './Raiz'
 function perezoso<M extends Record<string, unknown>>(cargar: () => Promise<M>, nombre: keyof M) {
   return lazy(() => cargar().then((m) => ({ default: m[nombre] as ComponentType })))
 }
+const Ingresar = perezoso(() => import('@/features/auth/Ingresar'), 'Ingresar')
+const Recuperar = perezoso(() => import('@/features/auth/Recuperar'), 'Recuperar')
+const Restablecer = perezoso(() => import('@/features/auth/Restablecer'), 'Restablecer')
 const MiCuenta = perezoso(() => import('@/features/cuenta/MiCuenta'), 'MiCuenta')
 const Productos = perezoso(() => import('@/features/productos/Productos'), 'Productos')
 const DetalleProducto = perezoso(() => import('@/features/productos/DetalleProducto'), 'DetalleProducto')
@@ -39,6 +40,7 @@ const PortalDetalle = perezoso(() => import('@/features/portal/PortalDetalle'), 
 export const router = createBrowserRouter([
   {
     element: <Raiz />,
+    errorElement: <ErrorRuta />,
     children: [
       { path: 'ingresar', element: <SoloSinSesion><Ingresar /></SoloSinSesion> },
       { path: 'recuperar', element: <Recuperar /> },
@@ -49,6 +51,10 @@ export const router = createBrowserRouter([
           {
             element: <AppShell />,
             children: [
+              {
+                // Si una pantalla falla, el aviso sale dentro de la app (con el menú).
+                errorElement: <ErrorRuta dentroDeApp />,
+                children: [
               { index: true, element: <Guardia seccion="inicio"><Inicio /></Guardia> },
               { path: 'pedidos', element: <Guardia seccion="pedidos"><Pedidos /></Guardia> },
               { path: 'pedidos/nuevo', element: <Guardia seccion="pedidos"><NuevoPedido /></Guardia> },
@@ -73,6 +79,8 @@ export const router = createBrowserRouter([
               { path: 'portal/precios', element: <Guardia seccion="portal-precios"><MisPrecios /></Guardia> },
               { path: 'cuenta', element: <MiCuenta /> },
               { path: '*', element: <NoEncontrado /> },
+                ],
+              },
             ],
           },
         ],
