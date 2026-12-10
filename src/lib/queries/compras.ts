@@ -39,7 +39,7 @@ export type FiltroCompras = { desde: string; hasta: string } | 'por_pagar' | 'pe
 const textos = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
 
 /** Una compra mueve inventario, plata, libros y los avisos de Inicio. */
-function useInvalidarCompras() {
+export function useInvalidarCompras() {
   const qc = useQueryClient()
   return () =>
     Promise.all(

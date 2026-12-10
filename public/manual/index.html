@@ -1009,6 +1009,29 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Quien lleva la contabilidad abre el archivo con <span class="ui">Ver factura (XML)</span>, desde la compra o desde su comprobante.</li>
   </ul></div>
 
+  <h3 id="facturas-por-correo">Facturas que llegan por correo</h3>
+  <p>Las facturas que los proveedores mandan al correo que figura en el RUT pueden llegar <b>solas</b> a la app: no hay que descargarlas ni cargarlas. La app las lee y las deja <b>por confirmar</b>; nada entra a las compras ni a la contabilidad hasta que alguien las revisa y las guarda.</p>
+  <p><b>Una sola vez (la dueña):</b> en el correo del RUT (por ejemplo, Gmail) se configura el <b>reenvío automático</b> al buzón de facturas de la app. La dirección del buzón te la da quien instaló la app.</p>
+  <ol class="pasos">
+    <li>En Gmail: <b>Configuración › Ver todos los ajustes › Reenvío y correo POP/IMAP › Añadir una dirección de reenvío</b> y escribe la dirección del buzón.</li>
+    <li>Gmail manda un <b>código de confirmación</b> a esa dirección. Ábrelo en la app: <span class="ui">Compras</span> › <span class="ui">Otros correos</span>. Escríbelo en Gmail.</li>
+    <li>Elige <b>Reenviar una copia del correo entrante</b> y guarda. Si prefieres reenviar solo las facturas, crea un filtro en Gmail (por ejemplo, correos con archivos adjuntos .zip o .xml) con la acción «Reenviar a» el buzón.</li>
+  </ol>
+  <p><b>Cada día:</b></p>
+  <ol class="pasos">
+    <li>En el Inicio aparece <b>«N facturas por confirmar»</b>. Toca <span class="ui">Revisarlas</span> (o en Compras, la pestaña <span class="ui">Por confirmar</span>).</li>
+    <li>Toca <span class="ui">Revisar</span>: la compra se abre llena, igual que al cargar el archivo. Si es el primer renglón de ese proveedor, responde qué es.</li>
+    <li>Toca <span class="ui">Revisar</span> y <span class="ui">Guardar compra y factura</span>. La factura sale de la bandeja.</li>
+  </ol>
+  <div class="aviso ojo"><strong>Bueno saber de la bandeja</strong><ul>
+    <li><b>Rechazadas</b>: la factura ya estaba registrada (con el enlace a la compra), llegó dos veces, salió a nombre de otro NIT o de «consumidor final», o no se pudo leer (por ejemplo, una nota crédito). Cada una dice por qué.</li>
+    <li>Si salió a nombre de otro pero de verdad es del negocio, puedes tocar <span class="ui">Revisar igual</span>: se guarda con el aviso <b>La factura no salió a nombre del negocio</b>.</li>
+    <li><b>Otros correos</b>: lo que llegó sin factura (el código de Gmail, un PDF suelto, publicidad). Se ven el remitente, el asunto y las primeras líneas.</li>
+    <li><span class="ui">Descartar</span> saca una fila de la bandeja; pide escribir por qué. No borra nada de las compras.</li>
+    <li>Para revisar a nombre de quién salió cada factura, la empresa debe tener su <b>NIT</b> en Ajustes. Sin él, las facturas llegan con el aviso «no se pudo revisar a nombre de quién está».</li>
+    <li>Ven la bandeja quien registra compras y quien lleva la contabilidad. Solo quien registra compras guarda o descarta.</li>
+  </ul></div>
+
   <h3>Compras a crédito y pagos</h3>
   <ul>
     <li>Una compra que no pagaste completa queda con la etiqueta <b>Por pagar</b> y suma en la tarjeta <b>«Le debes a…»</b> y en el Inicio (<b>Por pagar a proveedores</b>).</li>

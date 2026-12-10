@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, ChevronRight, ClipboardList, Factory, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { Banknote, ChevronRight, ClipboardList, Factory, Inbox, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -12,7 +12,7 @@ import { useAuth, usePerfil } from '@/lib/auth'
 import { contar as plural } from '@/lib/texto'
 import { costosPorPresentacion } from '@/lib/costos'
 import { formatoCantidad, porProducir } from '@/lib/inventario'
-import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from '@/lib/formato'
+import { formatoCosto, formatoFecha, formatoNumero, formatoPesos, hoyBogota } from '@/lib/formato'
 import { margenPorProducto, resumenVentas } from '@/lib/informes'
 import { useEstadoCola } from '@/lib/offline/hooks'
 import { etiquetaEntrega } from '@/lib/pedidos'
@@ -21,6 +21,7 @@ import { esAdmin, tienePermiso, veContabilidad } from '@/lib/permisos'
 import { useCatalogo } from '@/lib/queries/catalogo'
 import { usePagosCompras, useSaldosProveedores } from '@/lib/queries/compras'
 import { useAjustesContables } from '@/lib/queries/contabilidad'
+import { useBandeja } from '@/lib/queries/correo'
 import { useEstadosPedido } from '@/lib/queries/clientes'
 import { useDocumentosAbiertos } from '@/lib/queries/facturacion'
 import { useEventos } from '@/lib/queries/ferias'
@@ -67,6 +68,7 @@ export function Inicio() {
           {verPedidos && verInventario && <TarjetaPorProducir />}
           {verInventario && <TarjetaAlertas />}
           {verFinanzas && <TarjetaEfectivo />}
+          {verCompras && <TarjetaCorreo />}
           {verCompras && <TarjetaPorPagar />}
           {verFerias && <TarjetaFerias />}
           <TarjetaFacturas verContabilidad={veContabilidad(perfil)} />
@@ -362,6 +364,31 @@ function TarjetaPorPagar() {
           ))}
         </ul>
       )}
+    </TarjetaLista>
+  )
+}
+
+/** Facturas que llegaron por correo y esperan confirmación. Solo aparece si hay alguna. */
+function TarjetaCorreo() {
+  const bandeja = useBandeja('por_confirmar')
+  const lista = bandeja.data ?? []
+  if (lista.length === 0) return null
+  return (
+    <TarjetaLista
+      titulo={lista.length === 1 ? '1 factura por confirmar' : `${lista.length} facturas por confirmar`}
+      icono={Inbox}
+      descripcion="Llegaron por correo y ya están leídas: solo hay que revisarlas y guardarlas."
+      enlace="/compras?ver=por_confirmar"
+      textoEnlace="Revisarlas"
+    >
+      <ul className="divide-y divide-border text-sm" data-lista="facturas-por-confirmar">
+        {lista.slice(0, 5).map((f) => (
+          <li key={f.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 truncate">{f.emisor_nombre ?? f.remitente}</span>
+            {f.total !== null && <span className="shrink-0 font-semibold tabular-nums">{formatoCosto(f.total)}</span>}
+          </li>
+        ))}
+      </ul>
     </TarjetaLista>
   )
 }
