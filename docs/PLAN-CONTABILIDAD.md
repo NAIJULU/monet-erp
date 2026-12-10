@@ -871,6 +871,41 @@ InstaPOS siempre envía estos documentos a la DIAN (su modo «ágil» no aplica)
 | 10.2 (R20) | Dados terceros sin dirección o documento, cuando se abre la pantalla, entonces se listan para completar. | unit:exo-01 |
 | 10.3 (R24) | Dada una base vacía, cuando se aplican las migraciones con una semilla de otro negocio, entonces la app opera con su catálogo, matriz e impuestos sin cambiar código. | db:gen-01 |
 
+La fase se partió en dos entregas: **10a, exógena** (CA 10.1 y 10.2) y **10b, paquete por negocio** (CA 10.3, pendiente, con su propio plan).
+
+**Estado 10a: ejecutada el 2026-12-10** (CA 10.1 y 10.2). `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:db` y `npm run test:ui` en verde. Pruebas: `supabase/tests/exogena.test.sql` (db:exo-01 y 02, estructura y configuración), `src/lib/exogena.test.ts` (unit:exo-01 y 02) y `scripts/probar-ui.mjs` (ui:exo-01). Migración: `20261222090000_cont_f10_exogena.sql`.
+
+**Decisiones del dueño (2026-12-10).** Primero la exógena. En Ingresos y gastos hay un campo **opcional** «¿A quién se le pagó?»; lo que quede vacío sale «sin identificar» para completarlo. La app entrega un CSV por formato (para Excel y el prevalidador de la DIAN); **no genera XML ni presenta nada**.
+
+**Qué quedó.** Para la operadora cambia una sola cosa: el campo opcional en los gastos (elige entre los proveedores, sin ver la tabla de terceros). Todo lo demás es de Contabilidad.
+
+- **De dónde sale** (`privado.exogena_lineas`). Del mayor, no de los formularios: cada línea de un comprobante vigente del año (sin el cierre anual) se le asigna a un tercero — el de la línea; si no tiene, el único tercero del comprobante; si no, el del registro que lo originó (compra, pago de compra, pedido → cliente, gasto → «¿A quién se le pagó?»). Las ventas de feria van como consumidor final; lo demás sin tercero queda «sin identificar». Como las reversas restan, una compra anulada suma cero.
+- **Formatos** (`privado.exogena_base` y `privado.exogena`). 1001, 1003, 1005, 1006 y 1007 suman el movimiento del año; 1008, 1009 y 1010 toman el saldo al 31 de diciembre. En el 1001 solo cuentan las compras, los gastos y las notas con tercero; lo demás (producción, ajustes, depreciación) va a «otros movimientos». Columnas del 1001: pago deducible, no deducible, IVA llevado al costo (compras con IVA no descontable), retención practicada y asumida (van al concepto del pago mayor del comprobante). El 1010 calcula el porcentaje de cada socio.
+- **Cuantías menores.** Por formato, quien en el año no llega al tope (en UVT, con la UVT del año **confirmada**) se suma en una fila con el documento y nombre configurados; quien tuvo retención se reporta siempre. Sin UVT confirmada no se suma nadie y la pantalla lo avisa.
+- **Cruce con el mayor** (CA 10.1). Por cuenta: reportado + sin identificar + otros = movimiento del mayor.
+- **Pantalla** (Contabilidad › Libros › Exógena, `Exogena.tsx`). Año y formato, tabla, «Descargar formato» y «Descargar todos» (un .zip con los ocho CSV), avisos de lo que falta confirmar, «Sin identificar» con «Asignar a…» para los gastos (no cambia los libros; vale con el mes cerrado), cruce y **terceros con datos incompletos** (CA 10.2: documento, DV de un NIT y que coincida, si es persona o empresa, apellidos y nombre de una persona natural, dirección, código de municipio y país) con «Completar datos».
+- **Configuración › Exógena** (`ConfigExogena.tsx`). Códigos DIAN de cada tipo de documento y de Colombia; por formato, tope y fila de cuantías menores; conceptos; a qué concepto y columna va cada cuenta. Todo con «Confirmar».
+- **Terceros.** Apellidos y nombres por partes (si es persona) y código de país; el código del municipio se pide siempre (antes solo con la facturación encendida).
+
+**Lo sembrado, por confirmar.** Fuente: Resolución DIAN 227 de 2025, arts. 1.3.5.1.1 a 1.3.5.7.1. Formatos con su tope (1001: 3 UVT; 1008 y 1009: 12 UVT), fila de cuantías menores (tipo 43, número 222222222) y los conceptos que puede usar este negocio. La asignación de cuentas se propone por prefijo PUC sobre el catálogo actual.
+
+**No encontrado en la norma (queda vacío, se llena en Configuración):** la lista completa de columnas de cada formato (está en las especificaciones técnicas de la DIAN de cada año; los encabezados del CSV usan los nombres del artículo y hay que revisarlos), los códigos de tipo de documento (salvo el 43), el código de país y las tablas de departamentos y municipios.
+
+**Nombres reales.** Columnas `terceros.primer_apellido`, `segundo_apellido`, `primer_nombre`, `otros_nombres`, `pais_codigo` y `movimientos_financieros.tercero_id`. Tablas `ajustes_exogena`, `exogena_formatos`, `exogena_conceptos` y `exogena_cuentas` (solo lectura para quien ve la contabilidad). RPC `exogena`, `exogena_terceros`, `guardar_exogena_config`, `asignar_tercero_gasto` y `proveedores_para_gasto`.
+
+**Cambios frente al plan (y por qué):**
+
+| Cambio | Motivo |
+|---|---|
+| El 10.2 se prueba también en base (lista de terceros del año) y en interfaz. | Lo que falta lo decide la app (`faltantesExogena`); la base solo trae a quién revisar. |
+| Columnas `no_deducible`, `retencion` y `asumida` por cuenta en el 1001. | La resolución pide esas columnas; así se configuran sin código. |
+| Tope de cuantías en UVT y no en pesos. | Así lo dice la norma; cambia solo con la UVT del año. |
+| La retención que nos practican (1003) sale sin la base. | Ningún flujo registra hoy la base de esas retenciones; la cuenta 1355 está vacía. |
+
+**Riesgos conocidos:** el IVA llevado al costo también está dentro del pago deducible (la contadora decide si lo separa); un comprobante con dos terceros sin tercero en la línea queda «sin identificar»; los ingresos de pedidos sin tercero del cliente quedan «sin identificar».
+
+**Para presentar la exógena de 2027 (en 2028):** confirmar la UVT de 2027; en Configuración › Exógena llenar los códigos y confirmar formatos, conceptos y cuentas contra la especificación técnica del año; completar los terceros de la lista; asignar lo sin identificar; descargar y pasar por el prevalidador.
+
 ### Fase 11 — Lectura automática del correo (R6-escalón 3)
 
 **Alcance.** Buzón dedicado al que se reenvía el correo del RUT; una función recibe el adjunto, lo valida con `src/lib/ubl.ts` y deja la compra en borrador para que la operadora solo confirme.

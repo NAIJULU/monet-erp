@@ -1089,6 +1089,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Toca <span class="ui">Gasto</span> (o <span class="ui">Ingreso</span>).</li>
     <li>Escribe el <b>Valor</b> y el <b>Concepto</b> (por ejemplo «Recibo de la energía»).</li>
     <li>Elige la <b>Categoría</b> y el <b>Método de pago</b>. La fecha viene en hoy; no acepta fechas futuras.</li>
+    <li>En un gasto, si sabes a quién le pagaste, elígelo en <b>¿A quién se le pagó? (opcional)</b>. Si no, déjalo así: la contabilidad lo puede completar después para la <a href="#exogena">exógena</a>.</li>
     <li>Si quieres, liga un <b>Pedido relacionado</b> y toca <span class="ui">Adjuntar comprobante</span> para tomar la foto o elegir el PDF.</li>
     <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span> (o <span class="ui">Guardar y subir comprobante</span>).</li>
   </ol>
@@ -1261,7 +1262,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <tbody>
       <tr><td><b>Por contabilizar</b></td><td>Registros ya guardados que aún no tienen comprobante, con el motivo en palabras sencillas.</td><td>Resolver el motivo (casi siempre falta asignar una cuenta) y tocar <span class="ui">Volver a intentar</span>.</td></tr>
       <tr><td><b>Comprobantes</b></td><td>El libro diario: cada comprobante con su número, sus cuentas y el registro que lo originó.</td><td><span class="ui">Descargar libro diario</span>, registrar un <span class="ui">Aporte de capital</span> o un <span class="ui">Asiento a mano</span>.</td></tr>
-      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar), inventario (lo que vale contra lo que dicen los libros) e <a href="#informe-impuestos">impuestos</a> (retenciones, IVA e ICA del periodo).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
+      <tr><td><b>Libros</b></td><td>Balance de prueba, auxiliar por cuenta o por tercero, caja y bancos (saldos y movimientos, solo para consultar), inventario (lo que vale contra lo que dicen los libros), <a href="#informe-impuestos">impuestos</a> (retenciones, IVA e ICA del periodo) y <a href="#exogena">exógena</a> (lo que se le reporta a la DIAN cada año).</td><td>Ver saldos y movimientos, y descargarlos para Excel.</td></tr>
       <tr><td><b>Conciliación</b></td><td>Cada banco o billetera con hasta qué fecha está conciliado y sus extractos.</td><td><a href="#conciliacion">Cargar el extracto</a> del mes, explicar lo que no cruza y cerrar la conciliación.</td></tr>
       <tr><td><b>Estados</b></td><td>Los <a href="#estados-financieros">estados financieros</a> de un año hasta el mes que elijas, con el año anterior al lado, y sus notas.</td><td>Ver cómo va la empresa, descargarlos para Excel o imprimirlos.</td></tr>
       <tr><td><b>Cierre</b></td><td>Los meses del año (abiertos o cerrados) y el <a href="#cierre">cierre del año</a>.</td><td><span class="ui">Revisar y cerrar</span> cada mes ya revisado; al terminar el año, cerrarlo.</td></tr>
@@ -1416,6 +1417,20 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>El siguiente extracto empieza al día siguiente y con el saldo final de este como saldo inicial.</li>
     <li>Si cargaste un archivo equivocado, <span class="ui">Eliminar</span> lo quita mientras la conciliación esté abierta.</li>
   </ul></div>
+
+  <h3 id="exogena">Libros → Exógena: lo que se reporta a la DIAN</h3>
+  <p>Como sociedad, el negocio le informa cada año a la DIAN a quién le pagó, a quién le vendió, a quién le debe y quién le debe (la «información exógena»). La app lo arma solo, a partir de los libros; la contadora lo revisa, lo descarga y lo pasa por el prevalidador de la DIAN. <b>La app no presenta nada.</b></p>
+  <ol>
+    <li>Elige el <b>Año</b> y el <b>Formato</b> (1001 pagos y retenciones, 1003, 1005, 1006, 1007 ingresos, 1008, 1009 y 1010 socios).</li>
+    <li>Revisa la tabla: una fila por tercero y concepto. Quien en el año no llega al tope se suma en una sola fila de <b>cuantías menores</b>; las ventas de feria siempre van juntas.</li>
+    <li>Toca <span class="ui">Descargar formato</span>, o <span class="ui">Descargar todos</span> para un .zip con los ocho archivos.</li>
+  </ol>
+  <ul>
+    <li><b>Sin identificar:</b> lo que no tiene a quién reportarse, casi siempre un gasto sin «¿A quién se le pagó?». Con <span class="ui">Asignar a…</span> eliges el proveedor; los libros no cambian, así que se puede aunque el mes esté cerrado.</li>
+    <li><b>Cruce con los libros:</b> por cuenta, lo reportado más lo sin identificar más los otros movimientos (producción, ajustes, depreciación) da lo que dicen los libros. Debe decir «Cuadra».</li>
+    <li><b>Terceros con datos incompletos:</b> a quién le falta el documento, el dígito de verificación, si es persona o empresa, apellidos y nombre, dirección, código del municipio o país. <span class="ui">Completar datos</span> abre el tercero.</li>
+  </ul>
+  <div class="aviso ojo"><strong>Todo llega por confirmar</strong><p>Los formatos, los topes, los conceptos y a qué concepto va cada cuenta se tomaron de la Resolución DIAN 227 de 2025, pero los confirma quien lleva la contabilidad en <span class="ui">Configuración → Exógena</span>. Ahí también se anotan los códigos de tipo de documento y de país, que no están en la resolución. Los topes se miden en UVT: sin la UVT del año confirmada nadie se suma en cuantías menores. Revisa las columnas contra la especificación técnica de la DIAN del año antes de cargar.</p></div>
 
   <h3 id="facturacion">Facturación electrónica con InstaPOS</h3>
   <div class="aviso nota"><strong>Todavía está apagada</strong><p>Por ahora las facturas se siguen haciendo directamente en InstaPOS. Mientras esté apagada, la app funciona igual que siempre: al entregar no pregunta nada y el cierre de mes no pide nada nuevo. Se enciende cuando InstaPOS tenga lista su parte.</p></div>
@@ -1777,6 +1792,12 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Los Arrayanes</b> con menos de 20 unidades: ¿qué precio?</li>
     <li>La condición <b>«Mínimo 30 helados semanales»</b>: ¿de qué cliente y a qué precio? Está «Por confirmar» y no se aplica.</li>
     <li><b>Métodos de pago</b> que se usan de verdad. Vienen Efectivo, Nequi, Daviplata, Transferencia, Tarjeta y Otro.</li>
+  </ul></div>
+  <h3>Exógena por confirmar</h3>
+  <div class="aviso falta"><ul>
+    <li>Los códigos de tipo de documento y de país, y las columnas exactas de cada formato: están en las especificaciones técnicas de la DIAN de cada año, no en la resolución.</li>
+    <li>Confirmar formatos, topes, conceptos y la asignación de cuentas en <span class="ui">Configuración → Exógena</span>.</li>
+    <li>La UVT de 2027, para la exógena que se presenta en 2028.</li>
   </ul></div>
   <h3>Configuración por verificar</h3>
   <ul>

@@ -12,7 +12,7 @@ export const CLAVES_FINANZAS = {
 }
 
 const SELECT =
-  'id, fecha, tipo, categoria_id, concepto, valor, metodo_pago_id, pedido_id, evento_id, comprobante_path, creado_por, creado_en, categorias_finanzas(nombre), metodos_pago(nombre)'
+  'id, fecha, tipo, categoria_id, concepto, valor, metodo_pago_id, pedido_id, evento_id, tercero_id, comprobante_path, creado_por, creado_en, categorias_finanzas(nombre), metodos_pago(nombre)'
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
 function aMovimiento(m: any): MovimientoFinanciero {
@@ -28,6 +28,7 @@ function aMovimiento(m: any): MovimientoFinanciero {
     metodo_pago: (uno(m.metodos_pago) as { nombre: string } | null)?.nombre ?? null,
     pedido_id: m.pedido_id,
     evento_id: m.evento_id,
+    tercero_id: m.tercero_id ?? null,
     comprobante_path: m.comprobante_path,
     creado_por: m.creado_por,
     creado_en: m.creado_en,
@@ -148,6 +149,8 @@ export interface DatosMovimientoFinanciero {
   metodo_pago_id: number | null
   pedido_id: number | null
   evento_id: number | null
+  /** Solo gastos: a quién se le pagó. */
+  tercero_id: number | null
   clientUuid: string
   archivo: File | null
 }

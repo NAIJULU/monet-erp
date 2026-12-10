@@ -100,7 +100,7 @@ export function Contabilidad() {
           <Comprobantes edita={edita} />
         </TabsContent>
         <TabsContent value="libros">
-          <Libros />
+          <Libros edita={edita} />
         </TabsContent>
         <TabsContent value="conciliacion">
           <Conciliacion edita={edita} />

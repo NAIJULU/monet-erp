@@ -201,6 +201,26 @@ function datosIniciales() {
       id: i + 1, nombre, orden: (i + 1) * 10, activo: true, cuenta_tesoreria_id: nombre === 'Efectivo' ? 1 : nombre === 'Otro' ? null : 2,
       nombre_instapos: null,
     })),
+    // --- Exógena (fase 10a): lo mismo que siembra la migración, por confirmar ---
+    ajustes_exogena: [{ id: 1, tipos_documento: {}, pais_colombia: null, confirmado: false }],
+    exogena_formatos: [
+      ['1001', 'Pagos o abonos en cuenta y retenciones practicadas', true, 3, '43', '222222222', 'CUANTÍAS MENORES', 'R227 art. 1.3.5.2.1'],
+      ['1003', 'Retenciones en la fuente que le practicaron', true, null, null, null, null, 'R227 art. 1.3.5.3.1'],
+      ['1005', 'IVA descontable', false, null, '43', '222222222', 'CONSUMIDOR FINAL', 'R227 art. 1.3.5.5.1'],
+      ['1006', 'IVA generado e impuesto nacional al consumo', false, null, '43', '222222222', 'CUANTÍAS MENORES', 'R227 art. 1.3.5.5.2'],
+      ['1007', 'Ingresos recibidos', true, null, '43', '222222222', 'CUANTÍAS MENORES', 'R227 art. 1.3.5.4.1'],
+      ['1008', 'Deudores de créditos activos a 31 de diciembre', true, 12, '43', '222222222', 'CUANTÍAS MENORES', 'R227 art. 1.3.5.7.1'],
+      ['1009', 'Saldo de los pasivos a 31 de diciembre', true, 12, '43', '222222222', 'CUANTÍAS MENORES', 'R227 art. 1.3.5.6.1'],
+      ['1010', 'Socios y accionistas', false, null, null, null, null, 'R227 art. 1.3.5.1.1'],
+    ].map(([formato, nombre, usa_concepto, tope_uvt, cuantias_tipo_documento, cuantias_numero, cuantias_nombre, fuente], i) => ({
+      formato, nombre, orden: i + 1, usa_concepto, tope_uvt, cuantias_tipo_documento, cuantias_numero, cuantias_nombre, fuente, confirmado: false })),
+    exogena_conceptos: [
+      ['1001', '5004', 'Servicios'], ['1001', '5007', 'Compra de activos movibles'], ['1001', '5008', 'Compra de activos fijos'],
+      ['1001', '5016', 'Demás costos y deducciones'], ['1007', '4001', 'Ingresos brutos de actividades ordinarias'],
+      ['1007', '4002', 'Otros ingresos brutos'], ['1008', '1315', 'Cuentas por cobrar a clientes'], ['1009', '2201', 'Proveedores'],
+      ['1009', '2206', 'Demás pasivos'],
+    ].map(([formato, codigo, nombre]) => ({ formato, codigo, nombre, fuente: 'R227', confirmado: false })),
+    exogena_cuentas: [],
     // --- Facturación electrónica (fase 9): apagada y sin correspondencias ---
     ajustes_facturacion: [{ id: 1, activa: false, desde: null, tope_pos_uvt: null, plazo_credito_dias: null, medio_pago_credito: null, tipos_documento: {} }],
     documentos_electronicos: [],
@@ -376,6 +396,23 @@ function filtrar(filas, params) {
 export async function simularSupabase(contexto) {
   const cuentas = JSON.parse(JSON.stringify(USUARIOS))
   const db = datosIniciales()
+  // La propuesta de a qué concepto va cada cuenta, como en la migración.
+  db.exogena_cuentas = db.cuentas_contables.filter((c) => c.activo && c.acepta_movimiento).flatMap((c) => {
+    const k = c.codigo
+    const fila = (formato, concepto, columna = 'valor') => ({ formato, cuenta_id: c.id, columna, concepto, confirmado: false })
+    const r = []
+    if (k.startsWith('2365')) r.push(fila('1001', null, 'retencion'))
+    else if (k.startsWith('1405') || k.startsWith('1455')) r.push(fila('1001', '5007'))
+    else if (k.startsWith('15') && !k.startsWith('1592')) r.push(fila('1001', '5008'))
+    else if ((c.clase === 5 && !k.startsWith('54') && !k.startsWith('5160') && !k.startsWith('5260') && !k.startsWith('539')) || (c.clase === 7 && !k.startsWith('7105') && !k.startsWith('7305'))) {
+      r.push(fila('1001', k.startsWith('5135') ? '5004' : '5016'))
+    }
+    if (c.clase === 4) r.push(fila('1007', k.startsWith('41') ? '4001' : '4002'))
+    if (k.startsWith('1305')) r.push(fila('1008', '1315'))
+    if (k.startsWith('22')) r.push(fila('1009', '2201'))
+    if (k.startsWith('31')) r.push(fila('1010', null))
+    return r
+  }).map((f, i) => ({ id: i + 1, ...f }))
   const escrituras = []
   // fallarFacturar: true = InstaPOS no responde; 'respuesta' = recibe la solicitud pero la respuesta se pierde.
   const control = { fallarSubidas: false, fallarFacturar: false, instaposSinConfigurar: false, instapos: new Map() }
@@ -470,6 +507,148 @@ export async function simularSupabase(contexto) {
       tercero_id: null, debito: 0, credito: 0, detalle: null, ...l }))
     return c.id
   }
+  // --- Exógena (fase 10a): la misma atribución que privado.exogena_lineas y privado.exogena ---
+  const terceroDeCliente = (id) => db.clientes.find((c) => c.id === id)?.tercero_id ?? db.terceros.find((t) => t.cliente_id === id)?.id ?? null
+  function lineasExogena(desde, hasta) {
+    const out = []
+    for (const c of db.comprobantes) {
+      if ((desde && c.fecha < desde) || c.fecha > hasta || c.evento === 'cierre_anual') continue
+      const lineas = db.comprobante_lineas.filter((l) => l.comprobante_id === c.id)
+      const con = [...new Set(lineas.map((l) => l.tercero_id).filter((t) => t != null))]
+      const unico = con.length === 1 ? con[0] : null
+      let origen = null
+      if (c.origen_tabla === 'compras') origen = db.compras.find((x) => x.id === c.origen_id)?.tercero_id ?? null
+      else if (c.origen_tabla === 'compra_pagos') {
+        const pago = db.compra_pagos.find((x) => x.id === c.origen_id)
+        origen = pago ? (db.compras.find((x) => x.id === pago.compra_id)?.tercero_id ?? null) : null
+      } else if (c.origen_tabla === 'pedidos') origen = terceroDeCliente(db.pedidos.find((x) => x.id === c.origen_id)?.cliente_id)
+      else if (c.origen_tabla === 'movimientos_financieros') {
+        const m = db.movimientos_financieros.find((x) => x.id === c.origen_id)
+        origen = m ? (m.tercero_id ?? (m.pedido_id ? terceroDeCliente(db.pedidos.find((x) => x.id === m.pedido_id)?.cliente_id) : null)) : null
+      }
+      for (const l of lineas) {
+        const tercero = l.tercero_id ?? unico ?? origen
+        out.push({ comprobante_id: c.id, fecha: c.fecha, origen_tabla: c.origen_tabla, origen_id: c.origen_id, descripcion: c.descripcion,
+          cuenta_id: l.cuenta_id, tercero_id: tercero,
+          destino: tercero != null ? 'tercero' : c.origen_tabla === 'evento_ventas' ? 'consumidor_final' : 'sin_identificar',
+          operacion: ['compras', 'movimientos_financieros'].includes(c.origen_tabla) || (c.origen_tabla == null && (l.tercero_id ?? unico) != null),
+          debito: l.debito ?? 0, credito: l.credito ?? 0 })
+      }
+    }
+    return out
+  }
+  const conceptoMayor = (e, comprobante) => e.filter((p) => p.comprobante_id === comprobante && ['valor', 'no_deducible'].includes(p.columna) && p.concepto)
+    .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor) || a.concepto.localeCompare(b.concepto))[0]?.concepto ?? null
+  function baseExogena(anio, formato) {
+    const saldo = ['1008', '1009', '1010'].includes(formato)
+    const x = lineasExogena(saldo ? null : `${anio}-01-01`, `${anio}-12-31`).flatMap((l) => {
+      const ec = db.exogena_cuentas.find((k) => k.formato === formato && k.cuenta_id === l.cuenta_id)
+      if (!ec) return []
+      const valor = ec.columna === 'retencion' ? l.credito - l.debito : ec.columna === 'asumida' ? l.debito - l.credito
+        : ['1001', '1003', '1005', '1008'].includes(formato) ? l.debito - l.credito : l.credito - l.debito
+      return [{ ...l, columna: ec.columna, concepto: ec.concepto, valor, cuenta: formato !== '1001' || l.operacion }]
+    })
+    return x.map((p) => (['valor', 'no_deducible'].includes(p.columna) ? p : { ...p, concepto: conceptoMayor(x, p.comprobante_id) }))
+  }
+  function verExogena(anio, f) {
+    const formato = f.formato
+    const aj = db.ajustes_exogena[0]
+    const u = db.uvt.find((x) => x.anio === anio && x.confirmado)
+    const uvt = u ? u.valor : null
+    const tope = f.tope_uvt != null && uvt != null ? r2(f.tope_uvt * uvt) : null
+    const e = baseExogena(anio, formato)
+    const grupos = new Map()
+    const grupo = (tercero_id, destino, concepto) => {
+      const k = `${tercero_id}|${destino}|${concepto}`
+      if (!grupos.has(k)) grupos.set(k, { tercero_id, destino, concepto, valor: 0, no_deducible: 0, iva_costo: 0, retencion: 0, asumida: 0 })
+      return grupos.get(k)
+    }
+    for (const p of e) if (p.destino !== 'sin_identificar' && p.cuenta) grupo(p.tercero_id, p.destino, p.concepto)[p.columna] += p.valor
+    if (formato === '1001') {
+      for (const c of db.comprobantes.filter((k) => k.origen_tabla === 'compras' && k.fecha >= `${anio}-01-01` && k.fecha <= `${anio}-12-31`)) {
+        const co = db.compras.find((x) => x.id === c.origen_id)
+        if (!co || co.iva_descontable || !(co.iva > 0)) continue
+        grupo(co.tercero_id, 'tercero', conceptoMayor(e, c.id)).iva_costo += c.reversa_de == null ? co.iva : -co.iva
+      }
+    }
+    const utiles = [...grupos.values()].filter((g) => g.valor || g.no_deducible || g.iva_costo || g.retencion || g.asumida)
+    const porTercero = new Map()
+    for (const g of utiles.filter((x) => x.destino === 'tercero')) {
+      const t = porTercero.get(g.tercero_id) ?? { total: 0, ret: false }
+      t.total += Math.abs(g.valor) + Math.abs(g.no_deducible) + Math.abs(g.iva_costo)
+      t.ret ||= g.retencion !== 0 || g.asumida !== 0
+      porTercero.set(g.tercero_id, t)
+    }
+    const menor = (g) => g.destino === 'consumidor_final'
+      || (tope != null && g.destino === 'tercero' && !porTercero.get(g.tercero_id).ret && porTercero.get(g.tercero_id).total < tope)
+    const sumas = (gs) => Object.fromEntries(['valor', 'no_deducible', 'iva_costo', 'retencion', 'asumida'].map((k) => [k, r2(gs.reduce((s, g) => s + g[k], 0))]))
+    const cuantias = new Map()
+    for (const g of utiles.filter(menor)) cuantias.set(g.concepto, [...(cuantias.get(g.concepto) ?? []), g])
+    const filas = [
+      ...utiles.filter((g) => !menor(g)).map((g) => ({ ...g, cuantias: false })),
+      ...[...cuantias.entries()].map(([concepto, gs]) => ({ concepto, tercero_id: null, cuantias: true, ...sumas(gs) })),
+    ].map((g) => {
+      const t = g.cuantias ? null : db.terceros.find((x) => x.id === g.tercero_id)
+      return {
+        concepto: g.concepto, cuantias_menores: g.cuantias, tercero_id: t?.id ?? null,
+        tipo_documento: g.cuantias ? f.cuantias_tipo_documento : (aj.tipos_documento[t?.tipo_documento] ?? t?.tipo_documento ?? null),
+        tipo_documento_app: t?.tipo_documento ?? null,
+        numero_documento: g.cuantias ? f.cuantias_numero : (t?.numero_documento ?? null),
+        digito_verificacion: t?.tipo_documento === 'NIT' ? t.digito_verificacion : null,
+        tipo_persona: t?.tipo_persona ?? null, primer_apellido: t?.primer_apellido ?? null, segundo_apellido: t?.segundo_apellido ?? null,
+        primer_nombre: t?.primer_nombre ?? null, otros_nombres: t?.otros_nombres ?? null,
+        nombre: g.cuantias ? f.cuantias_nombre : (t?.nombre ?? null), direccion: t?.direccion ?? null,
+        municipio_codigo: t?.municipio_codigo ?? null, departamento_codigo: t?.municipio_codigo?.slice(0, 2) ?? null,
+        pais_codigo: t?.pais_codigo ?? (['NIT', 'CC', 'CE'].includes(t?.tipo_documento) ? aj.pais_colombia : null),
+        valor: r2(g.valor), no_deducible: r2(g.no_deducible), iva_mayor_valor: r2(g.iva_costo), retencion: r2(g.retencion), asumida: r2(g.asumida),
+      }
+    }).sort((a, b) => (a.concepto ?? '\uffff').localeCompare(b.concepto ?? '\uffff') || Number(a.cuantias_menores) - Number(b.cuantias_menores)
+      || (a.nombre ?? '').localeCompare(b.nombre ?? ''))
+    const total = filas.reduce((s, x) => s + x.valor + x.no_deducible, 0)
+    if (formato === '1010' && total !== 0) filas.forEach((x) => { x.porcentaje = Math.round((x.valor * 100 / total) * 10000) / 10000 })
+    const sin = new Map()
+    for (const p of e.filter((x) => x.destino === 'sin_identificar' && x.cuenta)) {
+      const s0 = sin.get(p.comprobante_id) ?? { comprobante_id: p.comprobante_id, origen_tabla: p.origen_tabla, origen_id: p.origen_id, fecha: p.fecha,
+        descripcion: p.descripcion, valor: 0, puede_asignarse: p.origen_tabla === 'movimientos_financieros' }
+      s0.valor = r2(s0.valor + p.valor)
+      sin.set(p.comprobante_id, s0)
+    }
+    const cruce = db.exogena_cuentas.filter((k) => k.formato === formato).map((k) => {
+      const ls = e.filter((p) => p.cuenta_id === k.cuenta_id && p.columna === k.columna)
+      const suma = (fn) => r2(ls.filter(fn).reduce((s, p) => s + p.valor, 0))
+      const c = db.cuentas_contables.find((x) => x.id === k.cuenta_id)
+      return { cuenta_id: k.cuenta_id, cuenta_codigo: c.codigo, cuenta: c.nombre, columna: k.columna, mayor: suma(() => true),
+        reportado: suma((p) => p.destino !== 'sin_identificar' && p.cuenta), sin_identificar: suma((p) => p.destino === 'sin_identificar' && p.cuenta),
+        otros: suma((p) => !p.cuenta) }
+    }).sort((a, b) => a.cuenta_codigo.localeCompare(b.cuenta_codigo))
+    return {
+      anio, formato, nombre: f.nombre, usa_concepto: f.usa_concepto, tope_uvt: f.tope_uvt, uvt, tope, confirmado: f.confirmado,
+      ajustes_confirmados: aj.confirmado,
+      conceptos_por_confirmar: db.exogena_conceptos.filter((c) => c.formato === formato && !c.confirmado).length,
+      cuentas_por_confirmar: db.exogena_cuentas.filter((c) => c.formato === formato && !c.confirmado).length,
+      cuentas_sin_concepto: f.usa_concepto ? db.exogena_cuentas.filter((c) => c.formato === formato && ['valor', 'no_deducible'].includes(c.columna) && !c.concepto).length : 0,
+      filas, sin_identificar: [...sin.values()].filter((x) => x.valor !== 0).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.comprobante_id - b.comprobante_id),
+      cruce,
+    }
+  }
+  function tercerosExogena(anio) {
+    const por = new Map()
+    for (const f of db.exogena_formatos) {
+      for (const p of baseExogena(anio, f.formato).filter((x) => x.destino === 'tercero' && x.cuenta && x.tercero_id != null)) {
+        const t = por.get(p.tercero_id) ?? { suma: 0, formatos: new Set() }
+        t.suma += Math.abs(p.valor)
+        t.formatos.add(f.formato)
+        por.set(p.tercero_id, t)
+      }
+    }
+    const campos = ['id', 'nombre', 'tipo_documento', 'numero_documento', 'digito_verificacion', 'tipo_persona', 'primer_apellido', 'segundo_apellido',
+      'primer_nombre', 'otros_nombres', 'direccion', 'municipio', 'municipio_codigo', 'pais_codigo']
+    return [...por.entries()].filter(([, t]) => t.suma !== 0).map(([id, t]) => {
+      const x = db.terceros.find((k) => k.id === id)
+      return { ...Object.fromEntries(campos.map((k) => [k, x[k] ?? null])), formatos: [...t.formatos].sort() }
+    }).sort((a, b) => a.nombre.localeCompare(b.nombre))
+  }
+
   // Igual que la matriz para gasto, ingreso y cobro de pedido.
   function contabilizarMovimiento(m) {
     const cat = db.categorias_finanzas.find((c) => c.id === m.categoria_id)
@@ -2724,6 +2903,58 @@ export async function simularSupabase(contexto) {
             depreciacion_inicial: f.depreciacion_inicial, depreciado: r2(f.depreciacion_inicial + depreciadoDe(f.id).reduce((t, d) => t + d.valor, 0)),
             meses_depreciados: depreciadoDe(f.id).length }
         }))
+      }
+      // --- Exógena (fase 10a) ---
+      if (fn === 'exogena' || fn === 'exogena_terceros') {
+        if (!veContabilidad()) return sinPermiso('No tienes acceso a la contabilidad.')
+        if (fn === 'exogena_terceros') return responder(tercerosExogena(args.p_anio))
+        const f = db.exogena_formatos.find((x) => x.formato === args.p_formato)
+        return f ? responder(verExogena(args.p_anio, f)) : regla('Ese formato no existe.')
+      }
+      if (fn === 'proveedores_para_gasto') {
+        if (!(puede('finanzas') || veContabilidad())) return sinPermiso('No tienes acceso a esto.')
+        return responder(db.terceros.filter((t) => t.activo && t.es_proveedor).map((t) => ({ id: t.id, nombre: t.nombre }))
+          .sort((a, b) => a.nombre.localeCompare(b.nombre)))
+      }
+      if (fn === 'asignar_tercero_gasto' || fn === 'guardar_exogena_config') {
+        if (!puede('contabilidad')) return sinPermiso('No tienes permiso para cambiar la contabilidad.')
+        const nada = () => route.fulfill({ status: 204, headers: cors, body: '' })
+        if (fn === 'asignar_tercero_gasto') {
+          const m = db.movimientos_financieros.find((x) => x.id === args.p_movimiento_id)
+          if (!m) return regla('El registro no existe.')
+          m.tercero_id = args.p_tercero_id
+          return nada()
+        }
+        const d = args.p_datos ?? {}
+        if (d.ajustes) Object.assign(db.ajustes_exogena[0], { tipos_documento: d.ajustes.tipos_documento ?? {}, pais_colombia: d.ajustes.pais_colombia || null,
+          confirmado: Boolean(d.ajustes.confirmado) })
+        for (const v of d.formatos ?? []) {
+          const f = db.exogena_formatos.find((x) => x.formato === v.formato)
+          if (!f) return regla('Ese formato no existe.')
+          Object.assign(f, { tope_uvt: v.tope_uvt ?? null, cuantias_tipo_documento: v.cuantias_tipo_documento || null,
+            cuantias_numero: v.cuantias_numero || null, cuantias_nombre: v.cuantias_nombre || null, confirmado: Boolean(v.confirmado) })
+        }
+        for (const v of d.conceptos ?? []) {
+          const i = db.exogena_conceptos.findIndex((x) => x.formato === v.formato && x.codigo === v.codigo)
+          if (v.quitar) {
+            if (i >= 0) db.exogena_conceptos.splice(i, 1)
+            db.exogena_cuentas.filter((k) => k.formato === v.formato && k.concepto === v.codigo).forEach((k) => { k.concepto = null })
+          } else if (!/^\d{4}$/.test(v.codigo ?? '') || !v.nombre?.trim()) {
+            return regla('Cada concepto lleva un código de cuatro dígitos y su nombre.')
+          } else if (i >= 0) Object.assign(db.exogena_conceptos[i], { nombre: v.nombre.trim(), confirmado: Boolean(v.confirmado) })
+          else db.exogena_conceptos.push({ formato: v.formato, codigo: v.codigo, nombre: v.nombre.trim(), fuente: null, confirmado: Boolean(v.confirmado) })
+        }
+        for (const v of d.cuentas ?? []) {
+          const i = db.exogena_cuentas.findIndex((x) => x.formato === v.formato && x.cuenta_id === v.cuenta_id)
+          if (v.quitar) {
+            if (i >= 0) db.exogena_cuentas.splice(i, 1)
+            continue
+          }
+          const fila = { formato: v.formato, cuenta_id: v.cuenta_id, columna: v.columna || 'valor', concepto: v.concepto || null, confirmado: Boolean(v.confirmado) }
+          if (i >= 0) Object.assign(db.exogena_cuentas[i], fila)
+          else db.exogena_cuentas.push({ id: sigId('exogena_cuentas'), ...fila })
+        }
+        return nada()
       }
       // --- Conciliación bancaria (fase 8) ---
       if (fn === 'conciliacion' || fn === 'pedidos_por_cobrar') {

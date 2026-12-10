@@ -13,7 +13,6 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { digitoVerificacion, NOMBRE_TIPO_DOCUMENTO, type Tercero } from '@/lib/contabilidad'
 import { formatoFecha } from '@/lib/formato'
-import { useAjustesFacturacion } from '@/lib/queries/facturacion'
 import { useGuardarTercero } from '@/lib/queries/contabilidad'
 import { textoONulo } from '@/lib/texto'
 
@@ -25,6 +24,11 @@ const esquema = z
     direccion: z.string().max(200),
     municipio: z.string().max(80),
     municipio_codigo: z.union([z.literal(''), z.string().trim().regex(/^\d{5}$/, 'Son cinco números, por ejemplo 05001.')]),
+    primer_apellido: z.string().max(60),
+    segundo_apellido: z.string().max(60),
+    primer_nombre: z.string().max(60),
+    otros_nombres: z.string().max(60),
+    pais_codigo: z.union([z.literal(''), z.string().trim().regex(/^\d{1,4}$/, 'Solo números: el código del país de la DIAN.')]),
     telefono: z.string().max(40),
     correo: z.union([z.literal(''), z.string().trim().email('Revisa el correo.')]),
     es_cliente: z.boolean(),
@@ -99,6 +103,11 @@ export function FormularioTercero({
       direccion: tercero?.direccion ?? '',
       municipio: tercero?.municipio ?? '',
       municipio_codigo: tercero?.municipio_codigo ?? '',
+      primer_apellido: tercero?.primer_apellido ?? '',
+      segundo_apellido: tercero?.segundo_apellido ?? '',
+      primer_nombre: tercero?.primer_nombre ?? '',
+      otros_nombres: tercero?.otros_nombres ?? '',
+      pais_codigo: tercero?.pais_codigo ?? '',
       telefono: tercero?.telefono ?? '',
       correo: tercero?.correo ?? '',
       es_cliente: tercero?.es_cliente ?? iniciales?.es_cliente ?? false,
@@ -118,9 +127,10 @@ export function FormularioTercero({
   }, [abierta])
 
   const e = form.formState.errors
-  // El código del municipio solo hace falta para los documentos electrónicos.
-  const conFactura = Boolean(useAjustesFacturacion().data?.activa)
   const tipo = form.watch('tipo_documento')
+  const tipoPersona = form.watch('tipo_persona')
+  // Una persona natural se reporta a la DIAN con apellidos y nombres por separado.
+  const natural = tipoPersona ? tipoPersona === 'natural' : Boolean(tipo) && tipo !== 'NIT'
   const numero = (form.watch('numero_documento') ?? '').replace(/[.\s]/g, '')
   const dv = tipo === 'NIT' && /^\d{5,15}$/.test(numero) ? digitoVerificacion(numero) : null
 
@@ -135,7 +145,12 @@ export function FormularioTercero({
         digito_verificacion: d.tipo_documento === 'NIT' && documento ? digitoVerificacion(documento) : null,
         direccion: textoONulo(d.direccion),
         municipio: textoONulo(d.municipio),
-        ...(conFactura ? { municipio_codigo: textoONulo(d.municipio_codigo) } : {}),
+        municipio_codigo: textoONulo(d.municipio_codigo),
+        primer_apellido: textoONulo(d.primer_apellido),
+        segundo_apellido: textoONulo(d.segundo_apellido),
+        primer_nombre: textoONulo(d.primer_nombre),
+        otros_nombres: textoONulo(d.otros_nombres),
+        pais_codigo: textoONulo(d.pais_codigo),
         telefono: textoONulo(d.telefono),
         correo: textoONulo(d.correo),
         es_cliente: d.es_cliente,
@@ -205,6 +220,51 @@ export function FormularioTercero({
               <FieldError errors={[e.numero_documento]} />
             </Field>
           </div>
+          {tipo === 'NIT' && !form.watch('es_proveedor') && (
+            <Controller
+              control={form.control}
+              name="tipo_persona"
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="t-persona">Persona o empresa</FieldLabel>
+                  <Select value={field.value || 'nose'} onValueChange={(v) => field.onChange(v === 'nose' ? '' : v)}>
+                    <SelectTrigger id="t-persona" className="w-full sm:w-64">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="nose">No se sabe</SelectItem>
+                      <SelectItem value="natural">Persona</SelectItem>
+                      <SelectItem value="juridica">Empresa</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>Una persona con NIT se reporta a la DIAN con apellidos y nombres.</FieldDescription>
+                </Field>
+              )}
+            />
+          )}
+          {natural && (
+            <Field>
+              <FieldLabel>Apellidos y nombres (para la exógena)</FieldLabel>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ['primer_apellido', 'Primer apellido'],
+                    ['segundo_apellido', 'Segundo apellido'],
+                    ['primer_nombre', 'Primer nombre'],
+                    ['otros_nombres', 'Otros nombres'],
+                  ] as const
+                ).map(([campo, etiqueta]) => (
+                  <div key={campo} className="flex flex-col gap-1">
+                    <label htmlFor={`t-${campo}`} className="text-sm text-muted-foreground">
+                      {etiqueta}
+                    </label>
+                    <Input id={`t-${campo}`} autoComplete="off" {...form.register(campo)} />
+                  </div>
+                ))}
+              </div>
+              <FieldDescription>Una persona se reporta a la DIAN con sus apellidos y nombres por separado.</FieldDescription>
+            </Field>
+          )}
           <Field>
             <FieldLabel>Qué es para el negocio</FieldLabel>
             <div className="grid grid-cols-2 gap-2">
@@ -282,7 +342,7 @@ export function FormularioTercero({
               <Input id="t-municipio" {...form.register('municipio')} />
             </Field>
           </div>
-          {conFactura && (
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field data-invalid={Boolean(e.municipio_codigo)}>
               <FieldLabel htmlFor="t-municipio-codigo">Código del municipio (opcional)</FieldLabel>
               <Input
@@ -293,10 +353,16 @@ export function FormularioTercero({
                 aria-invalid={Boolean(e.municipio_codigo)}
                 {...form.register('municipio_codigo')}
               />
-              <FieldDescription>Los cinco números con que la DIAN identifica el municipio. Sale en la factura electrónica.</FieldDescription>
+              <FieldDescription>Los cinco números con que la DIAN identifica el municipio. Sale en la exógena y en la factura electrónica.</FieldDescription>
               <FieldError errors={[e.municipio_codigo]} />
             </Field>
-          )}
+            <Field data-invalid={Boolean(e.pais_codigo)}>
+              <FieldLabel htmlFor="t-pais">Código del país (opcional)</FieldLabel>
+              <Input id="t-pais" inputMode="numeric" maxLength={4} aria-invalid={Boolean(e.pais_codigo)} {...form.register('pais_codigo')} />
+              <FieldDescription>Solo si no es de Colombia; el de Colombia se anota una vez en Configuración › Exógena.</FieldDescription>
+              <FieldError errors={[e.pais_codigo]} />
+            </Field>
+          </div>
           <Field>
             <FieldLabel htmlFor="t-notas">Notas</FieldLabel>
             <Textarea id="t-notas" rows={2} {...form.register('notas')} />

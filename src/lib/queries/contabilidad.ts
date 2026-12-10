@@ -73,7 +73,7 @@ export function useCuentas() {
 }
 
 const SELECT_TERCERO =
-  'id, tipo_documento, numero_documento, digito_verificacion, nombre, direccion, municipio, municipio_codigo, telefono, correo, es_cliente, es_proveedor, es_socio, es_empleado, notas, activo, tipo_persona, regimen, declarante, responsable_iva, facturador_electronico, rut_fecha'
+  'id, tipo_documento, numero_documento, digito_verificacion, nombre, direccion, municipio, municipio_codigo, primer_apellido, segundo_apellido, primer_nombre, otros_nombres, pais_codigo, telefono, correo, es_cliente, es_proveedor, es_socio, es_empleado, notas, activo, tipo_persona, regimen, declarante, responsable_iva, facturador_electronico, rut_fecha'
 
 export function useTerceros() {
   return useQuery({
