@@ -15,6 +15,7 @@ import {
   type RespuestaInstapos,
   type ResultadoDocumento,
   type SolicitudInstapos,
+  siglaCodigo,
 } from './facturacion'
 
 // Clientes, productos, códigos y valores inventados. Los nombres «… POS» de
@@ -568,6 +569,12 @@ describe('unit:fe-01 qué significa cada respuesta de InstaPOS', () => {
 
 describe('lo que ve la operadora', () => {
   const base = { tipo: 'factura' as const, origen: 'pedido' as const, numero: null, anulado_en: null, nota_numero: null }
+
+  it('el código de la DIAN se llama distinto en cada documento', () => {
+    expect(siglaCodigo('factura', 'pedido')).toBe('CUFE')
+    expect(siglaCodigo('pos', 'cobro_feria')).toBe('CUDE')
+    expect(siglaCodigo('documento_soporte', 'compra')).toBe('CUDS')
+  })
 
   it('una frase por estado, sin siglas raras', () => {
     expect(estadoParaMostrar({ ...base, estado: 'aceptado', numero: 'FE-12' })).toEqual({ titulo: 'Factura lista · N.º FE-12', tono: 'listo' })

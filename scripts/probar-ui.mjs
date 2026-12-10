@@ -3684,6 +3684,217 @@ try {
     await contexto.close()
   }
 
+  // Fase 9: facturación electrónica con InstaPOS (aquí, uno de mentira que corre la lógica real de la función).
+  {
+    const { contexto, p, db, control, escrituras } = await nuevoContexto(navegador, escritorio)
+    const { anio, dia } = mesPasado()
+    db.uvt[0].confirmado = true
+    // El helado no lleva impuestos (respuesta ya dada) y el primer cliente tiene NIT; el segundo no tiene documento.
+    db.producto_impuestos.push(...[1, 2].map((impuesto_id) => ({ id: impuesto_id, producto_id: 1, canal: 'mayorista', impuesto_id, desde: '2026-01-01', aplica: false })))
+    Object.assign(db.terceros.find((t) => t.cliente_id === 1), { tipo_documento: 'NIT', numero_documento: '900123456', digito_verificacion: 8 })
+    const pedido = (id, cliente_id, estado, fecha) => {
+      db.pedidos.push({ id, cliente_id, fecha_pedido: `${fecha}T15:00:00Z`, fecha_solicitada: null, estado, notas: null, origen: 'interno', total: 150000, precio_pendiente: false, facturar_a: null })
+      db.pedido_lineas.push({ id, pedido_id: id, presentacion_id: 1, cantidad: 30, precio_unitario: 5000, precio_manual: true, regla_precio_id: null, subtotal: 150000 })
+    }
+    pedido(1, 1, 'listo', haceDias(1))
+    pedido(2, 2, 'listo', haceDias(1))
+    // Una venta del mes pasado, entregada antes de encender la facturación.
+    pedido(3, 3, 'entregado', dia(10))
+    db.pedido_historial.push({ id: 1, pedido_id: 3, estado_anterior: 'listo', estado_nuevo: 'entregado', nota: null, creado_en: `${dia(10)}T17:00:00Z` })
+    sembrarBanco(db, [['RC', dia(3), 'Aporte de capital', '310505', 2_000_000]])
+    db.movimientos_inventario.push({ id: 1, fecha: dia(1), tipo: 'produccion', presentacion_id: 1, insumo_id: null, cantidad: 200, motivo: null, produccion_id: 1, pedido_id: null, client_uuid: null, creado_en: `${dia(1)}T12:00:00Z` })
+    const doc = (pedidoId) => db.documentos_electronicos.find((d) => d.pedido_id === pedidoId && d.estado !== 'descartado' && d.anulado_en == null)
+    const llamadas = () => escrituras.filter((e) => e.metodo === 'FUNCION' && e.tabla === 'facturar').length
+    const tarjeta = p.locator('[data-tarjeta="factura"]')
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+
+    await verificar('ui:fe-01 apagada: entregar no pregunta nada de facturas y nadie llama a InstaPOS', async () => {
+      await p.goto(`${BASE}/pedidos/1`)
+      await p.getByRole('button', { name: 'Marcar como entregado' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText('Fecha del cambio').waitFor()
+      if (await dialogo.getByText('¿A nombre de quién va la factura?').count()) throw new Error('pregunta por la factura estando apagada')
+      await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+      if (await tarjeta.count()) throw new Error('se ve la tarjeta de factura')
+      if (llamadas() !== 0) throw new Error('se llamó a la función de facturar')
+    })
+    await verificar('ui:fe-01 la administración la enciende: ningún valor viene puesto y sin lo mínimo no enciende', async () => {
+      await p.goto(`${BASE}/contabilidad?vista=configuracion&apartado=facturacion`)
+      const apartado = p.locator('[data-apartado="facturacion"]')
+      await apartado.getByText('Facturación electrónica apagada').waitFor()
+      for (const etiqueta of ['Facturar las ventas desde', 'Tope del POS electrónico (en UVT)', 'Plazo de las ventas a crédito (días)', 'NIT', 'Efectivo']) {
+        const valor = await apartado.getByLabel(etiqueta, { exact: true }).inputValue()
+        if (valor !== '') throw new Error(`«${etiqueta}» viene con ${valor}`)
+      }
+      await apartado.getByRole('button', { name: 'Encender' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByRole('button', { name: 'Sí, encender' }).click()
+      await dialogo.getByText('Indica desde qué fecha se piden los documentos.').waitFor()
+      await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+      if (db.ajustes_facturacion[0].activa) throw new Error('encendió sin datos')
+
+      await apartado.getByLabel('Facturar las ventas desde').fill(dia(1))
+      await apartado.getByLabel('Tope del POS electrónico (en UVT)').fill('5')
+      await apartado.getByLabel('Plazo de las ventas a crédito (días)').fill('30')
+      await apartado.getByLabel('Medio de pago de las ventas a crédito, en InstaPOS').fill('Crédito')
+      await apartado.getByLabel('NIT', { exact: true }).fill('NIT')
+      await apartado.getByLabel('Cédula de ciudadanía').fill('CC')
+      await apartado.getByLabel('Efectivo', { exact: true }).fill('Efectivo')
+      await apartado.getByRole('button', { name: 'Probar la conexión con InstaPOS' }).click()
+      await visible(p, 'InstaPOS responde y la llave sirve.')
+      await apartado.getByRole('button', { name: 'Encender' }).click()
+      await dialogo.getByText(/son documentos reales, con validez fiscal/).waitFor()
+      await dialogo.getByText(/no se piden solas/).waitFor()
+      await dialogo.getByRole('button', { name: 'Sí, encender' }).click()
+      await visible(p, 'Facturación electrónica encendida.')
+      await apartado.getByText('Facturación electrónica encendida').waitFor()
+      const a = db.ajustes_facturacion[0]
+      if (!a.activa || a.desde !== dia(1) || a.tope_pos_uvt !== 5 || a.plazo_credito_dias !== 30 || a.tipos_documento.NIT !== 'NIT') throw new Error(JSON.stringify(a))
+      // Encender no pide sola la factura de la venta que ya estaba entregada.
+      if (db.documentos_electronicos.length !== 0 || control.instapos.size !== 0) throw new Error('encender pidió facturas')
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/89-facturacion-configuracion-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:fe-01 con InstaPOS caído el pedido queda entregado igual y la factura «en camino»', async () => {
+      control.fallarFacturar = true
+      await p.goto(`${BASE}/pedidos/1`)
+      await p.getByRole('button', { name: 'Marcar como entregado' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByText('¿A nombre de quién va la factura?').waitFor()
+      await dialogo.getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Elige a nombre de quién va la factura.')
+      if (db.pedidos[0].estado !== 'listo') throw new Error('entregó sin elegir')
+      await dialogo.getByLabel('Restaurante Pargo Rojo').check()
+      await p.waitForTimeout(200)
+      await capturaLimpia(p, { path: `${CAPTURAS}/90-entregar-factura-a-nombre-de-escritorio.png` })
+      await dialogo.getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Pedido #1: entregado.')
+      await tarjeta.getByText('Factura en camino').waitFor()
+      await tarjeta.getByText('InstaPOS no respondió. Se vuelve a intentar solo.').waitFor()
+      await tarjeta.getByText('A nombre de Restaurante Pargo Rojo.').waitFor()
+      const d = doc(1)
+      if (db.pedidos[0].estado !== 'entregado' || db.pedidos[0].facturar_a !== 'cliente') throw new Error(JSON.stringify(db.pedidos[0]))
+      if (!db.movimientos_inventario.some((m) => m.pedido_id === 1 && m.tipo === 'venta' && m.cantidad === -30)) throw new Error('no descontó el inventario')
+      if (d.estado !== 'pendiente' || d.intentos !== 1 || control.instapos.size !== 0) throw new Error(JSON.stringify(d))
+      // La solicitud quedó congelada: factura a crédito al NIT del cliente, con el plazo general.
+      const s = d.solicitud
+      if (s.type !== 'electronic-invoice' || s.source_id !== d.client_uuid || s.customer.document_number !== '900123456' || s.customer.document_type !== 'NIT'
+        || s.items[0].quantity !== 30 || s.items[0].unit_price !== 5000 || s.payment.form !== 'credit' || s.payment.methods[0].name !== 'Crédito'
+        || s.payment.methods[0].amount !== 150000) throw new Error(JSON.stringify(s))
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/91-pedido-factura-en-camino-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:fe-01 si InstaPOS la emitió pero la respuesta se perdió, al reintentar no se duplica y queda lista', async () => {
+      const congelada = JSON.stringify(doc(1).solicitud)
+      control.fallarFacturar = 'respuesta'
+      await tarjeta.getByRole('button', { name: 'Volver a intentar' }).click()
+      await esperar(() => control.instapos.size === 1)
+      await tarjeta.getByText('Factura en camino').waitFor()
+      if (doc(1).estado !== 'pendiente') throw new Error(doc(1).estado)
+      control.fallarFacturar = false
+      await tarjeta.getByRole('button', { name: 'Volver a intentar' }).click()
+      await tarjeta.getByText('Factura lista · N.º FE-1').waitFor()
+      await tarjeta.getByText('cufe-de-prueba-1').waitFor()
+      const d = doc(1)
+      if (control.instapos.size !== 1 || db.documentos_electronicos.filter((x) => x.pedido_id === 1).length !== 1) throw new Error('hay más de un documento')
+      if (d.estado !== 'aceptado' || d.numero !== 'FE-1' || d.total !== 150000 || JSON.stringify(d.solicitud) !== congelada) throw new Error(JSON.stringify(d))
+      if (await tarjeta.getByRole('button', { name: /Volver a intentar|Cambiar a/ }).count()) throw new Error('una factura lista todavía se puede cambiar')
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/92-pedido-factura-lista-escritorio.png`, fullPage: true })
+    })
+    await verificar('ui:fe-01 si al cliente le falta el documento, el pedido se entrega igual y dice qué falta; a consumidor final sale como POS', async () => {
+      await p.goto(`${BASE}/pedidos/2`)
+      await p.getByRole('button', { name: 'Marcar como entregado' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByLabel('Café Amada Mía').check()
+      await dialogo.getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Pedido #2: entregado.')
+      await tarjeta.getByText('Falta un dato para la factura').waitFor()
+      await tarjeta.getByText('A Café Amada Mía le falta el documento (cédula o NIT). Complétalo o elige consumidor final.').waitFor()
+      if (db.pedidos[1].estado !== 'entregado' || doc(2).estado !== 'falta_dato' || doc(2).intentos !== 0 || control.instapos.size !== 1) throw new Error(JSON.stringify(doc(2)))
+      // En Inicio aparece la alerta, con el motivo.
+      await p.goto(`${BASE}/`)
+      const alerta = p.locator('[data-lista="facturas-por-revisar"]')
+      await alerta.getByText('Pedido #2 · Falta un dato para la factura').waitFor()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/93-inicio-facturas-por-revisar-escritorio.png`, fullPage: true })
+      await alerta.getByRole('link').first().click()
+      await p.waitForURL(`${BASE}/pedidos/2`)
+      await tarjeta.getByRole('button', { name: 'Cambiar a Consumidor final' }).click()
+      await visible(p, 'La factura va a nombre de Consumidor final.')
+      // 150.000 no pasa del tope (5 UVT): POS electrónico, sin datos del cliente.
+      await tarjeta.getByText('POS electrónico listo · N.º POS-2').waitFor()
+      const d = doc(2)
+      if (d.tipo !== 'pos' || d.solicitud.type !== 'pos' || 'customer' in d.solicitud || control.instapos.size !== 2) throw new Error(JSON.stringify(d))
+    })
+    await verificar('ui:fe-02 la venta que quedó sin factura sale en Por contabilizar e impide cerrar su mes', async () => {
+      await p.goto(`${BASE}/contabilidad`)
+      const lista = p.locator('[data-lista="ventas-sin-factura"]')
+      await p.getByRole('heading', { name: 'Documentos electrónicos' }).waitFor()
+      await visible(p, '1 venta sin factura')
+      await lista.getByRole('link', { name: 'Pedido #3' }).waitFor()
+      await lista.getByText(/No se ha pedido su factura\./).waitFor()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/94-documentos-electronicos-por-contabilizar-escritorio.png`, fullPage: true })
+
+      await p.getByRole('tab', { name: 'Cierre' }).click()
+      if (anio !== Number(haceDias(0).slice(0, 4))) {
+        await p.getByLabel('Año', { exact: true }).click()
+        await p.getByRole('listbox').getByRole('option', { name: String(anio) }).click()
+      }
+      await p.getByRole('button', { name: 'Revisar y cerrar' }).first().click()
+      const hoja = p.getByRole('dialog')
+      await hoja.getByText('Todavía no se puede cerrar').waitFor()
+      await hoja.getByText('Hay una venta del mes sin su factura.').waitFor()
+      await hoja.getByRole('link', { name: 'Ver los documentos electrónicos pendientes' }).click()
+
+      // Se pide a mano; como no se ha dicho a nombre de quién, espera ese dato.
+      await lista.getByRole('button', { name: 'Pedir la factura' }).click()
+      await visible(p, 'Pedido #3: factura pedida.')
+      await lista.getByText('Elige a nombre de quién va la factura: el cliente o consumidor final.').waitFor()
+      if (doc(3).estado !== 'falta_dato' || doc(3).fecha_venta !== dia(10) || control.instapos.size !== 2) throw new Error(JSON.stringify(doc(3)))
+    })
+    await contexto.close()
+  }
+
+  // En el celular, quien entrega pedidos (sin contabilidad) ve la factura y la puede reintentar.
+  {
+    const { contexto, p, db, control } = await nuevoContexto(navegador, movil)
+    db.uvt[0].confirmado = true
+    db.producto_impuestos.push(...[1, 2].map((impuesto_id) => ({ id: impuesto_id, producto_id: 1, canal: 'mayorista', impuesto_id, desde: '2026-01-01', aplica: false })))
+    Object.assign(db.ajustes_facturacion[0], { activa: true, desde: haceDias(5), tope_pos_uvt: 5, plazo_credito_dias: 30, medio_pago_credito: 'Crédito', tipos_documento: { NIT: 'NIT', CC: 'CC' } })
+    db.pedidos.push({ id: 1, cliente_id: 1, fecha_pedido: `${haceDias(1)}T15:00:00Z`, fecha_solicitada: null, estado: 'listo', notas: null, origen: 'interno', total: 150000, precio_pendiente: false, facturar_a: null })
+    db.pedido_lineas.push({ id: 1, pedido_id: 1, presentacion_id: 1, cantidad: 30, precio_unitario: 5000, precio_manual: true, regla_precio_id: null, subtotal: 150000 })
+    db.movimientos_inventario.push({ id: 1, fecha: haceDias(2), tipo: 'produccion', presentacion_id: 1, insumo_id: null, cantidad: 60, motivo: null, produccion_id: 1, pedido_id: null, client_uuid: null, creado_en: `${haceDias(2)}T12:00:00Z` })
+    control.fallarFacturar = true
+    const tarjeta = p.locator('[data-tarjeta="factura"]')
+    await ingresar(p, 'ventas@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('ui:fe-01 en el celular la operadora entrega a consumidor final con InstaPOS caído y, al volver, queda lista', async () => {
+      await p.goto(`${BASE}/pedidos/1`)
+      await p.getByRole('button', { name: 'Marcar como entregado' }).click()
+      const dialogo = p.getByRole('alertdialog')
+      await dialogo.getByLabel('Consumidor final').check()
+      await p.waitForTimeout(200)
+      await capturaLimpia(p, { path: `${CAPTURAS}/95-entregar-factura-movil.png` })
+      await dialogo.getByRole('button', { name: 'Marcar como entregado' }).click()
+      await visible(p, 'Pedido #1: entregado.')
+      await tarjeta.getByText('POS electrónico en camino').waitFor()
+      if (db.pedidos[0].estado !== 'entregado' || control.instapos.size !== 0) throw new Error('no entregó')
+      // Nunca ve débitos ni créditos.
+      for (const palabra of ['Débito', 'Crédito ', 'CUFE']) if (await p.getByText(palabra, { exact: true }).count()) throw new Error(`se ve «${palabra}»`)
+      control.fallarFacturar = false
+      await tarjeta.getByRole('button', { name: 'Volver a intentar' }).click()
+      await tarjeta.getByText('POS electrónico listo · N.º POS-1').waitFor()
+      if (control.instapos.size !== 1 || db.documentos_electronicos.length !== 1) throw new Error('hay más de un documento')
+      await tarjeta.scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      await capturaLimpia(p, { path: `${CAPTURAS}/96-pedido-pos-listo-movil.png`, fullPage: true })
+    })
+    await contexto.close()
+  }
+
 } finally {
   await navegador.close()
   servidor.kill()

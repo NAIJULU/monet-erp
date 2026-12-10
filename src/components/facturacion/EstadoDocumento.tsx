@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { mensajeError } from '@/lib/errores'
-import { type DocumentoElectronico, erroresParaMostrar, estadoParaMostrar, type TonoDocumento } from '@/lib/facturacion'
+import { type DocumentoElectronico, erroresParaMostrar, estadoParaMostrar, siglaCodigo, type TonoDocumento } from '@/lib/facturacion'
 import { useReintentarDocumento } from '@/lib/queries/facturacion'
 
 const ICONO: Record<TonoDocumento, { Icono: typeof Clock; clase: string }> = {
@@ -59,7 +59,7 @@ export function EstadoDocumento({
         )}
         {vivo && doc.estado === 'aceptado' && doc.cufe && (
           <p className="break-all text-xs text-muted-foreground">
-            {doc.origen === 'compra' ? 'CUDS' : 'CUFE'}: <span className="font-mono">{doc.cufe}</span>
+            {siglaCodigo(doc.tipo, doc.origen)}: <span className="font-mono">{doc.cufe}</span>
           </p>
         )}
         {(accion || (puedeReintentar && (enCamino || conProblema))) && (

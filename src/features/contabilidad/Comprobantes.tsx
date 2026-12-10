@@ -20,7 +20,7 @@ import { formatoFecha, formatoPesos } from '@/lib/formato'
 import { useSoportesComprobante } from '@/lib/queries/compras'
 import { useComprobantes, useReversarComprobante } from '@/lib/queries/contabilidad'
 import { coincide, contar } from '@/lib/texto'
-import { nombreDocumento } from '@/lib/facturacion'
+import { nombreDocumento, siglaCodigo } from '@/lib/facturacion'
 import { useDocumentoDeComprobante } from '@/lib/queries/facturacion'
 import { FormularioAporte, FormularioNota } from './AsientoGuiado'
 import { FormularioTercero } from './FormularioTercero'
@@ -230,7 +230,7 @@ function DetalleComprobante({
               <span className="font-medium text-foreground">{documento.numero ?? 'sin número'}</span>
               {documento.cufe && (
                 <span className="block break-all text-xs">
-                  {c.origen_tabla === 'compras' ? 'CUDS' : 'CUFE'}: <span className="font-mono">{documento.cufe}</span>
+                  {siglaCodigo(documento.tipo, c.origen_tabla === 'compras' ? 'compra' : 'pedido')}: <span className="font-mono">{documento.cufe}</span>
                 </span>
               )}
             </p>

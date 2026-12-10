@@ -3,6 +3,9 @@
 // prueban aparte en Postgres (npm run test:db); aquí solo se imita lo necesario
 // para que cada rol vea lo que vería.
 
+// La misma lógica que usa la función «facturar» en producción (Node la importa sin compilar).
+import { procesarDocumento } from '../supabase/functions/facturar/nucleo.ts'
+
 export const SUPABASE = 'https://monet-prueba.supabase.co'
 export const CLAVE = 'clave-correcta-1'
 
@@ -196,7 +199,11 @@ function datosIniciales() {
       concepto_retencion: nombre.startsWith('Procesos delegados') ? 'servicios' : null, tratamiento: 'gasto', tasa_por_unidad: null })),
     metodos_pago: ['Efectivo', 'Nequi', 'Daviplata', 'Transferencia', 'Tarjeta', 'Otro'].map((nombre, i) => ({
       id: i + 1, nombre, orden: (i + 1) * 10, activo: true, cuenta_tesoreria_id: nombre === 'Efectivo' ? 1 : nombre === 'Otro' ? null : 2,
+      nombre_instapos: null,
     })),
+    // --- Facturación electrónica (fase 9): apagada y sin correspondencias ---
+    ajustes_facturacion: [{ id: 1, activa: false, desde: null, tope_pos_uvt: null, plazo_credito_dias: null, medio_pago_credito: null, tipos_documento: {} }],
+    documentos_electronicos: [],
     // --- Contabilidad (fase 1) ---
     cuentas_contables,
     terceros: ['Restaurante Pargo Rojo', 'Café Amada Mía', 'Los Arrayanes', 'Jerónimo'].map((nombre, i) => ({
@@ -299,8 +306,8 @@ function datosIniciales() {
     compra_retenciones: [],
     // --- Impuestos de venta e ICA (fase 6): sembrados "por confirmar" ---
     impuestos_venta: [
-      { id: 1, nombre: 'IVA', tipo: 'iva', tarifa: 19, cuenta_id: idCuenta('240805'), suma_a_base_iva: null, confirmado: false, activo: true },
-      { id: 2, nombre: 'Impuesto a ultraprocesados', tipo: 'otro', tarifa: 20, cuenta_id: idCuenta('249505'), suma_a_base_iva: null, confirmado: false, activo: true },
+      { id: 1, nombre: 'IVA', tipo: 'iva', tarifa: 19, cuenta_id: idCuenta('240805'), suma_a_base_iva: null, confirmado: false, activo: true, codigo_instapos: null },
+      { id: 2, nombre: 'Impuesto a ultraprocesados', tipo: 'otro', tarifa: 20, cuenta_id: idCuenta('249505'), suma_a_base_iva: null, confirmado: false, activo: true, codigo_instapos: null },
     ],
     producto_impuestos: [],
     ica_municipios: [
@@ -370,7 +377,8 @@ export async function simularSupabase(contexto) {
   const cuentas = JSON.parse(JSON.stringify(USUARIOS))
   const db = datosIniciales()
   const escrituras = []
-  const control = { fallarSubidas: false }
+  // fallarFacturar: true = InstaPOS no responde; 'respuesta' = recibe la solicitud pero la respuesta se pierde.
+  const control = { fallarSubidas: false, fallarFacturar: false, instaposSinConfigurar: false, instapos: new Map() }
   let correoActual = null
 
   const anidarProducto = (p) => ({
@@ -1032,7 +1040,10 @@ export async function simularSupabase(contexto) {
         .sort((a, b) => a.orden - b.orden || a.id - b.id)
         .map((t) => ({ id: t.id, nombre: t.nombre, conciliado_hasta: db.extractos_bancarios
           .filter((e) => e.cuenta_tesoreria_id === t.id && e.estado === 'cerrada').map((e) => e.hasta).sort().at(-1) ?? null }))
-        .filter((b) => b.conciliado_hasta === null || b.conciliado_hasta < finDeMes(anio, mes)) }
+        .filter((b) => b.conciliado_hasta === null || b.conciliado_hasta < finDeMes(anio, mes)),
+      // Fase 9: con la facturación encendida, estas dos sí impiden cerrar.
+      ventas_sin_factura: controlFacturacion(`${anio}-${String(mes).padStart(2, '0')}-01`, finDeMes(anio, mes)).ventas_sin_factura.length,
+      facturas_sin_venta: controlFacturacion('2000-01-01', finDeMes(anio, mes)).facturas_sin_venta.length }
   }
   // Igual que privado.rubros_de_cuentas: a mano, o cajas y bancos a efectivo, o el prefijo más largo, o el renglón de la clase.
   function rubroDeCuenta(c) {
@@ -1847,6 +1858,117 @@ export async function simularSupabase(contexto) {
       en_uso_costo: enUso ? r4(enUso.costo_saldo / enUso.saldo) : null, en_uso_fecha: enUso?.fecha ?? null,
       existencia_valor: r2(capas.reduce((t, c) => t + c.costo_saldo, 0)) }
   }).filter((x) => x.ultimo_fecha !== null || x.en_uso_fecha !== null)
+  // --- Facturación electrónica (fase 9). Solo pedidos: lo demás lo cubren las pruebas de base. ---
+  const ajustesFe = () => db.ajustes_facturacion[0]
+  const feDia = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(iso))
+  const feAplica = (fecha) => Boolean(ajustesFe().activa && ajustesFe().desde && fecha >= ajustesFe().desde)
+  const entregado = (p) => Boolean(db.estados_pedido.find((e) => e.codigo === p.estado)?.descuenta_inventario)
+  const fechaVentaPedido = (p) => {
+    const h = [...db.pedido_historial].reverse().find((x) => x.pedido_id === p.id && x.estado_nuevo === p.estado)
+    return h ? feDia(h.creado_en) : hoy()
+  }
+  const docVivoPedido = (pedidoId) =>
+    db.documentos_electronicos.find((d) => d.origen === 'pedido' && d.pedido_id === pedidoId && d.estado !== 'descartado' && d.anulado_en == null)
+  // Igual que privado.abrir_documento.
+  function abrirDocumentoPedido(p) {
+    const vivo = docVivoPedido(p.id)
+    const datos = { fecha_venta: fechaVentaPedido(p), total: p.total, referencia: `Pedido #${p.id}` }
+    if (vivo) {
+      if (['por_solicitar', 'falta_dato', 'rechazado'].includes(vivo.estado)) {
+        Object.assign(vivo, { estado: 'por_solicitar', motivo: null, errores: null, solicitud: null, tipo: null, proximo_intento: null, ...datos })
+      }
+      return vivo.id
+    }
+    const doc = { id: sigId('documentos_electronicos'), client_uuid: crypto.randomUUID(), origen: 'pedido', pedido_id: p.id, evento_id: null, grupo: null,
+      compra_id: null, tipo: null, estado: 'por_solicitar', motivo: null, errores: null, solicitud: null, intentos: 0, proximo_intento: null,
+      tomado_en: null, instapos_id: null, numero: null, cufe: null, qr: null, pago_hasta: null, emitido_en: null, nota_numero: null, anulado_en: null,
+      creado_en: ahora(), ...datos }
+    db.documentos_electronicos.push(doc)
+    return doc.id
+  }
+  // Igual que privado.datos_documento (para un pedido).
+  function datosDocumento(doc) {
+    const p = db.pedidos.find((x) => x.id === doc.pedido_id)
+    const c = db.clientes.find((x) => x.id === p?.cliente_id)
+    const t = db.terceros.find((x) => x.cliente_id === c?.id)
+    const a = ajustesFe()
+    return {
+      documento: { id: doc.id, client_uuid: doc.client_uuid, origen: doc.origen, estado: doc.estado, tipo: doc.tipo, referencia: doc.referencia,
+        fecha_venta: doc.fecha_venta, pago_hasta: doc.pago_hasta, solicitud: doc.solicitud, intentos: doc.intentos },
+      ajustes: { tope_pos_uvt: a.tope_pos_uvt, uvt: db.uvt.find((u) => u.anio === Number(doc.fecha_venta.slice(0, 4)) && u.confirmado)?.valor ?? null,
+        plazo_credito_dias: a.plazo_credito_dias, medio_pago_credito: a.medio_pago_credito, tipos_documento: a.tipos_documento, hoy: hoy() },
+      vigente: Boolean(p && entregado(p)),
+      destinatario: p?.facturar_a ?? null,
+      cliente: c ? { nombre: t?.nombre ?? c.nombre, tipo_documento: t?.tipo_documento ?? null, numero_documento: t?.numero_documento ?? null,
+        correo: t?.correo ?? c.correo, telefono: t?.telefono ?? c.telefono, direccion: t?.direccion ?? c.direccion,
+        municipio_codigo: t?.municipio_codigo ?? null, plazo_dias: c.plazo_dias ?? null } : null,
+      lineas: db.pedido_lineas.filter((l) => l.pedido_id === p?.id).map((l) => {
+        const pr = db.presentaciones.find((x) => x.id === l.presentacion_id)
+        const prod = db.productos.find((x) => x.id === pr.producto_id)
+        return { descripcion: `${prod.nombre} · ${pr.nombre}`, cantidad: l.cantidad, precio_unitario: l.precio_unitario, valor: l.subtotal ?? 0,
+          impuestos: impuestosDeProducto(prod.id, 'mayorista', doc.fecha_venta)
+            .map((i) => ({ nombre: i.nombre, tarifa: i.tarifa, codigo_instapos: i.codigo_instapos ?? null, confirmado: i.confirmado })),
+          sin_definir: db.impuestos_venta.some((i) => i.activo && !respuestaVigente(prod.id, 'mayorista', i.id, doc.fecha_venta)) }
+      }),
+      total: p?.total ?? 0,
+      retenido: 0,
+      pagos: db.movimientos_financieros.filter((m) => m.pedido_id === p?.id && m.tipo === 'ingreso').map((m) => {
+        const mp = db.metodos_pago.find((x) => x.id === m.metodo_pago_id)
+        return { metodo: mp?.nombre ?? null, nombre_instapos: mp?.nombre_instapos ?? null, valor: m.valor }
+      }),
+    }
+  }
+  // Igual que privado.guardar_resultado_documento.
+  function guardarResultadoDocumento(doc, r) {
+    const enviado = r.enviado ? 1 : 0
+    if (doc.estado === 'aceptado') return Object.assign(doc, { tomado_en: null })
+    if (r.estado === 'aceptado') {
+      return Object.assign(doc, { estado: 'aceptado', tipo: r.tipo ?? doc.tipo, solicitud: r.solicitud ?? doc.solicitud, instapos_id: r.instapos_id ?? null,
+        numero: r.numero ?? null, cufe: r.cufe ?? null, qr: r.qr ?? null, total: r.total ?? doc.total, motivo: null, errores: null, emitido_en: ahora(),
+        tomado_en: null, proximo_intento: null, intentos: doc.intentos + enviado })
+    }
+    const en = (minutos) => new Date(Date.now() + minutos * 60_000).toISOString()
+    if (r.estado === 'por_solicitar') return Object.assign(doc, { tomado_en: null, motivo: r.motivo ?? null, proximo_intento: en(5) })
+    return Object.assign(doc, { estado: r.estado, tipo: r.tipo ?? doc.tipo, solicitud: r.solicitud ?? doc.solicitud, motivo: r.motivo ?? null,
+      errores: r.errores ?? null, total: r.total ?? doc.total, tomado_en: null, intentos: doc.intentos + enviado,
+      proximo_intento: r.estado === 'pendiente' ? en(Math.min(60, 2 ** Math.min(doc.intentos, 6))) : null })
+  }
+  // InstaPOS de mentira, con la misma idempotencia por source_id que el de verdad.
+  const instaposSimulado = {
+    async enviar(solicitud) {
+      if (control.fallarFacturar === true) throw new Error('sin respuesta')
+      const ya = control.instapos.get(solicitud.source_id)
+      if (ya) return { status: 200, cuerpo: { status: 'already_issued', data: ya } }
+      const n = control.instapos.size + 1
+      const total = solicitud.items.reduce((t, i) => t + Math.round(i.unit_price * i.quantity * 100), 0) / 100
+      const data = { id: n, source_id: solicitud.source_id, type: solicitud.type, status: 'accepted',
+        number: `${solicitud.type === 'pos' ? 'POS' : 'FE'}-${n}`, cufe: `cufe-de-prueba-${n}`, qr: null, total }
+      control.instapos.set(solicitud.source_id, data)
+      if (control.fallarFacturar === 'respuesta') throw new Error('se perdió la respuesta')
+      return { status: 201, cuerpo: { status: 'issued', data } }
+    },
+    async consultar(sourceId) {
+      if (control.fallarFacturar === true) throw new Error('sin respuesta')
+      const ya = control.instapos.get(sourceId)
+      return { status: 200, cuerpo: { status: 'ok', data: ya ? [ya] : [] } }
+    },
+  }
+  // Igual que privado.control_facturacion (solo pedidos).
+  function controlFacturacion(inicio, fin) {
+    const ventas = !ajustesFe().activa ? [] : db.pedidos.filter((p) => entregado(p) && p.total > 0).map((p) => ({ p, fecha: fechaVentaPedido(p) }))
+      .filter(({ fecha }) => fecha >= (inicio > ajustesFe().desde ? inicio : ajustesFe().desde) && fecha <= fin)
+      .map(({ p, fecha }) => ({ p, fecha, d: docVivoPedido(p.id) }))
+      .filter(({ d }) => d?.estado !== 'aceptado')
+      .map(({ p, fecha, d }) => ({ origen: 'pedido', pedido_id: p.id, evento_id: null, grupo: null, referencia: `Pedido #${p.id}`, fecha, total: p.total,
+        documento_id: d?.id ?? null, estado: d?.estado ?? null, motivo: d?.motivo ?? null }))
+    const sinVenta = db.documentos_electronicos.filter((d) => d.estado === 'aceptado' && d.anulado_en == null && d.fecha_venta <= fin).map((d) => {
+      const p = db.pedidos.find((x) => x.id === d.pedido_id)
+      const motivo = !p || !entregado(p) ? 'El pedido ya no está entregado.' : p.total !== d.total ? 'El pedido cambió después de facturarlo.' : null
+      return { documento_id: d.id, origen: d.origen, referencia: d.referencia, numero: d.numero, fecha: d.fecha_venta, total: d.total, motivo }
+    }).filter((f) => f.motivo !== null)
+    return { activa: ajustesFe().activa, ventas_sin_factura: ventas, facturas_sin_venta: sinVenta }
+  }
+
   // Igual que el servidor: un día anterior queda al mediodía de Bogotá.
   const mediodia = (fecha) => new Date(`${fecha}T12:00:00-05:00`).toISOString()
   function nuevoPedido(clienteId, lineas, fecha, notas, origen, fechaPedido) {
@@ -2053,6 +2175,33 @@ export async function simularSupabase(contexto) {
       return responder({ ok: true, usuario_id: id })
     }
 
+    // La función «facturar»: corre la lógica real contra el InstaPOS de mentira.
+    if (url.pathname === '/functions/v1/facturar') {
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-allow-headers': '*' }, body: 'ok' })
+      const args = req.postDataJSON() ?? {}
+      escrituras.push({ metodo: 'FUNCION', tabla: 'facturar', cuerpo: args })
+      const pf = perfilActual()
+      if (!pf.activo || !['admin', 'operador', 'contador'].includes(pf.rol)) return responder({ error: 'No tienes permiso para esto.' }, 403)
+      if (args.accion === 'probar') {
+        if (pf.rol !== 'admin') return responder({ error: 'Solo la administración prueba la conexión.' }, 403)
+        if (control.instaposSinConfigurar) return responder({ configurada: false, ok: false, mensaje: 'Falta poner la dirección y la llave de InstaPOS en los secretos de la función.' })
+        return responder(control.fallarFacturar
+          ? { configurada: true, ok: false, mensaje: 'InstaPOS no respondió. Revisa la dirección.' }
+          : { configurada: true, ok: true, mensaje: 'InstaPOS responde y la llave sirve.' })
+      }
+      if (control.instaposSinConfigurar) return responder({ configurada: false, procesados: [] })
+      // Igual que privado.tomar_documentos (sin candado: aquí nadie más los toma).
+      const tomados = db.documentos_electronicos.filter((d) => ['por_solicitar', 'pendiente'].includes(d.estado)
+        && (args.documento_id != null ? d.id === args.documento_id : d.proximo_intento == null || d.proximo_intento <= ahora())
+        && (d.estado === 'pendiente' || ajustesFe().activa)).slice(0, args.documento_id != null ? 1 : 5)
+      const procesados = []
+      for (const d of tomados) {
+        guardarResultadoDocumento(d, await procesarDocumento(datosDocumento(d), instaposSimulado))
+        procesados.push({ id: d.id, estado: d.estado })
+      }
+      return responder({ configurada: true, procesados })
+    }
+
     // --- RPC ------------------------------------------------------------
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const fn = url.pathname.split('/').pop()
@@ -2114,6 +2263,87 @@ export async function simularSupabase(contexto) {
           if (antes && !despues) movimiento({ fecha: fechaMov, tipo: 'ajuste', presentacion_id: l.presentacion_id, cantidad: l.cantidad, pedido_id: p.id, motivo: `Pedido #${p.id} ya no está entregado: se devuelve al inventario` })
         }
         p.estado = args.p_estado
+        // Igual que el disparador de facturación: nace el documento al entregar; al reabrir se descarta lo no enviado.
+        if (despues && !antes && p.total > 0 && feAplica(fechaMov)) abrirDocumentoPedido(p)
+        if (antes && !despues) {
+          const vivo = docVivoPedido(p.id)
+          if (vivo && ['por_solicitar', 'falta_dato', 'rechazado'].includes(vivo.estado)) Object.assign(vivo, { estado: 'descartado', proximo_intento: null })
+        }
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'elegir_destinatario_factura') {
+        const p = db.pedidos.find((x) => x.id === args.p_pedido_id)
+        if (!puedePedidos()) return responder({ code: '42501', message: 'No tienes permiso para cambiar pedidos.' }, 403)
+        if (!p || !['cliente', 'consumidor_final'].includes(args.p_facturar_a)) return responder({ code: 'P0001', message: 'Elige a nombre de quién va la factura.' }, 400)
+        const vivo = docVivoPedido(p.id)
+        if (vivo && ['pendiente', 'aceptado'].includes(vivo.estado) && (p.facturar_a ?? null) !== args.p_facturar_a) {
+          return responder({ code: 'P0001', message: 'La factura de este pedido ya se envió. Para cambiarla hay que anularla con una nota crédito.' }, 400)
+        }
+        p.facturar_a = args.p_facturar_a
+        if (vivo && ['por_solicitar', 'falta_dato', 'rechazado'].includes(vivo.estado)) abrirDocumentoPedido(p)
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'control_facturacion') {
+        if (!(veContabilidad() || ['admin', 'operador'].includes(perfilActual().rol))) return responder({ code: '42501', message: 'No tienes acceso a esto.' }, 403)
+        const conMes = args.p_anio != null && args.p_mes != null
+        return responder(controlFacturacion(conMes ? `${args.p_anio}-${String(args.p_mes).padStart(2, '0')}-01` : '2000-01-01', conMes ? finDeMes(args.p_anio, args.p_mes) : hoy()))
+      }
+      if (fn === 'reintentar_documento') {
+        const d = db.documentos_electronicos.find((x) => x.id === args.p_id)
+        if (!d) return responder({ code: 'P0001', message: 'El documento no existe.' }, 400)
+        if (!(puede('contabilidad') || puedePedidos())) return responder({ code: '42501', message: 'No tienes permiso para esto.' }, 403)
+        if (['rechazado', 'falta_dato'].includes(d.estado)) Object.assign(d, { estado: 'por_solicitar', motivo: null, errores: null, solicitud: null, tipo: null, proximo_intento: null })
+        else if (['por_solicitar', 'pendiente'].includes(d.estado)) d.proximo_intento = null
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'pedir_factura_venta') {
+        const p = db.pedidos.find((x) => x.id === args.p_pedido_id)
+        if (!puede('contabilidad')) return responder({ code: '42501', message: 'No puedes cambiar la contabilidad.' }, 403)
+        if (args.p_origen !== 'pedido' || !p || !entregado(p)) return responder({ code: 'P0001', message: 'El pedido no está entregado.' }, 400)
+        if (!feAplica(fechaVentaPedido(p))) return responder({ code: 'P0001', message: 'A esta venta no le toca documento electrónico.' }, 400)
+        return responder(abrirDocumentoPedido(p))
+      }
+      if (fn === 'marcar_documento_anulado') {
+        const d = db.documentos_electronicos.find((x) => x.id === args.p_id)
+        if (!puede('contabilidad')) return responder({ code: '42501', message: 'No puedes cambiar la contabilidad.' }, 403)
+        if (!String(args.p_nota ?? '').trim()) return responder({ code: 'P0001', message: 'Escribe el número de la nota con que se anuló.' }, 400)
+        if (!d || d.estado !== 'aceptado' || d.anulado_en != null) return responder({ code: 'P0001', message: 'Solo se anula un documento aceptado que no esté anulado.' }, 400)
+        Object.assign(d, { nota_numero: String(args.p_nota).trim(), anulado_en: ahora() })
+        const p = db.pedidos.find((x) => x.id === d.pedido_id)
+        if (p && entregado(p) && p.total > 0 && feAplica(fechaVentaPedido(p))) abrirDocumentoPedido(p)
+        return route.fulfill({ status: 204, headers: cors, body: '' })
+      }
+      if (fn === 'documento_de_comprobante') {
+        if (!veContabilidad()) return responder({ code: '42501', message: 'No tienes acceso a la contabilidad.' }, 403)
+        const c = db.comprobantes.find((x) => x.id === args.p_comprobante_id)
+        const d = c?.origen_tabla === 'pedidos' ? docVivoPedido(c.origen_id) : null
+        return responder(d ? { id: d.id, tipo: d.tipo, estado: d.estado, numero: d.numero, cufe: d.cufe, qr: d.qr, referencia: d.referencia } : null)
+      }
+      if (fn === 'guardar_ajustes_facturacion') {
+        if (perfilActual().rol !== 'admin') return responder({ code: '42501', message: 'Solo la administración cambia la facturación electrónica.' }, 403)
+        const d = args.p_datos ?? {}
+        const a = ajustesFe()
+        const antes = JSON.stringify([a, db.impuestos_venta, db.metodos_pago])
+        const falla = (mensaje) => {
+          const [a0, imp, met] = JSON.parse(antes)
+          Object.assign(a, a0)
+          db.impuestos_venta = imp
+          db.metodos_pago = met
+          return responder({ code: 'P0001', message: mensaje }, 400)
+        }
+        for (const x of d.impuestos ?? []) Object.assign(db.impuestos_venta.find((i) => i.id === x.id) ?? {}, { codigo_instapos: String(x.codigo ?? '').trim() || null })
+        for (const x of d.metodos ?? []) Object.assign(db.metodos_pago.find((m) => m.id === x.id) ?? {}, { nombre_instapos: String(x.nombre ?? '').trim() || null })
+        for (const k of ['desde', 'tope_pos_uvt', 'plazo_credito_dias', 'medio_pago_credito']) if (k in d) a[k] = d[k] === '' ? null : d[k]
+        if (d.tipos_documento) a.tipos_documento = Object.fromEntries(Object.entries(d.tipos_documento).filter(([, v]) => String(v).trim()))
+        if (d.activa === false) a.activa = false
+        if (d.activa === true && !a.activa) {
+          if (!a.desde) return falla('Indica desde qué fecha se piden los documentos.')
+          if (a.tope_pos_uvt == null) return falla('Indica hasta cuántas UVT una venta va con POS electrónico.')
+          if (!db.uvt.some((u) => u.anio === Number(hoy().slice(0, 4)) && u.confirmado)) return falla('Confirma primero la UVT de este año (Configuración › Impuestos).')
+          if (Object.keys(a.tipos_documento).length === 0) return falla('Indica cómo se llaman en InstaPOS los tipos de documento.')
+          if (!db.metodos_pago.some((m) => m.activo && m.nombre_instapos)) return falla('Indica cómo se llaman en InstaPOS los medios de pago.')
+          a.activa = true
+        }
         return route.fulfill({ status: 204, headers: cors, body: '' })
       }
       if (fn === 'informe_ventas') {
@@ -3128,6 +3358,9 @@ export async function simularSupabase(contexto) {
               if (periodo?.estado === 'cerrado') return route.fulfill({ status: 204, headers: cors, body: '' })
               if (pendientesDeCola() > 0) return regla('Hay registros por contabilizar. Resuélvelos antes de cerrar el mes.')
               if (db.periodos_contables.some((x) => x.estado === 'abierto' && antes(x))) return regla('Cierra primero los meses anteriores.')
+              const revFe = revisionCierre(anio, mes)
+              if (revFe.ventas_sin_factura > 0) return regla('Hay ventas de este mes sin su factura. Resuélvelas antes de cerrar el mes.')
+              if (revFe.facturas_sin_venta > 0) return regla('Hay documentos electrónicos sin su venta o su compra. Anúlalos antes de cerrar el mes.')
               depreciarMes(anio, mes)
               periodo = db.periodos_contables.find((x) => x.anio === anio && x.mes === mes)
               Object.assign(periodo, { estado: 'cerrado', cerrado_en: ahora() })

@@ -78,6 +78,12 @@ export function nombreDocumento(tipo: TipoDocumento | null, origen: OrigenDocume
   return 'Factura'
 }
 
+/** Cómo llama la DIAN al código único de cada documento. */
+export function siglaCodigo(tipo: TipoDocumento | null, origen: OrigenDocumento): 'CUFE' | 'CUDE' | 'CUDS' {
+  if (tipo === 'documento_soporte' || origen === 'compra') return 'CUDS'
+  return tipo === 'pos' ? 'CUDE' : 'CUFE'
+}
+
 export type TonoDocumento = 'listo' | 'espera' | 'atencion' | 'apagado'
 
 /** Lo que ve la operadora: una frase y si tiene que hacer algo. */

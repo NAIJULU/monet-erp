@@ -6,13 +6,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { usePerfil } from '@/lib/auth'
 import { mensajeError } from '@/lib/errores'
 import { tienePermiso } from '@/lib/permisos'
-import { documentoVigente, useDocumentosDe, useElegirDestinatario } from '@/lib/queries/facturacion'
+import { documentoVigente, useDocumentosDe, useElegirDestinatario, useFacturar } from '@/lib/queries/facturacion'
 import type { Pedido } from '@/lib/tipos'
 
 /** La factura electrónica del pedido: cómo va, a nombre de quién y qué hacer si falta algo. */
 export function TarjetaFactura({ pedido }: { pedido: Pedido }) {
   const documentos = useDocumentosDe('pedido', pedido.id)
   const elegir = useElegirDestinatario()
+  const facturar = useFacturar()
   const { data: perfil } = usePerfil()
   const puede = tienePermiso(perfil, 'pedidos')
 
@@ -28,7 +29,11 @@ export function TarjetaFactura({ pedido }: { pedido: Pedido }) {
     elegir.mutate(
       { pedidoId: pedido.id, facturarA },
       {
-        onSuccess: () => toast.success(`La factura va a nombre de ${nombres[facturarA]}.`),
+        onSuccess: () => {
+          toast.success(`La factura va a nombre de ${nombres[facturarA]}.`)
+          // Se pide de una vez con el nuevo destinatario.
+          if (vigente) facturar.mutate(vigente.id)
+        },
         onError: (e) => toast.error(mensajeError(e)),
       },
     )
