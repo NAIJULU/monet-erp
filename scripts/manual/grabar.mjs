@@ -703,13 +703,36 @@ const ESCENAS = {
 
 // ---------------------------------------------------------------------------
 const pedidos = process.argv.slice(2)
+const desconocidos = pedidos.filter((id) => !(id in ESCENAS))
+if (desconocidos.length) throw new Error(`Videos que no existen: ${desconocidos.join(', ')}`)
+// Si un video falla, se guarda una captura de la pantalla en /tmp/grabacion-fallas
+// y se sigue con los demás; al final el proceso termina con error.
+const FALLAS = '/tmp/grabacion-fallas'
+const fallidos = []
 const nav = await iniciarServidor()
 try {
   for (const [id, escena] of Object.entries(ESCENAS)) {
     if (pedidos.length && !pedidos.includes(id)) continue
-    await escena(nav)
+    console.log(`▶ ${id}`)
+    try {
+      await escena(nav)
+      console.log(`✓ ${id}`)
+    } catch (e) {
+      fallidos.push(id)
+      console.error(`✗ ${id}: ${e?.stack ?? e}`)
+      mkdirSync(FALLAS, { recursive: true })
+      let n = 0
+      for (const c of nav.contexts()) {
+        for (const pg of c.pages()) await pg.screenshot({ path: `${FALLAS}/${id}-${++n}.png`, fullPage: true }).catch(() => {})
+        await c.close().catch(() => {})
+      }
+    }
   }
 } finally {
   await nav.close()
   detenerServidor()
+}
+if (fallidos.length) {
+  console.error(`Fallaron: ${fallidos.join(', ')}`)
+  process.exitCode = 1
 }
