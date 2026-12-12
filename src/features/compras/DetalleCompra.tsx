@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, ExternalLink, FileCheck, HandCoins, SearchX, Send, Trash2, UserPen } from 'lucide-react'
+import { Copy, ExternalLink, FileCheck, HandCoins, SearchX, Send, Trash2, UserPen } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -6,6 +6,7 @@ import { BotonArchivo } from '@/components/BotonArchivo'
 import { CampoComprobante } from '@/components/CampoComprobante'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { EstadoDocumento } from '@/components/facturacion/EstadoDocumento'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
@@ -41,6 +42,7 @@ import { InsigniaPago } from './InsigniaPago'
 
 /** Una compra: lo comprado, lo pagado, lo que se debe y su soporte. */
 export function DetalleCompra() {
+  useVolver('/compras', 'Compras')
   const { compraId } = useParams()
   const id = Number(compraId)
   const perfil = usePerfil()
@@ -72,20 +74,11 @@ export function DetalleCompra() {
   const puedeAnular = editaContabilidad(perfil.data)
   const veLibros = veContabilidad(perfil.data)
 
-  const volver = (
-    <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-      <Link to="/compras">
-        <ArrowLeft data-icon="inline-start" />
-        Compras
-      </Link>
-    </Button>
-  )
 
   if (compra.isPending) return <ListaCargando />
   if (compra.isError) {
     return (
       <>
-        {volver}
         <ErrorCarga error={compra.error} alReintentar={() => compra.refetch()} />
       </>
     )
@@ -94,7 +87,6 @@ export function DetalleCompra() {
   if (!c) {
     return (
       <>
-        {volver}
         <EstadoVacio icono={SearchX} titulo="Esta compra no existe" descripcion="Puede que el enlace esté mal escrito." />
       </>
     )
@@ -127,7 +119,6 @@ export function DetalleCompra() {
 
   return (
     <>
-      {volver}
       <EncabezadoPagina
         titulo={`Compra #${c.id}`}
         descripcion={

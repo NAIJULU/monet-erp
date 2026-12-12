@@ -127,7 +127,7 @@ function FormularioGastoEvento({
   const [metodo, setMetodo] = useState<number | null>(null)
   const [fecha, setFecha] = useState(fechaPorDefecto)
   const [errores, setErrores] = useState<Record<string, string>>({})
-  const [revisando, setRevisando] = useState(false)
+  const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
     if (!abierta) return
@@ -153,7 +153,25 @@ function FormularioGastoEvento({
             if (!fecha) e.fecha = 'Elige la fecha.'
             else if (fecha > hoyBogota()) e.fecha = 'La fecha no puede ser futura.'
             setErrores(e)
-            if (!Object.keys(e).length) setRevisando(true)
+            if (Object.keys(e).length) return
+            // Sin diálogo de confirmación: el botón ya dice cuánto se registra y la fecha distinta se avisa encima.
+            setGuardando(true)
+            void encolarGasto(usuarioId, {
+              client_uuid: crypto.randomUUID(),
+              evento_id: eventoId,
+              concepto: concepto.trim(),
+              valor: valor!,
+              categoria_id: categoria,
+              metodo_pago_id: metodo,
+              fecha,
+            })
+              .then(() => {
+                avisarCola()
+                toast.success(navigator.onLine ? 'Gasto registrado; enviando…' : 'Gasto guardado en este dispositivo. Se enviará al volver la señal.')
+                alCambiar(false)
+              })
+              .catch(() => toast.error('No se pudo guardar el gasto en este dispositivo. Intenta de nuevo.'))
+              .finally(() => setGuardando(false))
           }}
         >
           <FieldGroup>
@@ -205,48 +223,20 @@ function FormularioGastoEvento({
               <Input id="ge-fecha" type="date" max={hoyBogota()} value={fecha} onChange={(e) => setFecha(e.target.value)} />
               {errores.fecha && <FieldError>{errores.fecha}</FieldError>}
             </Field>
+            {fecha && fecha !== hoyBogota() && (
+              <p className="text-sm text-muted-foreground">Queda con fecha {formatoFecha(fecha, 'larga')}.</p>
+            )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => alCambiar(false)}>
                 Cancelar
               </Button>
-              <Button type="submit">Revisar</Button>
+              <Button type="submit" disabled={guardando}>
+                {valor && valor > 0 ? `Registrar gasto de ${formatoPesos(valor)}` : 'Registrar gasto'}
+              </Button>
             </div>
           </FieldGroup>
         </form>
       </HojaFormulario>
-      <ConfirmarAccion
-        abierta={revisando}
-        alCambiar={setRevisando}
-        titulo="¿Registrar este gasto?"
-        descripcion={
-          <p className="text-foreground">
-            Gasto (sale dinero) de <strong>{formatoPesos(valor)}</strong> por <strong>{concepto}</strong>, pagado con{' '}
-            {metodos.find((m) => m.id === metodo)?.nombre ?? 'sin método'}
-            {fecha !== hoyBogota() && (
-              <>
-                , con fecha <strong>{formatoFecha(fecha, 'larga')}</strong>
-              </>
-            )}
-            .
-          </p>
-        }
-        textoConfirmar="Guardar gasto"
-        alConfirmar={async () => {
-          await encolarGasto(usuarioId, {
-            client_uuid: crypto.randomUUID(),
-            evento_id: eventoId,
-            concepto: concepto.trim(),
-            valor: valor!,
-            categoria_id: categoria,
-            metodo_pago_id: metodo,
-            fecha,
-          })
-          avisarCola()
-          toast.success(navigator.onLine ? 'Gasto registrado; enviando…' : 'Gasto guardado en este dispositivo. Se enviará al volver la señal.')
-          setRevisando(false)
-          alCambiar(false)
-        }}
-      />
     </>
   )
 }

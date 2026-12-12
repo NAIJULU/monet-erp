@@ -1,9 +1,9 @@
-import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { SelectorCantidades } from '@/components/pedidos/SelectorCantidades'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ import { textoONulo } from '@/lib/texto'
 import { MARCA } from '@/lib/marca'
 
 export function PortalNuevo() {
+  useVolver('/portal', 'Mis pedidos')
   const { data: perfil } = usePerfil()
   const presentaciones = usePresentacionesActivas()
   const reglas = useReglasPrecio()
@@ -48,12 +49,6 @@ export function PortalNuevo() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/portal">
-          <ArrowLeft data-icon="inline-start" />
-          Mis pedidos
-        </Link>
-      </Button>
       <EncabezadoPagina titulo="Nuevo pedido" descripcion="Elige cantidades; verás tu precio acordado antes de enviar." />
       <FieldGroup>
         <Field data-invalid={Boolean(error)}>

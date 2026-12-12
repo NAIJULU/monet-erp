@@ -1,7 +1,8 @@
-import { ArrowLeft, Pencil, Plus, SearchX } from 'lucide-react'
+import { Pencil, Plus, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { DetalleLineas } from '@/components/pedidos/DetalleLineas'
@@ -28,6 +29,7 @@ import { FormularioLineaPedido } from './FormularioLineaPedido'
 import { MARCA } from '@/lib/marca'
 
 export function DetallePedido() {
+  useVolver('/pedidos', 'Pedidos')
   const { pedidoId } = useParams()
   const pedido = usePedido(Number(pedidoId))
   const estados = useEstadosPedido()
@@ -64,12 +66,6 @@ export function DetallePedido() {
   return (
     <>
       <div className="print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-          <Link to="/pedidos">
-            <ArrowLeft data-icon="inline-start" />
-            Pedidos
-          </Link>
-        </Button>
         <EncabezadoPagina
           titulo={`Pedido #${p.id}`}
           descripcion={

@@ -1,9 +1,10 @@
-import { ArrowLeft, LockKeyhole } from 'lucide-react'
+import { LockKeyhole } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { SelectorCantidades } from '@/components/pedidos/SelectorCantidades'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { textoONulo } from '@/lib/texto'
 import { MARCA } from '@/lib/marca'
 
 export function NuevoPedido() {
+  useVolver('/pedidos', 'Pedidos')
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const clientes = useClientes()
@@ -109,12 +111,6 @@ export function NuevoPedido() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/pedidos">
-          <ArrowLeft data-icon="inline-start" />
-          Pedidos
-        </Link>
-      </Button>
       <EncabezadoPagina titulo="Nuevo pedido" />
       <FieldGroup>
         <Field data-invalid={Boolean(errores.cliente)}>

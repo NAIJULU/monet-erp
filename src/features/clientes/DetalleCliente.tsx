@@ -1,8 +1,9 @@
-import { ArrowLeft, ClipboardList, Mail, MapPin, Pencil, Phone, Plus, SearchX, UserRound } from 'lucide-react'
+import { ClipboardList, Mail, MapPin, Pencil, Phone, Plus, SearchX, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { CampoCantidad } from '@/components/CamposNumericos'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +26,7 @@ import { FormularioRegla } from './FormularioRegla'
 import { NotasInternas } from './NotasInternas'
 
 export function DetalleCliente() {
+  useVolver('/clientes', 'Clientes')
   const { clienteId } = useParams()
   const { data: perfil } = usePerfil()
   const admin = esAdmin(perfil)
@@ -50,12 +52,6 @@ export function DetalleCliente() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/clientes">
-          <ArrowLeft data-icon="inline-start" />
-          Clientes
-        </Link>
-      </Button>
       <EncabezadoPagina
         titulo={cliente.nombre}
         descripcion={
