@@ -303,6 +303,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <input type="search" id="buscar-indice" placeholder="Ej.: pedido, merma, feria…" autocomplete="off">
   <ol id="lista-indice">
     <li><a href="#portada">Bienvenida</a></li>
+    <li><a href="#situaciones">¿Qué necesitas hacer?</a></li>
     <li><a href="#antes">Antes de empezar</a></li>
     <li><a href="#primeros-pasos">Primeros pasos</a></li>
     <li><a href="#mapa">Cómo se conectan las funciones</a></li>
@@ -349,16 +350,367 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <p class="entradilla">Una guía en palabras sencillas para manejar tu negocio con la app <a href="https://monet-erp.pages.dev/">monet-erp.pages.dev</a>: recetas y costos, pedidos, inventario, dinero, ferias e informes.</p>
     <div class="tarjetas" style="margin-bottom:0">
       <div class="tarjeta"><h3 style="font-size:1.05rem">¿Primera vez?</h3><p>Lee <a href="#antes">Antes de empezar</a> y sigue <a href="#primeros-pasos">Primeros pasos</a>. Te toma unos 20 minutos.</p></div>
-      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Buscas una tarea?</h3><p>Ve a <a href="#flujos">Flujos de trabajo</a>: «primero haces esto, luego aquello y obtienes este resultado».</p></div>
+      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Te pasó algo y no sabes qué hacer?</h3><p>Ve a <a href="#situaciones">¿Qué necesitas hacer?</a>: busca tu caso («me pagaron», «se dañó algo», «compré insumos») y sigue los pasos.</p></div>
       <div class="tarjeta"><h3 style="font-size:1.05rem">¿Algo no cuadra?</h3><p>Revisa <a href="#errores">Errores frecuentes</a> y <a href="#pendiente">Información que falta</a>.</p></div>
     </div>
     <div class="acciones">
       <a class="boton" href="#primeros-pasos">Empezar por los primeros pasos</a>
-      <a class="boton secundario" href="#tareas">Ver la lista de práctica</a>
+      <a class="boton secundario" href="#situaciones">Ver qué hacer en cada caso</a>
     </div>
     <p class="datos-version">Cómo usar este manual: el índice de la izquierda (en el celular, botón <span class="ui">Contenido</span>) te lleva a cada tema y tiene un buscador. Cada función tiene un video corto con capítulos y preguntas de repaso. Todo se puede recorrer con el teclado: <kbd>Tab</kbd> para avanzar y <kbd>Enter</kbd> para activar.</p>
   </div>
 </section>
+
+<section class="capitulo" id="situaciones" aria-labelledby="t-situaciones">
+  <span class="etiqueta">Empieza aquí · Qué hacer en cada caso</span>
+  <h2 id="t-situaciones">¿Qué necesitas hacer?</h2>
+  <p class="entradilla">Busca lo que te está pasando y ábrelo. Cada caso dice quién lo hace, los pasos cortos, qué vas a obtener y qué hacer si algo sale mal. Si quieres verlo, cada uno lleva a su video.</p>
+  <div class="aviso consejo"><strong>Tres reglas que sirven para todo</strong><ul>
+    <li><b>Siempre revisas antes de guardar.</b> Casi todo termina en <span class="ui">Revisar</span> y luego en el botón de guardar. Si algo se ve mal en el resumen, vuelve atrás y corrígelo.</li>
+    <li><b>La fecha empieza en hoy.</b> Cámbiala solo si estás anotando algo que pasó otro día. Nunca acepta fechas futuras.</li>
+    <li><b>Decimales con coma:</b> 1,5 y no 1.5. Con punto, la app lee 15.</li>
+  </ul></div>
+
+  <h3 id="s-cada-dia">Todos los días</h3>
+
+  <details id="s-pedido"><summary>Un cliente me pidió producto</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Pedidos.</p>
+    <ol class="pasos">
+      <li>Ve a <span class="ui">Pedidos</span> y toca <span class="ui">Nuevo pedido</span>.</li>
+      <li>Elige el cliente y escribe cuántas unidades quiere de cada producto. El precio acordado aparece solo.</li>
+      <li>Si dice «Sin precio acordado», toca <span class="ui">Escribir precio</span> y ponlo.</li>
+      <li>Toca <span class="ui">Revisar pedido</span> y luego <span class="ui">Crear pedido</span>.</li>
+      <li>Toca <span class="ui">Marcar como confirmado</span> y, si quieres, envíale el resumen por <span class="ui">WhatsApp</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> el pedido en la lista, y en el Inicio cuántas unidades te faltan producir.</div>
+    <p><b>Si algo sale mal:</b> si el cliente no está, créalo primero (<a href="#s-cliente-nuevo">Llegó un cliente nuevo</a>). Lo privado escríbelo en <b>Nota interna</b>: la nota de un cambio de estado la ve el cliente.</p>
+    <p><b>Míralo:</b> <a href="#v-pedidos">Video 4 · Crear, entregar y cobrar un pedido</a> · <a href="#flujo-pedido">el pedido de principio a fin</a>.</p>
+  </details>
+
+  <details id="s-pedido-portal"><summary>Me llegó un pedido por el portal</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Pedidos.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Pedidos</span> aparece con la marca «Portal», en estado Recibido.</li>
+      <li>Ábrelo y toca <span class="ui">Marcar como confirmado</span>. Desde ahí sigue igual que cualquier pedido.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> mientras esté Recibido, el cliente todavía lo puede cancelar desde su celular. Si el portal le dice «Precio por confirmar», es porque usas una regla para todos los mayoristas y no una suya.</p>
+    <p><b>Míralo:</b> <a href="#v-portal-mayorista">Video 5 · El portal</a> · <a href="#flujo-portal">pedido que llega por el portal</a>.</p>
+  </details>
+
+  <details id="s-produje"><summary>Hice una tanda de producto</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Producción.</p>
+    <ol class="pasos">
+      <li>Ve a <span class="ui">Inventario</span> y toca <span class="ui">Registrar producción</span>.</li>
+      <li>Elige el producto y escribe cuántas unidades salieron.</li>
+      <li>Lee «Qué pasa con el inventario»: te dice qué ingredientes se descuentan y cuáles no.</li>
+      <li>Si te pregunta quién hizo la hechura y la envoltura, responde «La dueña» u «Otra persona».</li>
+      <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Registrar producción</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> sube lo que hay del producto y bajan sus ingredientes.</div>
+    <p><b>Si algo sale mal:</b> si un ingrediente no se descontó, a la receta le falta un dato; la vista previa dice cuál. Si fue «Otra persona», toca <span class="ui">Registrar pago</span> cuando aparezca, para anotar lo que le pagaste. Una producción no se anula: se corrige con conteos (<a href="#s-no-cuadra-inventario">Lo que hay no coincide</a>).</p>
+    <p><b>Míralo:</b> <a href="#v-inventario-produccion">Video 6 · Producción, entradas, mermas y conteos</a> · <a href="#flujo-produccion">producción con procesos delegados</a>.</p>
+  </details>
+
+  <details id="s-entregue"><summary>Entregué un pedido</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Pedidos.</p>
+    <ol class="pasos">
+      <li>Abre el pedido en <span class="ui">Pedidos</span>.</li>
+      <li>Toca el botón principal hasta <span class="ui">Marcar como entregado</span>. Si quieres saltar pasos, usa <span class="ui">Cambiar estado</span>.</li>
+      <li>Si lo entregaste otro día, cambia <b>Fecha del cambio</b> antes de guardar.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> el producto sale del inventario y el pedido cuenta como venta.</div>
+    <p><b>Si algo sale mal:</b> pon los precios que falten <b>antes</b> de entregar; un pedido entregado ya no deja cambiarlos. Entregar no cobra: el pago es otro paso (<a href="#s-me-pagaron">Me pagaron un pedido</a>).</p>
+    <p><b>Míralo:</b> <a href="#v-pedidos">Video 4</a>.</p>
+  </details>
+
+  <details id="s-me-pagaron"><summary>Me pagaron un pedido</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Ingresos y gastos.</p>
+    <ol class="pasos">
+      <li>Abre el pedido. En la tarjeta <b>Pagos</b> toca <span class="ui">Pago</span>.</li>
+      <li>El ingreso se abre lleno, con lo que falta por pagar. Elige cómo te pagaron (efectivo, Nequi, transferencia…).</li>
+      <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> el pedido dice «Pagado» y la plata entra a la caja (si fue efectivo) o al banco.</div>
+    <p><b>Si algo sale mal:</b> si pagó solo una parte, cambia el valor; el resto queda como «Saldo».</p>
+    <p><b>Míralo:</b> <a href="#v-pedidos">Video 4</a>.</p>
+  </details>
+
+  <details id="s-gasto"><summary>Pagué un servicio o un gasto pequeño</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Ingresos y gastos.</p>
+    <ol class="pasos">
+      <li>Ve a <span class="ui">Finanzas</span> y toca <span class="ui">Gasto</span>.</li>
+      <li>Escribe el valor y el concepto (por ejemplo «Recibo de la energía»).</li>
+      <li>Elige la categoría y cómo pagaste.</li>
+      <li>Toca <span class="ui">Adjuntar comprobante</span> y toma la foto del recibo.</li>
+      <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar y subir comprobante</span>.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> si lo que compraste son ingredientes o empaques, no va aquí: regístralo en <a href="#s-compre-insumos">Compré ingredientes o empaques</a>, para que entre al inventario. Un gasto no se puede volver ingreso: la administración lo elimina y se crea de nuevo.</p>
+    <p><b>Míralo:</b> <a href="#v-finanzas">Video 7 · Ingresos, gastos y comprobantes</a>.</p>
+  </details>
+
+  <details id="s-otro-ingreso"><summary>Entró plata que no es de un pedido ni de una feria</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Ingresos y gastos.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Finanzas</span> toca <span class="ui">Ingreso</span>.</li>
+      <li>Escribe valor y concepto, elige la categoría y cómo te pagaron.</li>
+      <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span>.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> si fue una venta a un cliente mayorista, mejor hazla como pedido: así descuenta el inventario y sale en los informes por cliente.</p>
+  </details>
+
+  <h3 id="s-compras">Compras y proveedores</h3>
+
+  <details id="s-compre-insumos"><summary>Compré ingredientes o empaques</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Compras.</p>
+    <ol class="pasos">
+      <li>Ve a <span class="ui">Compras</span> (en el celular, dentro de <span class="ui">Más</span>) y toca <span class="ui">Registrar compra</span>.</li>
+      <li><b>Paso 1, Proveedor y soporte:</b> elige el proveedor (o créalo), revisa la fecha y adjunta la foto de la factura o el recibo. Toca <span class="ui">Siguiente</span>.</li>
+      <li><b>Paso 2, Lo comprado:</b> por cada cosa elige el insumo, la cantidad, la unidad y lo que pagaste con IVA. Toca <span class="ui">Siguiente</span>.</li>
+      <li><b>Paso 3, El pago:</b> responde <b>¿Ya la pagaste?</b> (<span class="ui">Sí, toda</span>, <span class="ui">Una parte</span> o <span class="ui">Todavía no</span>) y con qué.</li>
+      <li>Toca <span class="ui">Revisar</span>, lee el resumen y toca <span class="ui">Guardar compra</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> lo comprado entra al inventario, el costo de las recetas se actualiza y la caja o el banco bajan por lo que pagaste.</div>
+    <p><b>Si algo sale mal:</b> si falta un dato, la app te dice cuál y te lleva a ese paso. Con <span class="ui">Atrás</span> vuelves sin perder lo escrito. Si ya la guardaste mal, mira <a href="#s-error-compra">Me equivoqué en una compra</a>.</p>
+    <p><b>Míralo:</b> <a href="#compras">Compras</a> · <a href="#flujo-compra">compraste insumos</a>.</p>
+  </details>
+
+  <details id="s-factura-correo"><summary>El proveedor me mandó la factura electrónica</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Compras.</p>
+    <ol class="pasos">
+      <li>Si las facturas llegan solas, en el Inicio sale «N facturas por confirmar». Toca <span class="ui">Revisarlas</span>.</li>
+      <li>Si no, descarga del correo el <b>XML</b> o el <b>ZIP</b> y en Compras toca <span class="ui">Cargar factura</span>.</li>
+      <li>La primera vez, responde en cada renglón qué es y cuánto trae cada unidad.</li>
+      <li>Responde <b>¿Ya la pagaste?</b>, toca <span class="ui">Revisar</span> y <span class="ui">Guardar compra y factura</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la compra con los valores exactos de la factura. La próxima de ese proveedor llega respondida.</div>
+    <p><b>Si algo sale mal:</b> si la app no puede leer el archivo, registra la compra a mano y adjunta la foto o el PDF. Si es de un proveedor nuevo, confirma que sea real antes de guardarla.</p>
+    <p><b>Míralo:</b> <a href="#cargar-factura">Carga la factura del proveedor</a> · <a href="#facturas-por-correo">Facturas que llegan por correo</a>.</p>
+  </details>
+
+  <details id="s-pagar-proveedor"><summary>Le voy a pagar a un proveedor lo que le debo</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Compras.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Compras</span> mira <b>«Le debes a…»</b> o el filtro <span class="ui">Por pagar</span>.</li>
+      <li>Abre la compra y toca <span class="ui">Registrar pago</span>: cuánto y con qué.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> baja lo que le debes y el pago aparece en Finanzas como «Pago de compra».</div>
+    <p><b>Si algo sale mal:</b> puedes pagar por partes; la app no deja pagar más de lo que se debe. Un pago mal registrado se anula desde la misma compra.</p>
+  </details>
+
+  <details id="s-equipo"><summary>Compré un equipo (congelador, batidora, vitrina)</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Compras.</p>
+    <ol class="pasos">
+      <li>Regístralo como una compra. En el paso 2 toca <span class="ui">Agregar un equipo</span> en lugar de un ingrediente.</li>
+    </ol>
+    <p><b>Míralo:</b> <a href="#equipos">Equipos</a>.</p>
+  </details>
+
+  <h3 id="s-inventario">Lo que hay en la nevera y la bodega</h3>
+
+  <details id="s-merma"><summary>Se dañó, se derritió o se venció algo</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Inventario.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Inventario</span> toca <span class="ui">Merma</span>.</li>
+      <li>Elige qué se perdió y cuánto.</li>
+      <li>Elige el motivo y responde si fue algo normal o un accidente.</li>
+      <li>Toca <span class="ui">Revisar</span> y guarda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> el inventario baja y queda anotado por qué.</div>
+    <p><b>Míralo:</b> <a href="#v-inventario-produccion">Video 6</a>.</p>
+  </details>
+
+  <details id="s-no-cuadra-inventario"><summary>Lo que hay no coincide con lo que dice la app</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Inventario.</p>
+    <ol class="pasos">
+      <li>Cuenta lo que de verdad hay.</li>
+      <li>En <span class="ui">Inventario</span> toca <span class="ui">Ajustar por conteo</span> y escribe lo que contaste. Para muchas cosas a la vez, usa <span class="ui">Contar todo</span>.</li>
+      <li>Toca <span class="ui">Revisar</span> y guarda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la app queda con lo que contaste y guarda solo la diferencia.</div>
+    <p><b>Si algo sale mal:</b> los movimientos no se editan ni se borran; un error se corrige siempre con otro conteo o una merma. Si algo quedó en negativo, casi siempre falta anotar una compra o una producción.</p>
+    <p><b>Míralo:</b> <a href="#contar-todo">Contar todo el inventario</a>.</p>
+  </details>
+
+  <h3 id="s-plata">La plata</h3>
+
+  <details id="s-consignar"><summary>Llevé efectivo al banco</summary>
+    <p><b>Quién:</b> administración, u operador con permiso Ingresos y gastos.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Finanzas</span> abre <span class="ui">Caja y bancos</span> y toca <span class="ui">Consignar</span>.</li>
+      <li>Escribe el valor, revisa la fecha y toma la foto del recibo.</li>
+      <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la caja baja y el banco sube.</div>
+    <p><b>Si algo sale mal:</b> si la app dice que en la caja hay menos de lo que consignas, falta anotar algún ingreso. Una consignación mal hecha la anula la administración.</p>
+    <p><b>Míralo:</b> <a href="#consignar">Consignar</a>.</p>
+  </details>
+
+  <details id="s-cuanta-plata"><summary>Quiero saber cuánta plata hay y dónde</summary>
+    <ol class="pasos">
+      <li>En <span class="ui">Finanzas</span> abre <span class="ui">Caja y bancos</span>. Cada caja y cada banco muestra lo que debería haber.</li>
+      <li>Para ver cómo va el mes, mira el Inicio (ventas, gastos y margen) o <span class="ui">Informes</span>.</li>
+    </ol>
+    <p><b>Míralo:</b> <a href="#caja-y-bancos">Caja y bancos</a> · <a href="#v-informes">Video 9 · Inicio con datos e informes</a>.</p>
+  </details>
+
+  <details id="s-contar-caja"><summary>El efectivo no cuadra</summary>
+    <ol class="pasos">
+      <li>Antes de contar, anota los ingresos o gastos en efectivo que se te hayan pasado.</li>
+      <li>En <span class="ui">Caja y bancos</span> toca <span class="ui">Contar la caja</span>.</li>
+      <li>Cuenta billetes y monedas, escribe el total (con la plata para vueltas) y toca <span class="ui">Revisar</span> y <span class="ui">Guardar conteo</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la diferencia queda anotada como sobrante o faltante y la caja queda en lo que contaste.</div>
+    <p><b>Míralo:</b> <a href="#contar-caja">Contar la caja</a>.</p>
+  </details>
+
+  <h3 id="s-ferias">Ferias</h3>
+
+  <details id="s-feria"><summary>Mañana tengo feria</summary>
+    <p><b>Quién:</b> la administración crea el evento; vende quien tenga permiso Ferias.</p>
+    <ol class="pasos">
+      <li><b>La noche antes, con internet:</b> en <span class="ui">Ferias</span> toca <span class="ui">Nuevo evento</span>, revisa los precios y toca <span class="ui">Iniciar evento</span>.</li>
+      <li>En cada celular que va a vender, abre el evento hasta que diga «Listo sin conexión».</li>
+      <li><b>En la feria:</b> toca cada producto que te compran, elige cómo pagaron y toca <span class="ui">Cobrar</span>.</li>
+      <li>El hielo o el transporte van en la pestaña <span class="ui">Gastos</span> del evento.</li>
+      <li><b>Al terminar:</b> mira el <span class="ui">Cuadre</span>, cuenta el efectivo y toca <span class="ui">Cerrar evento</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> las ventas en Finanzas, el producto descontado y si la caja cuadró.</div>
+    <p><b>Si algo sale mal:</b> no cambies los precios durante la feria. Si te equivocaste en una venta que aún no se envía, toca <span class="ui">Deshacer esta venta</span>.</p>
+    <p><b>Míralo:</b> <a href="#v-ferias">Video 8 · Vender en una feria, con y sin señal</a> · <a href="#flujo-feria">un día de feria</a>.</p>
+  </details>
+
+  <details id="s-sin-senal"><summary>En la feria no hay señal</summary>
+    <ol class="pasos">
+      <li>Sigue vendiendo igual. Cada venta queda «Pendiente de sincronizar» en ese celular.</li>
+      <li>Cuando vuelva la señal, espera a que arriba diga «Guardado».</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> <b>no borres los datos del navegador ni desinstales la app</b> mientras haya pendientes: esas ventas solo están en ese celular. Si una dice «Falló», lee el motivo y toca <span class="ui">Reintentar</span> o <span class="ui">Descartar</span>.</p>
+    <p><b>Míralo:</b> <a href="#v-ferias">Video 8</a>.</p>
+  </details>
+
+  <h3 id="s-catalogo">Clientes, productos y precios</h3>
+
+  <details id="s-cliente-nuevo"><summary>Llegó un cliente nuevo</summary>
+    <p><b>Quién:</b> administración.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Clientes y precios</span> toca <span class="ui">Nuevo cliente</span>, escribe el nombre y sus datos, y toca <span class="ui">Crear cliente</span>.</li>
+      <li>En <b>Precios</b> toca <span class="ui">Regla</span> y pon su precio por unidad (y desde cuántas unidades, si aplica). Guarda.</li>
+      <li>Si va a pedir desde su celular, invítalo como cliente mayorista (<a href="#s-alguien-entra">Alguien nuevo va a usar la app</a>).</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> su precio aparece solo en cada pedido. Pruébalo con <span class="ui">¿Cuánto pagaría?</span> en su ficha.</div>
+    <p><b>Míralo:</b> <a href="#v-clientes-precios">Video 3 · Clientes, precios y notas internas</a>.</p>
+  </details>
+
+  <details id="s-precio-cambio"><summary>Acordé otro precio con un cliente</summary>
+    <ol class="pasos">
+      <li>Abre su ficha en <span class="ui">Clientes y precios</span>.</li>
+      <li>Marca la regla vieja como <b>Inactiva</b> y crea la nueva, o edita la que ya tiene.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> los pedidos ya hechos no cambian. Si dos tramos se cruzan, la app te avisa al guardar.</p>
+  </details>
+
+  <details id="s-producto-nuevo"><summary>Voy a vender un producto nuevo</summary>
+    <p><b>Quién:</b> administración.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Productos y recetas</span> toca <span class="ui">Nuevo producto</span>, escribe nombre y presentación, y toca <span class="ui">Crear producto</span>.</li>
+      <li>Toca <span class="ui">Rendimiento</span>: cuántas unidades salen de una tanda.</li>
+      <li>Toca <span class="ui">Agregar insumo</span> por cada ingrediente, empaque o proceso, con su cantidad por tanda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> cuando la receta está completa, ves cuánto te cuesta cada unidad y cuánto te queda al venderla.</div>
+    <p><b>Míralo:</b> <a href="#v-productos-recetas">Video 2 · Recetas, costos e insumos</a>.</p>
+  </details>
+
+  <details id="s-subio-insumo"><summary>Me subió el precio de un ingrediente</summary>
+    <p>No tienes que hacer nada aparte: registra la compra con el precio nuevo (<a href="#s-compre-insumos">Compré ingredientes o empaques</a>). El costo del insumo pasa a ser el de esa compra y las recetas se recalculan solas. Si el producto empieza a venderse por debajo de lo que cuesta, la app lo avisa en el producto.</p>
+    <p><b>Míralo:</b> <a href="#costo-real">Costo de receta y costo real</a>.</p>
+  </details>
+
+  <h3 id="s-equipo-personas">El equipo</h3>
+
+  <details id="s-alguien-entra"><summary>Alguien nuevo va a usar la app</summary>
+    <p><b>Quién:</b> administración.</p>
+    <ol class="pasos">
+      <li>En <span class="ui">Ajustes</span> › <span class="ui">Usuarios</span> toca <span class="ui">Invitar usuario</span>.</li>
+      <li>Escribe correo y nombre y elige el rol. A un operador márcale solo los permisos que necesita.</li>
+      <li>Toca <span class="ui">Enviar invitación</span>. La persona crea su contraseña desde el correo.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> si no le llegó el correo, toca su nombre y <span class="ui">Reenviar acceso</span>.</p>
+    <p><b>Míralo:</b> <a href="#v-ajustes">Video 10 · Usuarios, permisos y configuración</a> · <a href="#flujo-equipo">sumar a alguien al equipo</a>.</p>
+  </details>
+
+  <details id="s-alguien-sale"><summary>Alguien dejó de trabajar conmigo</summary>
+    <ol class="pasos">
+      <li>En <span class="ui">Ajustes</span> › <span class="ui">Usuarios</span> toca su nombre.</li>
+      <li>Apaga <b>Cuenta activa</b> y guarda.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> pierde el acceso al instante. Lo que registró se conserva.</div>
+  </details>
+
+  <details id="s-contrasena"><summary>Olvidé mi contraseña</summary>
+    <ol class="pasos">
+      <li>En la pantalla de entrada toca <span class="ui">¿La olvidaste?</span>.</li>
+      <li>Escribe tu correo y toca <span class="ui">Enviar enlace</span>.</li>
+      <li>Abre el correo (mira también en spam) y crea una contraseña nueva.</li>
+    </ol>
+    <p><b>Míralo:</b> <a href="#recuperar">¿Olvidaste la contraseña?</a>.</p>
+  </details>
+
+  <h3 id="s-fin-de-mes">Fin de mes</h3>
+
+  <details id="s-cerrar-mes"><summary>Se acabó el mes</summary>
+    <p><b>Quién:</b> administración, o quien tenga el permiso Contabilidad.</p>
+    <ol class="pasos">
+      <li>Cuenta lo principal del inventario y ajusta lo que no coincida.</li>
+      <li>Marca como entregados los pedidos que ya entregaste y anota los pagos que falten.</li>
+      <li>Adjunta los comprobantes que falten en Finanzas y exporta a Excel.</li>
+      <li>Cierra las ferias que ya terminaron y haz la conciliación del banco.</li>
+      <li>Cuando quien lleva la contabilidad lo haya revisado, en <span class="ui">Contabilidad</span> › <span class="ui">Cierre</span> toca <span class="ui">Revisar y cerrar</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> los números del mes completos y el mes cerrado.</div>
+    <p><b>Si algo sale mal:</b> con el mes cerrado nadie puede cambiar nada con esa fecha. Si hace falta, la administración lo reabre.</p>
+    <p><b>Míralo:</b> <a href="#flujo-cierre">Cierre de mes paso a paso</a> · <a href="#cierre">Cierre</a>.</p>
+  </details>
+
+  <h3 id="s-errores">Me equivoqué</h3>
+
+  <details id="s-error-pedido"><summary>Marqué entregado el pedido equivocado, o tiene un error</summary>
+    <ol class="pasos">
+      <li>Abre el pedido y toca <span class="ui">Cambiar estado</span>.</li>
+      <li>Pásalo a un estado abierto (por ejemplo, Listo). El producto vuelve al inventario.</li>
+      <li>Corrige lo que haga falta y vuelve a entregarlo.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> los pedidos no se borran ni cambian de cliente. Si el cliente era otro, cancela el pedido (pide un motivo) y crea uno nuevo.</p>
+  </details>
+
+  <details id="s-error-compra"><summary>Me equivoqué en una compra</summary>
+    <p><b>Quién:</b> administración, o quien lleva la contabilidad.</p>
+    <ol class="pasos">
+      <li>Abre la compra y toca <span class="ui">Anular compra</span>. Escribe el motivo.</li>
+      <li>Regístrala de nuevo, bien. En otra compra puedes usar <span class="ui">Usar como base de una compra nueva</span> para no escribir todo otra vez.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> lo comprado sale del inventario y lo pagado vuelve a la caja o al banco.</div>
+    <p><b>Si algo sale mal:</b> no se puede anular nada de un mes cerrado. Un operador no anula: pídeselo a la administración.</p>
+  </details>
+
+  <details id="s-error-gasto"><summary>Me equivoqué en un ingreso o un gasto</summary>
+    <ol class="pasos">
+      <li>En <span class="ui">Finanzas</span> toca el registro y edítalo.</li>
+      <li>Si lo anotaste como gasto y era ingreso (o al revés), la administración lo elimina y se crea de nuevo.</li>
+    </ol>
+  </details>
+
+  <details id="s-dias-anteriores"><summary>Se me olvidó anotar cosas de días anteriores</summary>
+    <ol class="pasos">
+      <li>Regístralas como siempre, pero antes de guardar cambia la <b>Fecha</b> al día en que pasaron.</li>
+      <li>En un pedido, cambia también <b>Fecha del cambio</b> al entregarlo.</li>
+    </ol>
+    <p><b>Si algo sale mal:</b> los pedidos usan los precios de hoy; si en esa época era otro, toca <span class="ui">Cambiar precio</span>.</p>
+    <p><b>Míralo:</b> <a href="#flujo-anteriores">Cargar información de días anteriores</a>.</p>
+  </details>
+
+  <p>¿No encuentras tu caso? Busca en el índice o mira <a href="#errores">Errores frecuentes</a>.</p>
+</section>
+
 
 <section class="capitulo" id="antes" aria-labelledby="t-antes">
   <span class="etiqueta">Orientación</span>
@@ -969,16 +1321,15 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   </div>
 
   <h3>Cómo empezar: registra una compra</h3>
+  <p>El formulario tiene <b>tres pasos</b>. Arriba ves en cuál vas; con <span class="ui">Atrás</span> vuelves sin perder lo escrito.</p>
   <ol class="pasos">
-    <li>Toca <span class="ui">Registrar compra</span>. En <b>¿A quién le compraste?</b> busca el proveedor; si no existe, escribe el nombre y toca <span class="ui">Crear «nombre»</span> (mira <a href="#proveedor-datos">Los datos del proveedor</a>).</li>
-    <li>Revisa la <b>Fecha</b> y, si tienes el papel, elige el tipo de soporte (factura electrónica, documento soporte, cuenta de cobro, tiquete u otro) y su número.</li>
-    <li>En <b>¿Qué compraste?</b> agrega cada cosa: elige el insumo, la <b>Cantidad</b>, la <b>Unidad</b> y el <b>Valor pagado (con IVA)</b>. La app te dice «Sale a $X por kg» y cuánto costó la última vez. Si el insumo no existe, créalo ahí mismo.</li>
-    <li>Si fue algo que no va al inventario (un domicilio, por ejemplo), agrégalo como <b>gasto</b> con su categoría y valor. Si fue un <b>equipo</b> (congelador, batidora, vitrina), usa <span class="ui">Agregar un equipo</span>.</li>
-    <li>Si la factura trae el IVA aparte, escríbelo en <b>IVA de la factura (opcional)</b>. Ya está incluido en los valores: no se suma al total.</li>
-    <li>Adjunta la foto o el PDF del soporte.</li>
-    <li>En <b>¿Ya la pagaste?</b> elige <span class="ui">Sí, toda</span>, <span class="ui">Una parte</span> o <span class="ui">Todavía no</span>, y con qué pagaste. Si la app dice <b>«Descuéntale $X de retención. Págale $Y.»</b>, responde si se la descontaste (mira <a href="#retencion">Retención</a>).</li>
+    <li>Toca <span class="ui">Registrar compra</span>.</li>
+    <li><b>Paso 1, Proveedor y soporte.</b> En <b>¿A quién le compraste?</b> busca el proveedor; si no existe, escribe el nombre y toca <span class="ui">Crear «nombre»</span> (mira <a href="#proveedor-datos">Los datos del proveedor</a>). Revisa la <b>Fecha</b>, elige en <b>¿Qué te dieron?</b> el tipo de soporte (factura electrónica, documento soporte, cuenta de cobro, tiquete u otro) con su número, y adjunta la foto o el PDF. Toca <span class="ui">Siguiente</span>.</li>
+    <li><b>Paso 2, Lo comprado.</b> En <b>¿Qué compraste?</b> agrega cada cosa: el insumo, la <b>Cantidad</b>, la <b>Unidad</b> y el <b>Valor pagado (con IVA)</b>. La app te dice «Sale a $X por kg» y cuánto costó la última vez. Si el insumo no existe, créalo ahí mismo. Lo que no va al inventario (un domicilio, por ejemplo) va con <span class="ui">Agregar otro gasto de la misma factura</span>, y un congelador o una batidora con <span class="ui">Agregar un equipo</span>. Si la factura trae el IVA aparte, escríbelo en <b>IVA de la factura (opcional)</b>: ya está incluido en los valores y no se suma al total. Toca <span class="ui">Siguiente</span>.</li>
+    <li><b>Paso 3, El pago.</b> En <b>¿Ya la pagaste?</b> elige <span class="ui">Sí, toda</span>, <span class="ui">Una parte</span> o <span class="ui">Todavía no</span>, y con qué pagaste. Si la app dice <b>«Descuéntale $X de retención. Págale $Y.»</b>, responde si se la descontaste (mira <a href="#retencion">Retención</a>).</li>
     <li>Toca <span class="ui">Revisar</span>, lee el resumen y toca <span class="ui">Guardar compra</span>.</li>
   </ol>
+  <div class="aviso nota"><strong>Si falta algo</strong><p>Al tocar <span class="ui">Siguiente</span> o <span class="ui">Revisar</span>, la app te dice qué falta (por ejemplo «Ítem 1: Elige qué compraste.») y te lleva al paso donde está.</p></div>
   <div class="resultado"><b>Resultado:</b> suben las existencias de lo comprado, baja la caja o el banco por lo que pagaste y, si quedó algo pendiente, aparece en «Por pagar».</div>
   <div class="capturas">
     <figure><a href="media/img/confirmar-compra.webp"><img src="media/img/confirmar-compra.webp" width="390" height="794" loading="lazy" alt="Confirmación ¿Registrar esta compra? con proveedor Lácteos del Valle, fecha, lo comprado (arequipe y vasos), total de 110.000 pesos, pago en efectivo y el soporte adjunto, con el botón Guardar y subir soporte."></a><figcaption>Siempre revisas antes de guardar. Datos de ejemplo.</figcaption></figure>
@@ -1704,9 +2055,9 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <p><b>Ejemplo:</b> compras 5 kg de arequipe por $90.000 en efectivo.</p>
     <div class="ruta" aria-label="Funciones que usas"><span>Compras</span></div>
     <ol class="pasos">
-      <li>En <a href="#compras">Compras</a> toca <span class="ui">Registrar compra</span> y elige (o crea) el proveedor.</li>
-      <li>En «¿Qué compraste?» agrega: Arequipe, 5, kilogramos, $90.000. La app muestra «Sale a $18.000 por kg».</li>
-      <li>Adjunta la foto de la factura y en «¿Ya la pagaste?» elige <span class="ui">Sí, toda</span> y Efectivo.</li>
+      <li>En <a href="#compras">Compras</a> toca <span class="ui">Registrar compra</span>. En el paso 1 elige (o crea) el proveedor, adjunta la foto de la factura y toca <span class="ui">Siguiente</span>.</li>
+      <li>En el paso 2, «¿Qué compraste?», agrega: Arequipe, 5, kilogramos, $90.000. La app muestra «Sale a $18.000 por kg». Toca <span class="ui">Siguiente</span>.</li>
+      <li>En el paso 3, «¿Ya la pagaste?», elige <span class="ui">Sí, toda</span> y Efectivo.</li>
       <li>Toca <span class="ui">Revisar</span> y luego <span class="ui">Guardar y subir soporte</span>.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> la caja y la existencia cuadradas en un solo registro, con el soporte guardado. Si no la pagaste, queda en «Por pagar» hasta que registres el pago desde la compra.</div>
@@ -2296,6 +2647,14 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && indice.classList.contains('abierto')) menu(false) })
   enlaces.forEach(function (a) { a.addEventListener('click', function () { if (indice.classList.contains('abierto')) { indice.classList.remove('abierto'); velo.hidden = true; abrir.setAttribute('aria-expanded', 'false') } }) })
   document.querySelector('.subir').addEventListener('click', function () { window.scrollTo(0, 0); document.getElementById('contenido').focus() })
+
+  // Los casos de «¿Qué necesitas hacer?» se abren solos cuando un enlace lleva a ellos.
+  function abrirCaso() {
+    var id = decodeURIComponent(location.hash.slice(1)), el = id && document.getElementById(id)
+    var d = el && el.closest && el.closest('details')
+    if (d && !d.open) { d.open = true; el.scrollIntoView() }
+  }
+  window.addEventListener('hashchange', abrirCaso); abrirCaso()
 
   // Tablas: en pantallas pequeñas cada fila se muestra como tarjeta con sus etiquetas.
   document.querySelectorAll('.tabla').forEach(function (cont) {
