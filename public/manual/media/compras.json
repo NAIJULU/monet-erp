@@ -1,0 +1,95 @@
+{
+  "id": "compras",
+  "duracion": 63.78,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Dónde están las compras"
+    },
+    {
+      "t": 2.51,
+      "titulo": "Paso 1: proveedor y soporte"
+    },
+    {
+      "t": 22.71,
+      "titulo": "Paso 2: lo comprado"
+    },
+    {
+      "t": 38.36,
+      "titulo": "Paso 3: el pago"
+    },
+    {
+      "t": 48.16,
+      "titulo": "Lo que le debes a cada proveedor"
+    },
+    {
+      "t": 51.84,
+      "titulo": "Pagarle después"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 36,
+      "clave": "pregunta-sale-a"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "En Compras anotas lo que le compras a un proveedor. En el celular está dentro de «Más»",
+      "paso": "Compras"
+    },
+    {
+      "t": 4.66,
+      "texto": "La compra tiene tres pasos. Arriba ves en cuál vas",
+      "paso": "Paso 1 · Proveedor"
+    },
+    {
+      "t": 7.1,
+      "texto": "Busca el proveedor. Si no existe, lo creas ahí mismo",
+      "paso": "Paso 1 · Proveedor"
+    },
+    {
+      "t": 16.67,
+      "texto": "Escribe el número de la factura y adjunta su foto",
+      "paso": "Paso 1 · Soporte"
+    },
+    {
+      "t": 22.71,
+      "texto": "Por cada cosa: qué es, cuánto y lo que pagaste con IVA",
+      "paso": "Paso 2 · Lo comprado"
+    },
+    {
+      "t": 33.15,
+      "texto": "La app te dice a cómo te salió cada kilo",
+      "paso": "Paso 2 · Lo comprado"
+    },
+    {
+      "t": 38.36,
+      "texto": "¿Ya la pagaste? Si todavía no, queda por pagar",
+      "paso": "Paso 3 · Pago"
+    },
+    {
+      "t": 43.15,
+      "texto": "Lee el resumen antes de guardar",
+      "paso": "Revisar"
+    },
+    {
+      "t": 49.09,
+      "texto": "«Le debes a…» suma lo pendiente con cada proveedor",
+      "paso": "Por pagar"
+    },
+    {
+      "t": 54.29,
+      "texto": "Cuando le pagues, abre la compra y toca «Registrar pago»",
+      "paso": "Pago al proveedor"
+    },
+    {
+      "t": 60.67,
+      "texto": "Listo: la compra queda pagada y el pago sale en Ingresos y gastos",
+      "paso": "Pago al proveedor"
+    }
+  ]
+}
