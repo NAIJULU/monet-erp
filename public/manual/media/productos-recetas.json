@@ -1,6 +1,6 @@
 {
   "id": "productos-recetas",
-  "duracion": 63.99,
+  "duracion": 63.64,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -9,29 +9,29 @@
       "titulo": "Tu catálogo"
     },
     {
-      "t": 4.56,
+      "t": 4.57,
       "titulo": "Abrir la receta"
     },
     {
-      "t": 12.54,
+      "t": 12.52,
       "titulo": "Confirmar los valores"
     },
     {
-      "t": 26.84,
+      "t": 26.79,
       "titulo": "Si tú haces los procesos"
     },
     {
-      "t": 32.46,
+      "t": 32.35,
       "titulo": "Rendimiento y cantidades"
     },
     {
-      "t": 46.53,
+      "t": 46.26,
       "titulo": "Insumos"
     }
   ],
   "marcas": [
     {
-      "t": 23.7,
+      "t": 23.65,
       "clave": "pregunta-costo"
     }
   ],
@@ -42,47 +42,47 @@
       "paso": "Productos y recetas"
     },
     {
-      "t": 7.03,
+      "t": 7.01,
       "texto": "Hay valores anotados, pero no se sabe si son por helado o por tanda",
       "paso": "Receta del Envuelto"
     },
     {
-      "t": 12.54,
+      "t": 12.52,
       "texto": "«Confirmar valores» te deja decir qué representan",
       "paso": "Receta del Envuelto"
     },
     {
-      "t": 15.01,
+      "t": 14.96,
       "texto": "Antes de guardar ves cómo quedaría el costo",
       "paso": "Vista previa"
     },
     {
-      "t": 23.7,
+      "t": 23.65,
       "texto": "Ahora tiene «Costo completo» y se calcula el margen",
       "paso": "Costo y margen"
     },
     {
-      "t": 26.84,
+      "t": 26.79,
       "texto": "Si la dueña hace cucuruchos y envoltura, el costo en efectivo baja",
       "paso": "Costo y margen"
     },
     {
-      "t": 32.46,
+      "t": 32.35,
       "texto": "Rendimiento: cuántas unidades salen de una tanda",
       "paso": "Receta"
     },
     {
-      "t": 37.94,
+      "t": 37.77,
       "texto": "Cantidad por tanda: así la producción descuenta el ingrediente",
       "paso": "Receta"
     },
     {
-      "t": 46.53,
+      "t": 46.26,
       "texto": "En «Insumos» defines la unidad en que se inventaría cada uno",
       "paso": "Insumos"
     },
     {
-      "t": 58.25,
+      "t": 57.93,
       "texto": "El costo de compra es opcional (aquí lo dejamos vacío)",
       "paso": "Insumos"
     }

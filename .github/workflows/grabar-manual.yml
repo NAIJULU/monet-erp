@@ -1,0 +1,94 @@
+# Graba los videos del manual (public/manual/media) con la app compilada y el
+# Supabase simulado (datos de ejemplo). Se lanza a mano desde Actions sobre una
+# rama que no sea main, y deja los videos en un commit de esa misma rama.
+# También corre solo al subir cambios del guion a una rama manual/…; para grabar
+# solo algunos, el mensaje del commit puede decir: [grabar: compras caja]
+name: Grabar videos del manual
+
+on:
+  push:
+    branches: ['manual/**']
+    paths: ['scripts/manual/**', 'scripts/supabase-simulado.mjs', '.github/workflows/grabar-manual.yml']
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: 'Videos a grabar, separados por espacio (vacío = todos)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grabar-manual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  grabar:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Playwright, Chromium y ffmpeg
+        run: |
+          npm install -g playwright@1.66.0
+          npx --yes playwright@1.66.0 install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Compilar la app de prueba
+        run: npx vite build --outDir dist-prueba --emptyOutDir
+        env:
+          VITE_SUPABASE_URL: https://monet-prueba.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_prueba
+
+      - name: Elegir los videos
+        env:
+          ENTRADA: ${{ inputs.videos }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+        run: |
+          VIDEOS="$ENTRADA"
+          if [ -z "$VIDEOS" ]; then
+            VIDEOS="$(printf '%s' "$MENSAJE" | sed -n 's/.*\[grabar: *\([a-z0-9 -]*\)\].*/\1/p' | head -n1)"
+          fi
+          echo "VIDEOS=$VIDEOS" >> "$GITHUB_ENV"
+          echo "Videos: ${VIDEOS:-todos}"
+
+      - name: Grabar
+        run: |
+          # shellcheck disable=SC2086
+          NODE_PATH="$(npm root -g)" node scripts/manual/grabar.mjs $VIDEOS
+
+      - name: Armar el manual
+        if: ${{ !cancelled() }}
+        run: node scripts/manual/armar.mjs
+
+      - name: Guardar los videos en la rama
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add public/manual
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "Manual: videos grabados (${VIDEOS:-todos})"
+          git push
+
+      - name: Subir capturas si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grabacion-fallida
+          path: |
+            /tmp/grabacion-fallas
+          if-no-files-found: ignore
+          retention-days: 3

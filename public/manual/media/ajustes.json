@@ -1,6 +1,6 @@
 {
   "id": "ajustes",
-  "duracion": 45.43,
+  "duracion": 45.04,
   "ancho": 1600,
   "alto": 1000,
   "capitulos": [
@@ -9,29 +9,29 @@
       "titulo": "Las cuentas de tu equipo"
     },
     {
-      "t": 2.72,
+      "t": 2.74,
       "titulo": "Invitar a una persona"
     },
     {
-      "t": 18.67,
+      "t": 18.4,
       "titulo": "Cambiar permisos o desactivar"
     },
     {
-      "t": 27.92,
+      "t": 27.6,
       "titulo": "Datos del negocio"
     },
     {
-      "t": 32.76,
+      "t": 32.44,
       "titulo": "Estados, categorías y métodos de pago"
     },
     {
-      "t": 39.95,
+      "t": 39.59,
       "titulo": "Este dispositivo"
     }
   ],
   "marcas": [
     {
-      "t": 18.67,
+      "t": 18.4,
       "clave": "pregunta-permisos"
     }
   ],
@@ -42,32 +42,32 @@
       "paso": "Ajustes · Usuarios"
     },
     {
-      "t": 8.98,
+      "t": 8.85,
       "texto": "Operador: marca solo lo que puede hacer",
       "paso": "Invitar usuario"
     },
     {
-      "t": 16.67,
+      "t": 16.4,
       "texto": "Le llega un correo para crear su contraseña",
       "paso": "Invitar usuario"
     },
     {
-      "t": 20.82,
+      "t": 20.54,
       "texto": "Los cambios aplican de inmediato. Aquí también puedes desactivar la cuenta",
       "paso": "Editar cuenta"
     },
     {
-      "t": 27.92,
+      "t": 27.6,
       "texto": "Nombre, NIT, contacto y la nota de cómo se interpretan los costos",
       "paso": "Negocio"
     },
     {
-      "t": 32.76,
+      "t": 32.44,
       "texto": "Estados de pedido, categorías de dinero y métodos de pago",
       "paso": "Configuración"
     },
     {
-      "t": 39.95,
+      "t": 39.59,
       "texto": "Eventos preparados para vender sin señal y registros sin enviar",
       "paso": "Este dispositivo"
     }

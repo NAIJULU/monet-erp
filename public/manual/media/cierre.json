@@ -1,0 +1,52 @@
+{
+  "id": "cierre",
+  "duracion": 19.5,
+  "ancho": 1600,
+  "alto": 1000,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "Dónde se cierra el mes"
+    },
+    {
+      "t": 3.94,
+      "titulo": "Revisar antes de cerrar"
+    },
+    {
+      "t": 10.26,
+      "titulo": "Cerrar el mes"
+    },
+    {
+      "t": 15.77,
+      "titulo": "Si hace falta corregir"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 15.77,
+      "clave": "pregunta-cierre"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Cuando el mes ya se revisó, se cierra en Contabilidad › Cierre",
+      "paso": "Cierre de mes"
+    },
+    {
+      "t": 6.37,
+      "texto": "Antes de cerrar, la app te dice qué falta y qué va a registrar",
+      "paso": "Revisar y cerrar"
+    },
+    {
+      "t": 13.26,
+      "texto": "Con el mes cerrado nadie cambia nada con esa fecha",
+      "paso": "Mes cerrado"
+    },
+    {
+      "t": 15.77,
+      "texto": "Si hay que corregir algo, la administración lo reabre",
+      "paso": "Reabrir"
+    }
+  ]
+}

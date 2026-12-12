@@ -1,6 +1,6 @@
 {
   "id": "finanzas",
-  "duracion": 54.73,
+  "duracion": 55.27,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -13,21 +13,21 @@
       "titulo": "Registrar un ingreso"
     },
     {
-      "t": 19.84,
+      "t": 19.85,
       "titulo": "Registrar un gasto con su factura"
     },
     {
-      "t": 38.35,
+      "t": 39.07,
       "titulo": "Totales, filtros y comprobantes"
     },
     {
-      "t": 51.09,
+      "t": 51.73,
       "titulo": "Exportar a Excel"
     }
   ],
   "marcas": [
     {
-      "t": 50.38,
+      "t": 51.02,
       "clave": "pregunta-comprobante"
     }
   ],
@@ -38,27 +38,27 @@
       "paso": "Ingresos y gastos"
     },
     {
-      "t": 16.09,
+      "t": 16.11,
       "texto": "Antes de guardar, revisa el resumen",
       "paso": "Ingreso"
     },
     {
-      "t": 19.84,
-      "texto": "Gasto: compra de arequipe, con la foto o PDF de la factura",
+      "t": 19.85,
+      "texto": "Gasto: el recibo de la energía, con la foto o el PDF",
       "paso": "Gasto"
     },
     {
-      "t": 38.35,
+      "t": 39.07,
       "texto": "Arriba: ingresos, gastos y diferencia del periodo",
       "paso": "Ingresos y gastos"
     },
     {
-      "t": 47.52,
+      "t": 48.17,
       "texto": "En el detalle puedes ver el comprobante guardado",
       "paso": "Detalle"
     },
     {
-      "t": 51.09,
+      "t": 51.73,
       "texto": "«Exportar a Excel (CSV)» descarga lo que ves en pantalla",
       "paso": "Exportar"
     }

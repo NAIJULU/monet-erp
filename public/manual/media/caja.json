@@ -1,0 +1,67 @@
+{
+  "id": "caja",
+  "duracion": 36.83,
+  "ancho": 720,
+  "alto": 1558,
+  "capitulos": [
+    {
+      "t": 0,
+      "titulo": "El aviso de efectivo sin consignar"
+    },
+    {
+      "t": 3.18,
+      "titulo": "Cuánta plata hay y dónde"
+    },
+    {
+      "t": 8.6,
+      "titulo": "Consignar: llevar efectivo al banco"
+    },
+    {
+      "t": 22.25,
+      "titulo": "Contar la caja"
+    }
+  ],
+  "marcas": [
+    {
+      "t": 22.25,
+      "clave": "pregunta-consignar"
+    }
+  ],
+  "rotulos": [
+    {
+      "t": 0,
+      "texto": "Si hay plata en la caja hace más de 3 días, el Inicio te avisa",
+      "paso": "Inicio"
+    },
+    {
+      "t": 5.8,
+      "texto": "Caja y bancos: lo que debería haber en cada caja y cada banco",
+      "paso": "Caja y bancos"
+    },
+    {
+      "t": 10.55,
+      "texto": "Escribe cuánto consignaste y toma la foto del recibo",
+      "paso": "Consignar"
+    },
+    {
+      "t": 19.75,
+      "texto": "La caja baja y el banco sube",
+      "paso": "Consignar"
+    },
+    {
+      "t": 24.19,
+      "texto": "Cuenta billetes y monedas y escribe el total",
+      "paso": "Contar la caja"
+    },
+    {
+      "t": 25.59,
+      "texto": "La app te dice al instante si cuadra, sobra o falta",
+      "paso": "Contar la caja"
+    },
+    {
+      "t": 33.72,
+      "texto": "La diferencia queda anotada y la caja queda en lo que contaste",
+      "paso": "Contar la caja"
+    }
+  ]
+}
