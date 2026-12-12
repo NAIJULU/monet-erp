@@ -1,6 +1,6 @@
 {
   "id": "primeros-pasos",
-  "duracion": 44.47,
+  "duracion": 44.35,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -9,25 +9,25 @@
       "titulo": "Entrar con tu correo"
     },
     {
-      "t": 7.54,
+      "t": 7.45,
       "titulo": "La pantalla de Inicio"
     },
     {
-      "t": 20.15,
+      "t": 20,
       "titulo": "Moverte por la app"
     },
     {
-      "t": 31.04,
+      "t": 30.77,
       "titulo": "El indicador de guardado"
     },
     {
-      "t": 37.22,
+      "t": 37.14,
       "titulo": "Mi cuenta y cerrar sesión"
     }
   ],
   "marcas": [
     {
-      "t": 20.15,
+      "t": 20,
       "clave": "pregunta-inicio"
     }
   ],
@@ -38,27 +38,32 @@
       "paso": "Paso 1 · Entrar"
     },
     {
-      "t": 7.54,
+      "t": 7.45,
       "texto": "Inicio resume el negocio: ventas, gastos, margen y lo que está pendiente",
       "paso": "Paso 2 · Inicio"
     },
     {
-      "t": 14.01,
+      "t": 13.86,
       "texto": "Baja para ver pedidos pendientes, alertas y datos por confirmar",
       "paso": "Paso 2 · Inicio"
     },
     {
-      "t": 20.16,
+      "t": 20,
       "texto": "Abajo tienes las secciones principales. «Más» abre el resto",
       "paso": "Paso 3 · Menú"
     },
     {
-      "t": 31.04,
-      "texto": "Arriba a la derecha ves si todo está guardado. Sin internet, lo avisa",
+      "t": 30.77,
+      "texto": "Arriba a la derecha aparece un aviso si no hay internet o si se está guardando",
       "paso": "Paso 4 · Guardado"
     },
     {
-      "t": 37.22,
+      "t": 35.12,
+      "texto": "Cuando vuelve la señal dice «Guardado» y luego desaparece",
+      "paso": "Paso 4 · Guardado"
+    },
+    {
+      "t": 37.14,
       "texto": "En «Más → Mi cuenta» cambias tu contraseña o cierras sesión",
       "paso": "Paso 5 · Mi cuenta"
     }

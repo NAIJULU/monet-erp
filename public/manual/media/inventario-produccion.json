@@ -1,6 +1,6 @@
 {
   "id": "inventario-produccion",
-  "duracion": 70.24,
+  "duracion": 61.14,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -9,29 +9,25 @@
       "titulo": "Qué hay en existencia"
     },
     {
-      "t": 5.86,
-      "titulo": "Registrar una compra (entrada)"
-    },
-    {
-      "t": 20.67,
+      "t": 8.49,
       "titulo": "Registrar producción"
     },
     {
-      "t": 40.24,
+      "t": 28.03,
       "titulo": "Registrar una merma"
     },
     {
-      "t": 51.92,
+      "t": 41.37,
       "titulo": "Ajustar por conteo"
     },
     {
-      "t": 64.1,
+      "t": 55.05,
       "titulo": "Historial de movimientos"
     }
   ],
   "marcas": [
     {
-      "t": 40.24,
+      "t": 28.03,
       "clave": "pregunta-produccion"
     }
   ],
@@ -42,42 +38,47 @@
       "paso": "Inventario"
     },
     {
-      "t": 3.65,
+      "t": 3.63,
       "texto": "Solo se inventarían los insumos que tienen unidad",
       "paso": "Inventario"
     },
     {
-      "t": 5.86,
-      "texto": "Compraste arequipe: regístralo como entrada",
-      "paso": "Entrada"
+      "t": 5.84,
+      "texto": "Lo que compras se registra en Compras y entra solo aquí",
+      "paso": "Inventario"
     },
     {
-      "t": 20.67,
+      "t": 8.49,
       "texto": "Produjiste 20 envueltos: regístralo",
       "paso": "Producción"
     },
     {
-      "t": 27.65,
+      "t": 15.4,
       "texto": "La vista previa dice qué se descuenta y qué no, y por qué",
       "paso": "Producción"
     },
     {
-      "t": 33.41,
+      "t": 21.23,
       "texto": "Indica quién hizo la hechura y la envoltura",
       "paso": "Producción"
     },
     {
-      "t": 40.24,
+      "t": 28.03,
       "texto": "Se derritieron 2: regístralo como merma, con su motivo",
       "paso": "Merma"
     },
     {
-      "t": 51.92,
+      "t": 34.69,
+      "texto": "Dile a la app si fue algo normal o un accidente",
+      "paso": "Merma"
+    },
+    {
+      "t": 41.37,
       "texto": "Contaste lo que hay de verdad: la app guarda solo la diferencia",
       "paso": "Ajuste por conteo"
     },
     {
-      "t": 64.1,
+      "t": 55.05,
       "texto": "«Movimientos» guarda cada entrada, producción, merma y ajuste",
       "paso": "Movimientos"
     }
