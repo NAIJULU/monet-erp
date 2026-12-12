@@ -47,7 +47,7 @@ export function NotasInternas({
   return (
     <Card className="border-cacao/20">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
+        <CardTitle className="flex items-center gap-2">
           <LockKeyhole className="size-4 text-cacao" aria-hidden="true" />
           Notas internas
         </CardTitle>

@@ -43,7 +43,7 @@ export function Insumos() {
       {insumos.data.length === 0 ? (
         <EstadoVacio icono={Package} titulo="Aún no hay insumos" accion={<Button onClick={() => setEditando('nuevo')}>Crear insumo</Button>} />
       ) : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {visibles.map((i) => (
             <li key={i.id}>
               <button

@@ -90,7 +90,7 @@ export function Comprobantes({ edita }: { edita: boolean }) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{contar(visibles.length, 'comprobante')}</p>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {visibles.map((c) => (
               <li key={c.id}>
                 <button

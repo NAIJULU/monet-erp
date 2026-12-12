@@ -38,7 +38,7 @@ export function Terceros({ edita }: { edita: boolean }) {
       {terceros.data.length === 0 ? (
         <EstadoVacio icono={Users} titulo="Aún no hay terceros" descripcion="Aquí van clientes, proveedores, socios y empleados." />
       ) : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {visibles.map((t) => {
             const contenido = (
               <>

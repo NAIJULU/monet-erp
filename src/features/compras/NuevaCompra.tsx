@@ -398,7 +398,7 @@ export function NuevaCompra() {
         {abriendoRecibida ? (
           <Card aria-label="Factura del correo">
             <CardHeader>
-              <CardTitle className="text-lg">Abriendo la factura que llegó por correo…</CardTitle>
+              <CardTitle>Abriendo la factura que llegó por correo…</CardTitle>
               <CardDescription>En un momento la compra queda llena con sus datos.</CardDescription>
             </CardHeader>
           </Card>
@@ -448,7 +448,7 @@ export function NuevaCompra() {
       <form onSubmit={revisar} noValidate className={soloCargar || abriendoRecibida ? 'hidden' : 'flex max-w-3xl flex-col gap-4'}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">¿A quién le compraste?</CardTitle>
+            <CardTitle>¿A quién le compraste?</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup>
@@ -563,7 +563,7 @@ export function NuevaCompra() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">¿Qué compraste?</CardTitle>
+            <CardTitle>¿Qué compraste?</CardTitle>
             <CardDescription>
               {factura
                 ? 'Esto es lo que trae la factura. Dinos qué es cada cosa: la próxima factura de este proveedor ya llega respondida.'
@@ -802,7 +802,7 @@ export function NuevaCompra() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">¿Ya la pagaste?</CardTitle>
+            <CardTitle>¿Ya la pagaste?</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup>
@@ -863,7 +863,7 @@ export function NuevaCompra() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Soporte</CardTitle>
+            <CardTitle>Soporte</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup>
@@ -884,7 +884,7 @@ export function NuevaCompra() {
         {impuestos && impuestos.avisos.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Para tener en cuenta</CardTitle>
+              <CardTitle>Para tener en cuenta</CardTitle>
               <CardDescription>La compra se puede guardar así; esto queda anotado para resolverlo después.</CardDescription>
             </CardHeader>
             <CardContent>

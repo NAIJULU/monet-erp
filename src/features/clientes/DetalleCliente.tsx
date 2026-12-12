@@ -93,7 +93,7 @@ function TarjetaContacto({ cliente }: { cliente: Cliente }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Contacto</CardTitle>
+        <CardTitle>Contacto</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {vacio && <p className="text-muted-foreground">Sin datos de contacto todavía.</p>}
@@ -149,7 +149,7 @@ function TarjetaPrecios({ cliente, admin }: { cliente: Cliente; admin: boolean }
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Precios</CardTitle>
+        <CardTitle>Precios</CardTitle>
         <CardDescription>Se aplican solos en los pedidos si están activos y son automáticos.</CardDescription>
         {admin && (
           <CardAction>
@@ -252,7 +252,7 @@ function TarjetaHistorial({ clienteId }: { clienteId: number }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Historial de pedidos</CardTitle>
+        <CardTitle>Historial de pedidos</CardTitle>
         <CardDescription>Los 20 más recientes.</CardDescription>
         <CardAction>
           <Button asChild size="sm">

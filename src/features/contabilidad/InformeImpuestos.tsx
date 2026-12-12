@@ -57,7 +57,7 @@ function Retenciones({ informe, alDescargar }: { informe: Informe; alDescargar: 
         {r.filas.length === 0 ? (
           <p className="text-sm text-muted-foreground">No se hicieron retenciones en este periodo.</p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-border">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full min-w-[34rem] text-sm">
               <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                 <tr>
@@ -164,7 +164,7 @@ function Ica({ informe, alDescargar }: { informe: Informe; alDescargar: () => vo
             </AlertDescription>
           </Alert>
         )}
-        <div className="overflow-x-auto rounded-2xl border border-border">
+        <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[30rem] text-sm">
             <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
               <tr>

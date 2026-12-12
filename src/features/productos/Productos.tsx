@@ -27,11 +27,11 @@ export function Productos() {
     <>
       <EncabezadoPagina titulo="Productos y recetas" descripcion="Catálogo, recetas, costos e insumos." />
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'insumos' ? { vista: v } : {}, { replace: true })}>
-        <TabsList className="mb-4 w-full sm:w-auto">
-          <TabsTrigger value="productos" className="flex-1 sm:flex-none">
+        <TabsList className="mb-4 w-full sm:w-fit">
+          <TabsTrigger value="productos">
             Productos
           </TabsTrigger>
-          <TabsTrigger value="insumos" className="flex-1 sm:flex-none">
+          <TabsTrigger value="insumos">
             Insumos
           </TabsTrigger>
         </TabsList>
@@ -109,12 +109,12 @@ function TarjetaProducto({
   const aprox = costo.estado === 'aproximado' ? '≈ ' : ''
 
   return (
-    <Link to={`/productos/${presentacion.id}`} className="block rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+    <Link to={`/productos/${presentacion.id}`} className="block rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
       <Card className="transition-colors hover:bg-muted/40">
         <CardContent className="flex items-center gap-4">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-heading text-lg leading-tight">{producto.nombre}</h2>
+              <h2 className="tipo-encabezado">{producto.nombre}</h2>
               <span className="text-sm text-muted-foreground">· {presentacion.nombre}</span>
               {!producto.activo && <Badge variant="neutral">Inactivo</Badge>}
             </div>

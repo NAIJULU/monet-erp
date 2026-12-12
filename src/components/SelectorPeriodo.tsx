@@ -1,8 +1,8 @@
+import { FilaPastillas, Pastilla } from '@/components/Pastilla'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { rangoPeriodo, type Periodo } from '@/lib/finanzas'
 import { hoyBogota } from '@/lib/formato'
-import { cn } from '@/lib/utils'
 
 export type PeriodoExtendido = Periodo | 'hoy'
 export interface Rango {
@@ -36,22 +36,13 @@ export function SelectorPeriodo({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="-mx-4 flex gap-2 overflow-x-auto scrollbar-none px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Periodo">
+      <FilaPastillas etiqueta="Periodo">
         {opciones.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={periodo === p}
-            onClick={() => alCambiar(p, p === 'personalizado' ? rango : rangoDe(p))}
-            className={cn(
-              'inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium',
-              periodo === p ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
-            )}
-          >
+          <Pastilla key={p} activa={periodo === p} onClick={() => alCambiar(p, p === 'personalizado' ? rango : rangoDe(p))}>
             {NOMBRES[p]}
-          </button>
+          </Pastilla>
         ))}
-      </div>
+      </FilaPastillas>
       {periodo === 'personalizado' && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">
           <div className="flex flex-col gap-1.5">

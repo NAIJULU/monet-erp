@@ -116,7 +116,7 @@ function BalancePrueba({ desde, hasta, alAbrirCuenta }: { desde: string; hasta: 
           <AlertDescription>Los débitos y los créditos del periodo no suman lo mismo. Avisa a soporte: no debería pasar.</AlertDescription>
         </Alert>
       )}
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[40rem] text-sm">
           <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
             <tr>
@@ -232,7 +232,7 @@ function Auxiliar({
               Descargar auxiliar
             </Button>
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full min-w-[40rem] text-sm">
               <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                 <tr>

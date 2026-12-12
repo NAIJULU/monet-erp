@@ -60,7 +60,7 @@ export function PorContabilizar({ edita }: { edita: boolean }) {
           )}
         </AlertDescription>
       </Alert>
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card">
         {cola.data.map((item) => {
           const ruta = rutaOrigen(item.origen_tabla, item.origen_id)
           return (

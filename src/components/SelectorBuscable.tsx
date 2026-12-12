@@ -1,6 +1,5 @@
-import { ChevronsUpDown, Plus } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { coincide } from '@/lib/texto'
@@ -55,18 +54,22 @@ export function SelectorBuscable({
   return (
     <Popover open={abierto} onOpenChange={(v) => (v ? setAbierto(true) : cerrar())}>
       <PopoverTrigger asChild>
-        <Button
+        {/* Mismo aspecto que el selector normal (SelectTrigger): fondo blanco, borde de campo y flecha abajo.
+            Lo que lo distingue es la búsqueda que aparece al abrirlo. */}
+        <button
           id={id}
           type="button"
-          variant="outline"
           role="combobox"
           aria-expanded={abierto}
           aria-invalid={invalido}
-          className={cn('h-auto min-h-11 w-full justify-between text-left font-normal', !elegida && 'text-muted-foreground')}
+          className={cn(
+            'flex min-h-11 w-full items-center justify-between gap-1.5 rounded-lg border border-input bg-card py-2 pr-2.5 pl-3 text-left text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20',
+            !elegida && 'text-muted-foreground',
+          )}
         >
           <span className="min-w-0 truncate">{elegida ? elegida.texto : marcador}</span>
-          <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden="true" />
-        </Button>
+          <ChevronDown className="pointer-events-none size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-64 p-0">
         <Command shouldFilter={false}>

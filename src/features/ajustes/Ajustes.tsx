@@ -157,7 +157,7 @@ function Lista<T>({ titulo, descripcion, filas, alAgregar, render }: { titulo: s
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">{titulo}</CardTitle>
+        <CardTitle>{titulo}</CardTitle>
         <CardDescription>{descripcion}</CardDescription>
         <CardAction>
           <Button size="sm" variant="outline" onClick={alAgregar}>
@@ -403,7 +403,7 @@ function EsteDispositivo() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
+        <CardTitle className="flex items-center gap-2">
           <Smartphone className="size-5 text-primary" aria-hidden="true" />
           Datos guardados en este dispositivo
         </CardTitle>

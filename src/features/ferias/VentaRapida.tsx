@@ -43,7 +43,7 @@ export function VentaRapida({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
+        <CardTitle className="flex items-center gap-2">
           <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
           Vender
         </CardTitle>
@@ -83,7 +83,7 @@ export function VentaRapida({
                   disabled={deshabilitada}
                   onClick={() => cambiar(p.presentacion_id, 1)}
                   className={cn(
-                    'relative flex min-h-20 flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors active:scale-[0.98] disabled:opacity-50',
+                    'relative flex min-h-20 flex-col items-start justify-between rounded-xl border p-3 text-left transition-colors active:scale-[0.98] disabled:opacity-50',
                     n > 0 ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted',
                   )}
                 >
@@ -107,7 +107,7 @@ export function VentaRapida({
         )}
 
         {lineas.length > 0 && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-secondary/50 p-3">
+          <div className="flex flex-col gap-3 rounded-xl bg-secondary/50 p-3">
             <ul className="flex flex-col gap-2">
               {lineas.map((l) => (
                 <li key={l.producto.presentacion_id} className="flex items-center justify-between gap-2">

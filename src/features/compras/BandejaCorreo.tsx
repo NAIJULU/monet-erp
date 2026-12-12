@@ -39,7 +39,7 @@ export function BandejaCorreo({ vista, registra }: { vista: VistaBandeja; regist
 
   return (
     <>
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-card" aria-label={vista === 'otros_correos' ? 'Otros correos' : 'Facturas recibidas'}>
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card" aria-label={vista === 'otros_correos' ? 'Otros correos' : 'Facturas recibidas'}>
         {bandeja.data.map((f) => (
           <li key={f.id} className="flex flex-col gap-2 px-4 py-3">
             {vista === 'otros_correos' ? <Correo f={f} /> : <Factura f={f} />}

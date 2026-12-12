@@ -30,7 +30,7 @@ export function DisenoAcceso({
         <MarcaGrande />
         <Card className="shadow-sm">
           <CardHeader>
-            <CardTitle className="font-heading text-xl">
+            <CardTitle className="font-heading text-xl leading-7">
               <h1>{titulo}</h1>
             </CardTitle>
             {descripcion && <CardDescription>{descripcion}</CardDescription>}

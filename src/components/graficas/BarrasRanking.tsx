@@ -5,8 +5,8 @@ const COLORES = { pedidos: 'bg-serie-pedidos', ferias: 'bg-serie-ferias', neutro
 
 /**
  * Barras horizontales ordenadas (una serie, un color), valor en la punta.
- * El color sigue a la entidad: pedidos y ferias usan su color de la leyenda;
- * lo que mezcla ambos canales (por producto) va en neutro.
+ * Los rankings van en neutro: verde y arequipe quedan solo para la serie
+ * Pedidos y Ferias de la gráfica, para que cada color diga una sola cosa.
  */
 export function BarrasRanking({ titulo, filas, vacio, limite = 8, color }: {
   titulo: string

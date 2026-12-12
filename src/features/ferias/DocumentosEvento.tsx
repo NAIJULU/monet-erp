@@ -21,7 +21,7 @@ export function DocumentosEvento({ eventoId, habilitado }: { eventoId: number; h
   return (
     <Card data-tarjeta="facturas-evento">
       <CardHeader>
-        <CardTitle className="text-lg">Facturas de los cobros</CardTitle>
+        <CardTitle>Facturas de los cobros</CardTitle>
         <CardDescription>{partes.join(' · ')}. Se piden solas después de cada cobro.</CardDescription>
       </CardHeader>
       {conProblema.length > 0 && (

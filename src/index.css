@@ -122,13 +122,78 @@
     @apply bg-background text-foreground antialiased;
     font-variant-numeric: tabular-nums;
   }
-  h1, h2, h3 {
+  /* Fraunces solo en el título de página, en títulos de hoja o diálogo y en la marca. */
+  h1 {
     @apply font-heading tracking-tight;
   }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 }
+
+/*
+ * Escala de texto: estilos de texto de Apple (Dynamic Type) llevados a web.
+ * Cuerpo de 16 px en celular para que iOS no haga zoom al tocar un campo.
+ * Son utilidades propias (tipo-*) y no text-*: así cn no las confunde con un color
+ * y las borra. No combinarlas en el mismo elemento con text-sm, leading-* o font-*.
+ */
+@utility tipo-titulo-grande {
+  /* Título de página (h1): 30/36 en celular, 34/40 en escritorio. */
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  @media (width >= 48rem) {
+    font-size: 2.125rem;
+    line-height: 2.5rem;
+  }
+}
+@utility tipo-titulo {
+  /* Título de hoja o diálogo. */
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+}
+@utility tipo-encabezado {
+  /* Título de tarjeta, nombre de producto, cliente o evento. */
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+@utility tipo-cuerpo {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+@utility tipo-subtitulo {
+  /* Descripción bajo un título. */
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+@utility tipo-nota {
+  /* Metadatos y fechas. Nada que se lea de corrido por debajo de esto. */
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+@utility tipo-cifra {
+  /* Cifra principal: siempre Geist, nunca la serif. */
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 2rem;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Radios: tarjetas, listas y hojas rounded-xl; campos y botones rounded-lg; chips y pastillas rounded-full.
+ * Sombras: ninguna en tarjetas de lista (solo borde); sombra suave solo en lo que flota (barra fija, hojas, menús).
+ * Color: verde = acción y selección; rojo = error, vencido, borrar o anular (nunca un gasto normal);
+ * ámbar = dato por confirmar; azul = aproximado; cacao y arequipe = marca y series de gráficas.
+ */
 
 /* Filas de chips que se desplazan de lado: sin barra visible (el corte del último chip ya indica que hay más). */
 @utility scrollbar-none {

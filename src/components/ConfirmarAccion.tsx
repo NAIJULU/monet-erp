@@ -41,7 +41,7 @@ export function ConfirmarAccion({
     <AlertDialog open={abierta} onOpenChange={(v) => !pendiente && alCambiar(v)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-heading">{titulo}</AlertDialogTitle>
+          <AlertDialogTitle>{titulo}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="text-left text-sm text-muted-foreground">{descripcion}</div>
           </AlertDialogDescription>

@@ -108,7 +108,7 @@ export function CajaYBancos({ soloLectura = false }: { soloLectura?: boolean }) 
               aria-pressed={cuenta.id === s.id}
               onClick={() => setElegida(s.id)}
               className={cn(
-                'flex flex-col gap-1 rounded-2xl border bg-card p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex flex-col gap-1 rounded-xl border bg-card p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 cuenta.id === s.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:bg-muted/50',
               )}
             >
@@ -142,7 +142,7 @@ export function CajaYBancos({ soloLectura = false }: { soloLectura?: boolean }) 
         </p>
       )}
 
-      <h2 className="font-heading text-lg font-semibold">Movimientos de {cuenta.nombre}</h2>
+      <h2 className="text-lg font-semibold">Movimientos de {cuenta.nombre}</h2>
       <SelectorPeriodo
         opciones={['mes', 'mes_anterior', 'semana', 'personalizado']}
         periodo={periodo}
