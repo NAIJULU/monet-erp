@@ -1,10 +1,12 @@
 import { MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useResaltarNuevas } from '@/hooks/use-resaltar-nuevas'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { mensajeError } from '@/lib/errores'
+import { cn } from '@/lib/utils'
 import type { VentaEvento } from '@/lib/ferias'
 import { formatoFechaHora, formatoPesos } from '@/lib/formato'
 import { descartar, reintentar } from '@/lib/offline/cola'
@@ -46,6 +48,7 @@ export function VentasEvento({
     }, {}),
   ).sort((a, b) => b.vendido_en.localeCompare(a.vendido_en))
 
+  const nuevas = useResaltarNuevas(cobros.map((c) => c.clave))
   const nombre = (id: number) => productos.find((p) => p.presentacion_id === id)?.producto ?? `Producto ${id}`
   const metodo = (id: number | null) => metodos.find((m) => m.id === id)?.nombre ?? 'Sin método'
 
@@ -58,7 +61,7 @@ export function VentasEvento({
           const estado = estadoGrupo(c.ventas.map((v) => v.estado))
           const error = c.ventas.find((v) => v.error)?.error
           return (
-            <li key={c.clave} className="flex flex-col gap-2 px-3 py-3">
+            <li key={c.clave} className={cn('flex flex-col gap-2 px-3 py-3', nuevas.has(c.clave) && 'fila-nueva')}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium">

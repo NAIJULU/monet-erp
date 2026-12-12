@@ -66,7 +66,7 @@ export function Inventario() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Inventario y producción" descripcion="Existencias, producción, mermas y ajustes. Lo comprado entra por Compras." />
+      <EncabezadoPagina titulo="Inventario y producción" ayuda="inventario" descripcion="Existencias, producción, mermas y ajustes. Lo comprado entra por Compras." />
       {/* Una acción principal y el resto agrupado, para que el usuario no tenga que escoger entre seis botones iguales. */}
       <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {puedeProduccion && (

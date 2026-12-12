@@ -110,6 +110,60 @@
     --sidebar-ring: #3e7b3a;
 }
 
+/*
+ * Modo oscuro: sigue la preferencia del teléfono o el computador (index.html pone la clase .dark).
+ * Fondo cacao casi negro y verde claro como color principal, para mantener contraste AA.
+ * Solo en pantalla: al imprimir se usa siempre el tema claro.
+ */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --background: #1a1512;
+    --foreground: #f3ece3;
+    --card: #231c18;
+    --card-foreground: #f3ece3;
+    --popover: #2a221d;
+    --popover-foreground: #f3ece3;
+    --primary: #7cc08a;
+    --primary-foreground: #10261a;
+    --secondary: #2f2621;
+    --secondary-foreground: #efe4d6;
+    --muted: #2a221d;
+    --muted-foreground: #b8a898;
+    --accent: #3a2c22;
+    --accent-foreground: #f3dcc0;
+    --destructive: #f2877c;
+    --border: #3a302a;
+    --input: #4a3e36;
+    --ring: #7cc08a;
+    --success: #7cc08a;
+    --success-soft: #1f3324;
+    --warning: #f0b660;
+    --warning-soft: #3a2a14;
+    --info: #8ab8e6;
+    --info-soft: #1a2a3a;
+    --danger-soft: #3d1f1c;
+    --cacao: #d9b89f;
+    --arequipe: #e0a35f;
+    --hoja: #7cc08a;
+    --serie-pedidos: #5fb37f;
+    --serie-ferias: #e0a35f;
+    --chart-1: #7cc08a;
+    --chart-2: #e0a35f;
+    --chart-3: #d9b89f;
+    --chart-4: #5fb37f;
+    --chart-5: #8a7d70;
+    --sidebar: #1f1915;
+    --sidebar-foreground: #f3ece3;
+    --sidebar-primary: #7cc08a;
+    --sidebar-primary-foreground: #10261a;
+    --sidebar-accent: #2f2621;
+    --sidebar-accent-foreground: #f3ece3;
+    --sidebar-border: #3a302a;
+    --sidebar-ring: #7cc08a;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -213,4 +267,17 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Fila recién guardada: se ilumina un momento y vuelve a su color (useResaltarNuevas). */
+@keyframes resaltar-fila {
+  from {
+    background-color: var(--accent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@utility fila-nueva {
+  animation: resaltar-fila 1.5s ease-out;
 }

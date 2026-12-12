@@ -34,9 +34,10 @@ import {
   type LineaBorrador,
   type TipoSoporte,
 } from '@/lib/compras'
+import { borrarBorrador, guardarBorrador, leerBorrador, type BorradorCompra } from '@/lib/borradorCompra'
 import { mensajeError } from '@/lib/errores'
 import { buscarProveedor, emparejar, emparejeCompleto, emparejeConInsumo, emparejeVacio, lineasDeFactura, type Empareje } from '@/lib/factura'
-import { formatoCosto, formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
+import { formatoCosto, formatoFecha, formatoFechaHora, formatoPesos, hoyBogota } from '@/lib/formato'
 import { aPagarProveedor, avisosProveedor, textoAviso, textoAvisoProveedor, type ImpuestosCompra } from '@/lib/impuestos'
 import { unidadesCompatibles } from '@/lib/inventario'
 import { tienePermiso } from '@/lib/permisos'
@@ -116,6 +117,7 @@ export function NuevaCompra() {
   const [tipoSoporte, setTipoSoporte] = useState<TipoSoporte>('factura_electronica')
   const [numeroSoporte, setNumeroSoporte] = useState('')
   const [nota, setNota] = useState('')
+  const [conNota, setConNota] = useState(false)
   const [lineas, setLineas] = useState<LineaBorrador[]>(() => [nuevaLinea('insumo')])
   const [comoPago, setComoPago] = useState<ComoPago>('toda')
   const [valorPagado, setValorPagado] = useState<number | null>(null)
@@ -173,6 +175,37 @@ export function NuevaCompra() {
       })),
     )
   }, [base.data])
+
+  // Borrador en el dispositivo, solo para la compra a mano: con factura o «usar como base» los datos ya vienen de otro lado.
+  const usuarioId = perfil.data?.id ?? null
+  const aMano = baseId === null && recibidaId === null && params.get('factura') !== '1' && !cargada
+  // Se lee una sola vez por usuario, antes de que el formulario empiece a guardar encima.
+  const borradorGuardado = useMemo(() => (usuarioId && aMano ? leerBorrador(usuarioId) : null), [usuarioId, aMano])
+  const [borradorResuelto, setBorradorResuelto] = useState(false)
+  // undefined: aún no se sabe quién es; null: no hay o ya se decidió qué hacer con él.
+  const borradorPendiente: BorradorCompra | null | undefined = !usuarioId ? undefined : borradorResuelto ? null : borradorGuardado
+  const seguirBorrador = (b: BorradorCompra) => {
+    setTerceroId(b.terceroId)
+    setFecha(b.fecha)
+    setTipoSoporte(b.tipoSoporte)
+    setNumeroSoporte(b.numeroSoporte)
+    setNota(b.nota)
+    setLineas(b.lineas.length ? b.lineas : [nuevaLinea('insumo')])
+    setComoPago(b.comoPago)
+    setValorPagado(b.valorPagado)
+    if (b.metodoId !== null) setMetodoId(b.metodoId)
+    setIva(b.iva)
+    setBorradorResuelto(true)
+  }
+  // Se guarda mientras se escribe, un momento después de la última tecla. Nunca antes de decidir sobre el borrador anterior.
+  useEffect(() => {
+    if (!usuarioId || !aMano || borradorPendiente !== null) return
+    const t = setTimeout(
+      () => guardarBorrador(usuarioId, { terceroId, fecha, tipoSoporte, numeroSoporte, nota, lineas, comoPago, valorPagado, metodoId, iva }),
+      600,
+    )
+    return () => clearTimeout(t)
+  }, [usuarioId, aMano, borradorPendiente, terceroId, fecha, tipoSoporte, numeroSoporte, nota, lineas, comoPago, valorPagado, metodoId, iva])
 
   const metodosActivos = useMemo(() => (metodos.data ?? []).filter((m) => m.activo), [metodos.data])
   useEffect(() => {
@@ -349,6 +382,7 @@ export function NuevaCompra() {
           } else {
             toast.success(texto)
           }
+          if (usuarioId) borrarBorrador(usuarioId)
           setConfirmando(false)
           navigate(`/compras/${res.compra_id}`, { replace: true })
         },
@@ -388,9 +422,34 @@ export function NuevaCompra() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Registrar compra" descripcion="Lo comprado entra al inventario y queda anotado lo que se pagó o se debe." />
+      <EncabezadoPagina titulo="Registrar compra" ayuda="flujo-compra" descripcion="Lo comprado entra al inventario y queda anotado lo que se pagó o se debe." />
 
       <div className="mb-4 flex max-w-3xl flex-col gap-4">
+        {borradorPendiente && (
+          <Alert>
+            <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Tienes una compra a medias{borradorPendiente.terceroId !== null && proveedores.data ? ` a ${proveedores.data.find((p) => p.id === borradorPendiente.terceroId)?.nombre ?? 'un proveedor'}` : ''}, del{' '}
+                {formatoFechaHora(borradorPendiente.guardadoEn)}. El soporte, si lo adjuntaste, hay que volver a subirlo.
+              </span>
+              <span className="flex shrink-0 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (usuarioId) borrarBorrador(usuarioId)
+                    setBorradorResuelto(true)
+                  }}
+                >
+                  Empezar de cero
+                </Button>
+                <Button type="button" onClick={() => seguirBorrador(borradorPendiente)}>
+                  Seguir con ella
+                </Button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
         {abriendoRecibida ? (
           <Card aria-label="Factura del correo">
             <CardHeader>
@@ -646,8 +705,8 @@ export function NuevaCompra() {
                       )}
                     </div>
                     {l.destino === 'insumo' ? (
-                      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)]">
-                        <Field>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)]">
+                        <Field className="col-span-2 sm:col-span-1">
                           <FieldLabel htmlFor={`linea-insumo-${l.clave}`}>Qué</FieldLabel>
                           <SelectorBuscable
                             id={`linea-insumo-${l.clave}`}
@@ -682,12 +741,12 @@ export function NuevaCompra() {
                             </SelectContent>
                           </Select>
                         </Field>
-                        <Field>
+                        <Field className="col-span-2 sm:col-span-1">
                           <FieldLabel htmlFor={`linea-valor-${l.clave}`}>Valor pagado (con IVA)</FieldLabel>
                           <CampoMoneda id={`linea-valor-${l.clave}`} valor={l.valor} alCambiar={(v) => cambiarLinea(l.clave, { valor: v })} decimales={0} />
                         </Field>
                         {(ahora !== null || antes !== null) && (
-                          <p className="text-sm text-muted-foreground sm:col-span-4">
+                          <p className="text-sm text-muted-foreground col-span-2 sm:col-span-4">
                             {ahora !== null && <span className="font-medium text-foreground">Sale a {textoPrecio(ahora, u)}. </span>}
                             {antes !== null && ultimo && (
                               <span>
@@ -869,10 +928,18 @@ export function NuevaCompra() {
                 <CampoComprobante archivo={archivo} alCambiar={setArchivo} alError={setErrorArchivo} etiqueta="Adjuntar foto del soporte" />
                 {errorArchivo ? <FieldError>{errorArchivo}</FieldError> : <FieldDescription>La puedes adjuntar después desde la compra.</FieldDescription>}
               </Field>
-              <Field>
-                <FieldLabel htmlFor="compra-nota">Nota (opcional)</FieldLabel>
-                <Input id="compra-nota" value={nota} maxLength={300} onChange={(ev) => setNota(ev.target.value)} />
-              </Field>
+              {/* La nota casi nunca se usa: queda plegada para que el formulario sea más corto. */}
+              {conNota || nota ? (
+                <Field>
+                  <FieldLabel htmlFor="compra-nota">Nota (opcional)</FieldLabel>
+                  <Input id="compra-nota" value={nota} maxLength={300} autoFocus={conNota && !nota} onChange={(ev) => setNota(ev.target.value)} />
+                </Field>
+              ) : (
+                <Button type="button" variant="ghost" className="self-start px-2 text-primary" onClick={() => setConNota(true)}>
+                  <Plus data-icon="inline-start" />
+                  Añadir una nota
+                </Button>
+              )}
             </FieldGroup>
           </CardContent>
         </Card>

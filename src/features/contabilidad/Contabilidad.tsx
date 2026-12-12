@@ -48,6 +48,7 @@ export function Contabilidad() {
       <div className="print:hidden">
         <EncabezadoPagina
           titulo="Contabilidad"
+          ayuda="contabilidad"
           descripcion={
             edita
               ? 'Sale sola de lo que se registra en pedidos, ferias y finanzas. Aquí se revisa y se configura.'

@@ -328,15 +328,16 @@ try {
       await p.getByLabel('La dueña hace los procesos delegables').click()
       await p.getByText(/^\$\s?2\.251,67$/).first().waitFor()
     })
-    await verificar('quitar una línea pide confirmación', async () => {
+    await verificar('quitar una línea se puede deshacer', async () => {
       await p.getByRole('button', { name: /^Editar Cuerda\b/ }).click()
       await p.getByRole('button', { name: 'Quitar de la receta' }).click()
-      await p.getByRole('alertdialog').getByText('¿Quitar Cuerda de la receta?').waitFor()
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
-      await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
-      await p.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
       await p.getByRole('dialog').waitFor({ state: 'hidden' })
-      if (escrituras.some((e) => e.metodo === 'DELETE')) throw new Error('borró sin confirmar')
+      await visible(p, 'Cuerda se quitó de la receta.')
+      if (!escrituras.some((e) => e.tabla === 'receta_lineas' && e.metodo === 'DELETE')) throw new Error('no la quitó')
+      await p.getByRole('button', { name: 'Deshacer' }).click()
+      await esperar(() => escrituras.some((e) => e.tabla === 'receta_lineas' && e.metodo === 'POST' && e.cuerpo?.insumo_id !== undefined))
+      await visible(p, 'Cuerda volvió a la receta.')
+      await p.getByRole('button', { name: /^Editar Cuerda\b/ }).waitFor()
     })
     await verificar('rendimiento: se guarda y se muestra', async () => {
       await p.getByRole('button', { name: 'Rendimiento' }).click()
