@@ -175,7 +175,7 @@ describe('de la factura a la compra', () => {
 
   it('sin responder qué es un renglón no se puede guardar', () => {
     const r = validarCompra(borrador({ lineas: lineasDeFactura(FACTURA, FACTURA.renglones.map(emparejeVacio)) }), '2026-12-09')
-    expect(r).toEqual({ ok: false, mensaje: 'Ítem 1: Elige en qué se gastó.' })
+    expect(r).toEqual({ ok: false, mensaje: 'Ítem 1: Elige en qué se gastó.', paso: 2 })
   })
 
   it('si los renglones no suman el total de la factura, se registra a mano', () => {

@@ -369,11 +369,21 @@ export interface PagoInicial {
  * Revisa una compra antes de enviarla. Devuelve los datos listos para la base
  * o el primer problema, dicho en palabras de quien compra.
  */
+/** Los tres pasos de Registrar compra: 1 proveedor y soporte, 2 lo comprado, 3 el pago. */
+export type PasoCompra = 1 | 2 | 3
+
+/** En qué paso del formulario está el campo que tiene el problema. */
+export function pasoDeCampo(campo: PropertyKey | undefined): PasoCompra {
+  if (campo === 'retencion_descontada') return 3
+  if (campo === 'tercero_id' || campo === 'fecha' || campo === 'tipo_soporte' || campo === 'numero_soporte' || campo === 'nota') return 1
+  return 2
+}
+
 export function validarCompra(
   b: BorradorCompra,
   hoy = hoyBogota(),
-): { ok: true; datos: DatosCompra; pago: PagoInicial | null; aPagar: number } | { ok: false; mensaje: string } {
-  if (b.fecha > hoy) return { ok: false, mensaje: 'La fecha no puede ser futura.' }
+): { ok: true; datos: DatosCompra; pago: PagoInicial | null; aPagar: number } | { ok: false; mensaje: string; paso: PasoCompra } {
+  if (b.fecha > hoy) return { ok: false, mensaje: 'La fecha no puede ser futura.', paso: 1 }
   const total = totalLineas(b.lineas)
   const f = b.factura ?? null
   // Con factura el IVA es el de cada renglón: no se manda uno para toda la compra.
@@ -411,20 +421,20 @@ export function validarCompra(
             : campo === 'descripcion' && problema.code !== 'too_big'
               ? 'Escribe qué equipo compraste.'
               : problema.message
-    return { ok: false, mensaje: enLinea ? `Ítem ${(problema.path[1] as number) + 1}: ${mensaje}` : mensaje }
+    return { ok: false, mensaje: enLinea ? `Ítem ${(problema.path[1] as number) + 1}: ${mensaje}` : mensaje, paso: pasoDeCampo(problema.path[0]) }
   }
-  if (iva !== null && iva >= total) return { ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.' }
+  if (iva !== null && iva >= total) return { ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.', paso: 2 }
   if (f && Math.round(total * 100) !== Math.round(f.total * 100)) {
-    return { ok: false, mensaje: `Los valores no suman el total de la factura (${formatoPesos(f.total)}). Quita la factura y regístrala a mano.` }
+    return { ok: false, mensaje: `Los valores no suman el total de la factura (${formatoPesos(f.total)}). Quita la factura y regístrala a mano.`, paso: 2 }
   }
   if (retencion > 0 && (b.retencionDescontada === null || b.retencionDescontada === undefined)) {
-    return { ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.' }
+    return { ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.', paso: 3 }
   }
   const aPagar = aPagarProveedor(total, retencion, b.retencionDescontada === true)
   if (b.comoPago === 'nada') return { ok: true, datos: r.data, pago: null, aPagar }
-  if (b.metodo_pago_id === null) return { ok: false, mensaje: 'Elige con qué pagaste.' }
+  if (b.metodo_pago_id === null) return { ok: false, mensaje: 'Elige con qué pagaste.', paso: 3 }
   const valor = b.comoPago === 'toda' ? aPagar : b.valorPagado
-  if (!valor || valor <= 0) return { ok: false, mensaje: 'Escribe cuánto pagaste.' }
+  if (!valor || valor <= 0) return { ok: false, mensaje: 'Escribe cuánto pagaste.', paso: 3 }
   if (valor > aPagar) {
     return {
       ok: false,
@@ -432,6 +442,7 @@ export function validarCompra(
         aPagar < total
           ? `Pagaste más de lo que le corresponde al proveedor (${formatoPesos(aPagar)}, ya sin la retención). Revisa el valor.`
           : `Pagaste más que el total de la compra (${formatoPesos(total)}). Revisa el valor.`,
+      paso: 3,
     }
   }
   return { ok: true, datos: r.data, pago: { valor: redondear(valor), metodo_pago_id: b.metodo_pago_id, toda: b.comoPago === 'toda' }, aPagar }

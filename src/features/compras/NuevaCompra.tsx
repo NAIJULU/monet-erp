@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -31,6 +31,7 @@ import {
   validarCompra,
   type ComoPago,
   type ItemProveedor,
+  type PasoCompra,
   type LineaBorrador,
   type TipoSoporte,
 } from '@/lib/compras'
@@ -60,6 +61,7 @@ import { useAjustesTributarios } from '@/lib/queries/impuestos'
 import type { Unidad } from '@/lib/tipos'
 import { NOMBRE_UNIDAD, UNIDADES, convertir } from '@/lib/unidades'
 import { useQuieto } from '@/lib/useQuieto'
+import { cn } from '@/lib/utils'
 import { AvisoSaldoPago } from '@/features/tesoreria/AvisoSaldoPago'
 import { AvisosCompra } from './AvisosCompra'
 import { CargarXml, textoDocumento, type FacturaCargada } from './CargarXml'
@@ -92,6 +94,13 @@ function unidadPrecioDe(insumo: InsumoCompra | undefined, unidad: Unidad | null)
  * pago. Con la factura electrónica del proveedor cargada, llega llena: solo se
  * responde qué es cada renglón la primera vez.
  */
+/** Los tres pasos de la compra, como se ven arriba del formulario. */
+const PASOS: readonly [PasoCompra, string, string][] = [
+  [1, 'Proveedor', 'Proveedor y soporte'],
+  [2, 'Lo comprado', 'Lo comprado'],
+  [3, 'Pago', 'El pago'],
+]
+
 export function NuevaCompra() {
   useVolver('/compras', 'Compras')
   const [params, setParams] = useSearchParams()
@@ -131,6 +140,7 @@ export function NuevaCompra() {
   const [insumoNuevo, setInsumoNuevo] = useState<{ clave: string; nombre: string } | null>(null)
   const [iva, setIva] = useState<number | null>(null)
   const [descontada, setDescontada] = useState<boolean | null>(null)
+  const [paso, setPaso] = useState<PasoCompra>(1)
   const [completandoProveedor, setCompletandoProveedor] = useState(false)
   // Lo que la base calculó en el último «Revisar»: con eso se confirma y se guarda.
   const [revisados, setRevisados] = useState<ImpuestosCompra | null>(null)
@@ -265,6 +275,7 @@ export function NuevaCompra() {
   const cargarFactura = (c: FacturaCargada) => {
     const f = c.factura
     setCargada(c)
+    setPaso(1)
     setEmparejes(f.renglones.map(emparejeVacio))
     setTerceroId(buscarProveedor(proveedores.data ?? [], f.emisor).exacto?.id ?? null)
     setFecha(f.fecha)
@@ -327,23 +338,57 @@ export function NuevaCompra() {
     metodo_pago_id: metodoId,
   })
 
-  const revisar = async (ev: React.FormEvent) => {
-    ev.preventDefault()
+  // Lleva al paso y deja el foco en su título, para que el lector de pantalla lo anuncie.
+  const irAPaso = (p: PasoCompra) => {
+    setPaso(p)
+    requestAnimationFrame(() => {
+      const titulo = document.getElementById(`compra-paso-${p}`)
+      titulo?.focus({ preventScroll: true })
+      titulo?.closest('form')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    })
+  }
+
+  // Lo primero que falta de aquí hasta el paso indicado, con el paso donde se arregla.
+  const problemaHasta = (hasta: PasoCompra): { mensaje: string; paso: PasoCompra } | null => {
     if (factura) {
-      if (terceroId === null) return setFalta('Dinos quién es el proveedor de la factura.')
+      if (terceroId === null) return { mensaje: 'Dinos quién es el proveedor de la factura.', paso: 1 }
       const sinResponder = emparejes.findIndex((e) => !emparejeCompleto(e))
-      if (sinResponder >= 0) {
+      if (hasta >= 2 && sinResponder >= 0) {
         const r = factura.renglones[sinResponder]
         const e = emparejes[sinResponder]
-        return setFalta(
-          e.destino === 'insumo' && e.insumo_id !== null
-            ? `Renglón ${sinResponder + 1} («${r.descripcion}»): escribe cuánto trae cada uno y en qué unidad.`
-            : `Renglón ${sinResponder + 1} («${r.descripcion}»): falta decir qué es.`,
-        )
+        return {
+          mensaje:
+            e.destino === 'insumo' && e.insumo_id !== null
+              ? `Renglón ${sinResponder + 1} («${r.descripcion}»): escribe cuánto trae cada uno y en qué unidad.`
+              : `Renglón ${sinResponder + 1} («${r.descripcion}»): falta decir qué es.`,
+          paso: 2,
+        }
       }
     }
-    const previa = validarCompra(borrador(0))
-    if (!previa.ok) return setFalta(previa.mensaje)
+    const r = validarCompra(borrador(0))
+    return !r.ok && r.paso <= hasta ? { mensaje: r.mensaje, paso: r.paso } : null
+  }
+
+  const mostrarProblema = (problema: { mensaje: string; paso: PasoCompra }) => {
+    setFalta(problema.mensaje)
+    if (problema.paso !== paso) irAPaso(problema.paso)
+  }
+
+  // Para avanzar, lo de los pasos anteriores tiene que estar completo; para volver, no.
+  const avanzar = (destino: PasoCompra) => {
+    if (destino > paso) {
+      const problema = problemaHasta((destino - 1) as PasoCompra)
+      if (problema) return mostrarProblema(problema)
+    }
+    setFalta(null)
+    irAPaso(destino)
+  }
+
+  const revisar = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    if (paso < 3) return avanzar((paso + 1) as PasoCompra)
+    const previa = problemaHasta(3)
+    if (previa) return mostrarProblema(previa)
     // Se le pregunta a la base con lo que hay escrito ahora mismo. Si no responde,
     // la compra se puede guardar igual: al registrarla la base vuelve a calcular.
     let calculo: ImpuestosCompra | null = null
@@ -360,7 +405,7 @@ export function NuevaCompra() {
     setImpuestos(calculo)
     setRevisados(calculo)
     const r = validarCompra(borrador(calculo?.retencion ?? 0))
-    if (!r.ok) return setFalta(r.mensaje)
+    if (!r.ok) return mostrarProblema(r)
     setFalta(null)
     registrar.reset()
     setConfirmando(true)
@@ -501,6 +546,47 @@ export function NuevaCompra() {
       </div>
 
       <form onSubmit={revisar} noValidate className={soloCargar || abriendoRecibida ? 'hidden' : 'flex max-w-3xl flex-col gap-4'}>
+        <nav aria-label="Pasos de la compra">
+          <ol className="grid grid-cols-3 gap-2">
+            {PASOS.map(([n, corto]) => (
+              <li key={n}>
+                <button
+                  type="button"
+                  onClick={() => avanzar(n)}
+                  aria-current={paso === n ? 'step' : undefined}
+                  className={cn(
+                    'flex min-h-11 w-full items-center gap-2 rounded-xl border px-2 py-2 text-left text-sm transition-colors sm:px-3',
+                    paso === n ? 'border-primary bg-primary/10 font-semibold text-foreground' : 'border-border text-muted-foreground hover:bg-muted',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                      paso === n ? 'bg-primary text-primary-foreground' : n < paso ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {n < paso ? <Check className="size-3.5" aria-hidden /> : n}
+                  </span>
+                  <span className="min-w-0 truncate">
+                    <span className="sr-only">Paso {n}: </span>
+                    {corto}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        {paso > 1 && proveedor && (
+          <p className="text-sm text-muted-foreground">
+            {proveedor.nombre} · {formatoFecha(fecha)}
+            {paso === 3 && total > 0 ? ` · ${formatoCosto(total)}` : ''}
+          </p>
+        )}
+
+        <div className={paso === 1 ? 'flex flex-col gap-4' : 'hidden'}>
+          <h2 id="compra-paso-1" tabIndex={-1} className="sr-only">
+            Paso 1 de 3: {PASOS[0][2]}
+          </h2>
         <Card>
           <CardHeader>
             <CardTitle>¿A quién le compraste?</CardTitle>
@@ -616,6 +702,40 @@ export function NuevaCompra() {
           </CardContent>
         </Card>
 
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Soporte</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              {factura && <p className="text-sm">El archivo de la factura (XML) se guarda con la compra: no hay que adjuntarlo.</p>}
+              <Field data-invalid={Boolean(errorArchivo)}>
+                <FieldLabel>{factura ? 'PDF o foto de la factura (opcional)' : 'Foto de la factura o el recibo (opcional)'}</FieldLabel>
+                <CampoComprobante archivo={archivo} alCambiar={setArchivo} alError={setErrorArchivo} etiqueta="Adjuntar foto del soporte" />
+                {errorArchivo ? <FieldError>{errorArchivo}</FieldError> : <FieldDescription>La puedes adjuntar después desde la compra.</FieldDescription>}
+              </Field>
+              {/* La nota casi nunca se usa: queda plegada para que el formulario sea más corto. */}
+              {conNota || nota ? (
+                <Field>
+                  <FieldLabel htmlFor="compra-nota">Nota (opcional)</FieldLabel>
+                  <Input id="compra-nota" value={nota} maxLength={300} autoFocus={conNota && !nota} onChange={(ev) => setNota(ev.target.value)} />
+                </Field>
+              ) : (
+                <Button type="button" variant="ghost" className="self-start px-2 text-primary" onClick={() => setConNota(true)}>
+                  <Plus data-icon="inline-start" />
+                  Añadir una nota
+                </Button>
+              )}
+            </FieldGroup>
+          </CardContent>
+        </Card>
+        </div>
+
+        <div className={paso === 2 ? 'flex flex-col gap-4' : 'hidden'}>
+          <h2 id="compra-paso-2" tabIndex={-1} className="sr-only">
+            Paso 2 de 3: {PASOS[1][2]}
+          </h2>
         <Card>
           <CardHeader>
             <CardTitle>¿Qué compraste?</CardTitle>
@@ -855,6 +975,12 @@ export function NuevaCompra() {
           </CardContent>
         </Card>
 
+        </div>
+
+        <div className={paso === 3 ? 'flex flex-col gap-4' : 'hidden'}>
+          <h2 id="compra-paso-3" tabIndex={-1} className="sr-only">
+            Paso 3 de 3: {PASOS[2][2]}
+          </h2>
         <Card>
           <CardHeader>
             <CardTitle>¿Ya la pagaste?</CardTitle>
@@ -916,34 +1042,6 @@ export function NuevaCompra() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Soporte</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              {factura && <p className="text-sm">El archivo de la factura (XML) se guarda con la compra: no hay que adjuntarlo.</p>}
-              <Field data-invalid={Boolean(errorArchivo)}>
-                <FieldLabel>{factura ? 'PDF o foto de la factura (opcional)' : 'Foto de la factura o el recibo (opcional)'}</FieldLabel>
-                <CampoComprobante archivo={archivo} alCambiar={setArchivo} alError={setErrorArchivo} etiqueta="Adjuntar foto del soporte" />
-                {errorArchivo ? <FieldError>{errorArchivo}</FieldError> : <FieldDescription>La puedes adjuntar después desde la compra.</FieldDescription>}
-              </Field>
-              {/* La nota casi nunca se usa: queda plegada para que el formulario sea más corto. */}
-              {conNota || nota ? (
-                <Field>
-                  <FieldLabel htmlFor="compra-nota">Nota (opcional)</FieldLabel>
-                  <Input id="compra-nota" value={nota} maxLength={300} autoFocus={conNota && !nota} onChange={(ev) => setNota(ev.target.value)} />
-                </Field>
-              ) : (
-                <Button type="button" variant="ghost" className="self-start px-2 text-primary" onClick={() => setConNota(true)}>
-                  <Plus data-icon="inline-start" />
-                  Añadir una nota
-                </Button>
-              )}
-            </FieldGroup>
-          </CardContent>
-        </Card>
-
         {impuestos && impuestos.avisos.length > 0 && (
           <Card>
             <CardHeader>
@@ -956,18 +1054,34 @@ export function NuevaCompra() {
           </Card>
         )}
 
+        </div>
+
         {falta && (
           <Alert variant="destructive">
             <AlertDescription>{falta}</AlertDescription>
           </Alert>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button asChild type="button" variant="outline">
-            <Link to="/compras">Cancelar</Link>
-          </Button>
-          <Button type="submit" disabled={revisando || Boolean(registrada)}>
-            {revisando ? 'Revisando…' : 'Revisar'}
-          </Button>
+          {paso === 1 ? (
+            <Button asChild type="button" variant="outline">
+              <Link to="/compras">Cancelar</Link>
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" onClick={() => avanzar((paso - 1) as PasoCompra)}>
+              <ChevronLeft data-icon="inline-start" />
+              Atrás
+            </Button>
+          )}
+          {paso < 3 ? (
+            <Button type="submit" disabled={Boolean(registrada)}>
+              Siguiente
+              <ChevronRight data-icon="inline-end" />
+            </Button>
+          ) : (
+            <Button type="submit" disabled={revisando || Boolean(registrada)}>
+              {revisando ? 'Revisando…' : 'Revisar'}
+            </Button>
+          )}
         </div>
       </form>
 

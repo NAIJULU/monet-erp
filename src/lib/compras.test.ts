@@ -148,7 +148,7 @@ describe('validar la compra antes de enviarla (unit:com-12)', () => {
   })
 
   it('pagada en parte exige un valor que no pase del total', () => {
-    expect(validarCompra(borrador({ comoPago: 'parte', valorPagado: null }), HOY)).toEqual({ ok: false, mensaje: 'Escribe cuánto pagaste.' })
+    expect(validarCompra(borrador({ comoPago: 'parte', valorPagado: null }), HOY)).toEqual({ ok: false, mensaje: 'Escribe cuánto pagaste.', paso: 3 })
     expect(validarCompra(borrador({ comoPago: 'parte', valorPagado: 40000 }), HOY)).toMatchObject({
       ok: true,
       pago: { valor: 40000, metodo_pago_id: 1, toda: false },
@@ -159,21 +159,22 @@ describe('validar la compra antes de enviarla (unit:com-12)', () => {
   })
 
   it('si pagó, pide con qué', () => {
-    expect(validarCompra(borrador({ metodo_pago_id: null }), HOY)).toEqual({ ok: false, mensaje: 'Elige con qué pagaste.' })
+    expect(validarCompra(borrador({ metodo_pago_id: null }), HOY)).toEqual({ ok: false, mensaje: 'Elige con qué pagaste.', paso: 3 })
   })
 
   it('dice qué falta en palabras de quien compra', () => {
-    expect(validarCompra(borrador({ tercero_id: null }), HOY)).toEqual({ ok: false, mensaje: 'Elige a quién le compraste.' })
-    expect(validarCompra(borrador({ lineas: [] }), HOY)).toEqual({ ok: false, mensaje: 'Agrega al menos una cosa comprada.' })
-    expect(validarCompra(borrador({ fecha: '2026-12-12' }), HOY)).toEqual({ ok: false, mensaje: 'La fecha no puede ser futura.' })
-    expect(validarCompra(borrador({ lineas: [insumo({ insumo_id: null })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Elige qué compraste.' })
+    expect(validarCompra(borrador({ tercero_id: null }), HOY)).toEqual({ ok: false, mensaje: 'Elige a quién le compraste.', paso: 1 })
+    expect(validarCompra(borrador({ lineas: [] }), HOY)).toEqual({ ok: false, mensaje: 'Agrega al menos una cosa comprada.', paso: 2 })
+    expect(validarCompra(borrador({ fecha: '2026-12-12' }), HOY)).toEqual({ ok: false, mensaje: 'La fecha no puede ser futura.', paso: 1 })
+    expect(validarCompra(borrador({ lineas: [insumo({ insumo_id: null })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Elige qué compraste.', paso: 2 })
     expect(validarCompra(borrador({ lineas: [insumo(), insumo({ cantidad: null })] }), HOY)).toEqual({
       ok: false,
       mensaje: 'Ítem 2: Escribe cuánto compraste.',
+      paso: 2,
     })
-    expect(validarCompra(borrador({ lineas: [insumo({ unidad: null })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Elige la unidad.' })
-    expect(validarCompra(borrador({ lineas: [insumo({ valor: 0 })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Escribe cuánto pagaste.' })
-    expect(validarCompra(borrador({ lineas: [gasto({ categoria_id: null })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Elige en qué se gastó.' })
+    expect(validarCompra(borrador({ lineas: [insumo({ unidad: null })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Elige la unidad.', paso: 2 })
+    expect(validarCompra(borrador({ lineas: [insumo({ valor: 0 })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Escribe cuánto pagaste.', paso: 2 })
+    expect(validarCompra(borrador({ lineas: [gasto({ categoria_id: null })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Elige en qué se gastó.', paso: 2 })
   })
 
   it('un pago posterior no pasa del saldo ni es anterior a la compra', () => {
@@ -213,7 +214,7 @@ describe('compras con IVA, retención y equipos (unit:com-01)', () => {
     const r = validarCompra(borrador({ lineas: [equipo()] }), HOY)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.datos.lineas).toEqual([{ destino: 'activo', descripcion: 'Congelador', valor: 2400000 }])
-    expect(validarCompra(borrador({ lineas: [equipo({ descripcion: ' ' })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Escribe qué equipo compraste.' })
+    expect(validarCompra(borrador({ lineas: [equipo({ descripcion: ' ' })] }), HOY)).toEqual({ ok: false, mensaje: 'Ítem 1: Escribe qué equipo compraste.', paso: 2 })
   })
 
   it('el IVA es opcional y no puede ser todo lo pagado', () => {
@@ -221,11 +222,11 @@ describe('compras con IVA, retención y equipos (unit:com-01)', () => {
     expect(sin.ok && sin.datos.iva).toBeUndefined()
     const con = validarCompra(borrador({ iva: 15647 }), HOY)
     expect(con.ok && con.datos.iva).toBe(15647)
-    expect(validarCompra(borrador({ iva: 98000 }), HOY)).toEqual({ ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.' })
+    expect(validarCompra(borrador({ iva: 98000 }), HOY)).toEqual({ ok: false, mensaje: 'El IVA no puede ser igual ni mayor que lo que pagaste.', paso: 2 })
   })
 
   it('si hay retención hay que decir si se descontó', () => {
-    expect(validarCompra(borrador({ retencion: 2450 }), HOY)).toEqual({ ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.' })
+    expect(validarCompra(borrador({ retencion: 2450 }), HOY)).toEqual({ ok: false, mensaje: 'Dinos si le descontaste la retención al proveedor.', paso: 3 })
     expect(validarCompra(borrador({ retencion: 0 }), HOY).ok).toBe(true)
   })
 
