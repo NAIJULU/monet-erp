@@ -70,7 +70,7 @@ export function TarjetaCosto({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
+        <CardTitle className="flex flex-wrap items-center gap-2">
           Costo y margen <InsigniaCosto estado={costo.estado} />
         </CardTitle>
         <CardDescription>Por unidad vendida. No incluye la mano de obra de la dueña en la mezcla.</CardDescription>

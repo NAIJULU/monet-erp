@@ -64,7 +64,7 @@ export function PortalDetalle() {
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Productos</CardTitle>
+              <CardTitle>Productos</CardTitle>
             </CardHeader>
             <CardContent>
               <DetalleLineas pedido={p} />
@@ -78,7 +78,7 @@ export function PortalDetalle() {
           {p.notas && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Notas</CardTitle>
+                <CardTitle>Notas</CardTitle>
               </CardHeader>
               <CardContent className="text-sm whitespace-pre-wrap">{p.notas}</CardContent>
             </Card>
@@ -99,7 +99,7 @@ export function PortalDetalle() {
         </div>
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Seguimiento</CardTitle>
+            <CardTitle>Seguimiento</CardTitle>
           </CardHeader>
           <CardContent>
             <HistorialPedido historial={p.historial} />

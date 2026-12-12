@@ -49,7 +49,7 @@ export function Usuarios() {
           Invitar usuario
         </Button>
       </div>
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card">
         {perfiles.data.map((p) => (
           <li key={p.id}>
             <button

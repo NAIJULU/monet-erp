@@ -95,7 +95,7 @@ export function DetalleProducto() {
             clientes={clientes.data ?? []}
             alConfirmar={() => setConfirmando(true)}
           />
-          <div className="mt-4 rounded-2xl bg-card">
+          <div className="mt-4 rounded-xl bg-card">
             <HistorialCosto item={{ tipo: 'producto', id: presentacion.id }} unidad="und" />
           </div>
           <ImpuestosProducto productoId={producto.id} />
@@ -103,7 +103,7 @@ export function DetalleProducto() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Receta</CardTitle>
+            <CardTitle>Receta</CardTitle>
             <CardDescription>
               Rinde:{' '}
               <strong className="text-foreground">

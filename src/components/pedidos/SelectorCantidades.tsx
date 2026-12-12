@@ -34,7 +34,7 @@ export function SelectorCantidades({
   textoSinPrecio?: string
 }) {
   return (
-    <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
       {presentaciones.map((p) => {
         const cantidad = cantidades[p.id] ?? 0
         const manual = manuales?.[p.id]

@@ -27,11 +27,11 @@ export function Clientes() {
     <>
       <EncabezadoPagina titulo="Clientes y precios" descripcion="Fichas de clientes y reglas de precio." />
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'precios' ? { vista: v } : {}, { replace: true })}>
-        <TabsList className="mb-4 w-full sm:w-auto">
-          <TabsTrigger value="clientes" className="flex-1 sm:flex-none">
+        <TabsList className="mb-4 w-full sm:w-fit">
+          <TabsTrigger value="clientes">
             Clientes
           </TabsTrigger>
-          <TabsTrigger value="precios" className="flex-1 sm:flex-none">
+          <TabsTrigger value="precios">
             Reglas de precio
           </TabsTrigger>
         </TabsList>
@@ -84,12 +84,12 @@ function ListaClientes() {
               <li key={c.id}>
                 <Link
                   to={`/clientes/${c.id}`}
-                  className="block rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className="block rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   <Card className="transition-colors hover:bg-muted/40">
                     <CardContent className="flex items-center gap-3">
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <p className="font-heading text-lg leading-tight">{c.nombre}</p>
+                        <p className="tipo-encabezado">{c.nombre}</p>
                         <p className="text-sm text-muted-foreground">
                           {NOMBRE_TIPO_CLIENTE[c.tipo]}
                           {c.ciudad && ` · ${c.ciudad}`}
@@ -205,7 +205,7 @@ function Grupo({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle>
           {enlace ? (
             <Link to={enlace} className="underline-offset-4 hover:underline">
               {titulo}

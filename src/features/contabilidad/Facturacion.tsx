@@ -156,7 +156,7 @@ export function Facturacion() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Reglas</CardTitle>
+          <CardTitle>Reglas</CardTitle>
           <CardDescription>Ningún valor viene puesto: confírmalos con quien lleva la contabilidad.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -187,7 +187,7 @@ export function Facturacion() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Cómo se llama cada cosa en InstaPOS</CardTitle>
+          <CardTitle>Cómo se llama cada cosa en InstaPOS</CardTitle>
           <CardDescription>
             Escribe el nombre o el código tal como aparece en InstaPOS. Lo que quede vacío no se envía: el documento espera y te dice qué falta.
           </CardDescription>

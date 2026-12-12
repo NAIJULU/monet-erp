@@ -12,7 +12,7 @@ export function Notas({ secciones }: { secciones: SeccionNotas[] }) {
       </Alert>
       {secciones.map((s) => (
         <section key={s.titulo} className="break-inside-avoid">
-          <h3 className="font-heading text-base font-semibold">{s.titulo}</h3>
+          <h3 className="font-semibold">{s.titulo}</h3>
           {s.parrafos.map((p, n) => (
             <p key={n} className="mt-1.5 text-sm">
               {p}

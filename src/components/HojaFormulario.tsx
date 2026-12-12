@@ -24,7 +24,7 @@ export function HojaFormulario({
       <Dialog open={abierta} onOpenChange={alCambiar}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl">{titulo}</DialogTitle>
+            <DialogTitle>{titulo}</DialogTitle>
             {descripcion ? <DialogDescription>{descripcion}</DialogDescription> : null}
           </DialogHeader>
           {children}
@@ -37,7 +37,7 @@ export function HojaFormulario({
     <Drawer open={abierta} onOpenChange={alCambiar} repositionInputs={false}>
       <DrawerContent className="max-h-[92dvh]">
         <DrawerHeader className="text-left">
-          <DrawerTitle className="font-heading text-xl">{titulo}</DrawerTitle>
+          <DrawerTitle>{titulo}</DrawerTitle>
           {descripcion ? <DrawerDescription>{descripcion}</DrawerDescription> : null}
         </DrawerHeader>
         <div className="overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">{children}</div>

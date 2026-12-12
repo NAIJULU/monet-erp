@@ -124,11 +124,11 @@ export function Inventario() {
       <ContarTodo abierta={contandoTodo && !existencias.isPending} alCambiar={contarTodo} items={items} />
 
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'movimientos' ? { vista: v } : {}, { replace: true })}>
-        <TabsList className="mb-4 w-full sm:w-auto">
-          <TabsTrigger value="existencias" className="flex-1 sm:flex-none">
+        <TabsList className="mb-4 w-full sm:w-fit">
+          <TabsTrigger value="existencias">
             Existencias
           </TabsTrigger>
-          <TabsTrigger value="movimientos" className="flex-1 sm:flex-none">
+          <TabsTrigger value="movimientos">
             Movimientos
           </TabsTrigger>
         </TabsList>
@@ -203,7 +203,7 @@ function Existencias({
       {alertas.length > 0 && (
         <Card className="border-destructive/30 bg-danger-soft/40">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2">
               <TriangleAlert className="size-5 text-destructive" aria-hidden="true" />
               {alertas.length} {alertas.length === 1 ? 'alerta' : 'alertas'} de inventario
             </CardTitle>
@@ -226,7 +226,7 @@ function Existencias({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Producto terminado</CardTitle>
+          <CardTitle>Producto terminado</CardTitle>
           {verPedidos && <CardDescription>“Por producir” compara los pedidos activos con la existencia.</CardDescription>}
         </CardHeader>
         <CardContent>
@@ -240,7 +240,7 @@ function Existencias({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Ingredientes y empaques</CardTitle>
+          <CardTitle>Ingredientes y empaques</CardTitle>
           {sinUnidad.length > 0 && (
             <CardDescription>
               {sinUnidad.length} sin unidad de inventario: no se pueden registrar ni descontar.

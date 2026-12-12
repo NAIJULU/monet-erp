@@ -364,7 +364,7 @@ function PorProducto({ impuestos, productos, hoy, edita }: { impuestos: Impuesto
             {edita && !i.confirmado && (
               <p className="text-sm text-muted-foreground">Para responder «Sí» confirma primero su tarifa arriba. «No» se puede responder ya.</p>
             )}
-            <ul className="divide-y divide-border rounded-2xl border border-border">
+            <ul className="divide-y divide-border rounded-xl border border-border">
               {visibles.map((p) => (
                 <FilaProducto
                   key={`${p.id}-${mismaRespuesta(p, i.id)}`}

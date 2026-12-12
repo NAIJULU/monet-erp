@@ -82,7 +82,7 @@ export function Compras() {
         {(saldos.data?.length ?? 0) > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Le debes a…</CardTitle>
+              <CardTitle>Le debes a…</CardTitle>
               <CardDescription>
                 En total {formatoPesos(deuda)} a {contar(saldos.data!.length, 'proveedor', 'proveedores')}.
               </CardDescription>
@@ -106,7 +106,7 @@ export function Compras() {
         {nPorConfirmar > 0 && vista !== 'por_confirmar' && (
           <Card aria-label="Facturas por correo">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
+              <CardTitle className="flex items-center gap-2">
                 <Inbox className="size-5 text-primary" aria-hidden="true" />
                 {nPorConfirmar === 1 ? 'Llegó una factura por correo' : `Llegaron ${nPorConfirmar} facturas por correo`}
               </CardTitle>
@@ -180,7 +180,7 @@ export function Compras() {
             accion={!busqueda.trim() && botonRegistrar}
           />
         ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card" aria-label="Compras">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card" aria-label="Compras">
             {filas.map((c) => (
               <li key={c.id}>
                 <Link

@@ -101,7 +101,7 @@ export function Ferias() {
                         <CardContent className="flex flex-col gap-3">
                           <Link to={`/ferias/${e.id}`} className="flex items-center gap-3 rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                             <div className="min-w-0 flex-1 space-y-1.5">
-                              <p className="font-heading text-lg leading-tight">{e.nombre}</p>
+                              <p className="tipo-encabezado">{e.nombre}</p>
                               <p className="text-sm text-muted-foreground">
                                 {formatoFecha(e.fecha_inicio)}
                                 {e.fecha_fin && e.fecha_fin !== e.fecha_inicio && ` – ${formatoFecha(e.fecha_fin)}`}

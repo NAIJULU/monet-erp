@@ -57,7 +57,7 @@ export function Equipos({ edita }: { edita: boolean }) {
             {porDefinir > 0 &&
               ` ${porDefinir === 1 ? 'A un equipo le falta' : `A ${porDefinir} equipos les falta`} la vida útil: mientras tanto no se desgasta en los libros.`}
           </p>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card" aria-label="Equipos">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card" aria-label="Equipos">
             {equipos.data.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-56">

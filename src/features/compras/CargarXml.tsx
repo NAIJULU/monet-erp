@@ -90,7 +90,7 @@ export function CargarXml({
     return (
       <Card aria-label="Factura cargada">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2">
             <FileCheck2 className="size-5 text-primary" aria-hidden="true" />
             Factura {f.numero}
           </CardTitle>
@@ -136,7 +136,7 @@ export function CargarXml({
   return (
     <Card aria-label="Cargar factura">
       <CardHeader>
-        <CardTitle className="text-lg">{destacado ? 'Carga la factura del proveedor' : '¿Te mandaron la factura electrónica?'}</CardTitle>
+        <CardTitle>{destacado ? 'Carga la factura del proveedor' : '¿Te mandaron la factura electrónica?'}</CardTitle>
         <CardDescription>
           Busca en el correo del proveedor el archivo XML o el ZIP, y cárgalo: la compra se llena sola y la factura queda guardada.
         </CardDescription>

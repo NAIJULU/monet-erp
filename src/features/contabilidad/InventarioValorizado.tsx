@@ -81,7 +81,7 @@ export function InventarioValorizado() {
           descripcion="Cuando se registre una compra de insumos o una producción, aquí aparece su valor."
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
               <tr>
@@ -116,7 +116,7 @@ export function InventarioValorizado() {
       )}
 
       {descubiertos.length > 0 && (
-        <section aria-labelledby="inv-descubiertos" className="rounded-2xl border border-warning/30 bg-warning-soft/40 p-4 text-sm">
+        <section aria-labelledby="inv-descubiertos" className="rounded-xl border border-warning/30 bg-warning-soft/40 p-4 text-sm">
           <h3 id="inv-descubiertos" className="font-semibold">
             Se gastó más de lo que había entrado
           </h3>
@@ -137,7 +137,7 @@ export function InventarioValorizado() {
       <BajoCosto items={items} />
 
       <section aria-labelledby="inv-kardex" className="flex flex-col gap-3">
-        <h3 id="inv-kardex" className="font-heading text-lg font-semibold">
+        <h3 id="inv-kardex" className="text-lg font-semibold">
           Historial de costo y movimientos de un ítem
         </h3>
         <Field className="sm:max-w-sm">
@@ -177,7 +177,7 @@ function BajoCosto({ items }: { items: ItemValorizado[] }) {
   const nombre = (id: number) => items.find((i) => i.tipo === 'producto' && i.id === id)?.nombre ?? `Producto #${id}`
 
   return (
-    <section aria-labelledby="inv-bajo-costo" className="rounded-2xl border border-border bg-card p-4 text-sm">
+    <section aria-labelledby="inv-bajo-costo" className="rounded-xl border border-border bg-card p-4 text-sm">
       <h3 id="inv-bajo-costo" className="font-semibold">
         Se venden por debajo de lo que cuestan
       </h3>
@@ -237,7 +237,7 @@ function Kardex({ item }: { item: ItemValorizado }) {
           Descargar movimientos
         </Button>
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[40rem] text-sm">
           <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
             <tr>

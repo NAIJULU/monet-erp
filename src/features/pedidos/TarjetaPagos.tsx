@@ -29,7 +29,7 @@ export function TarjetaPagos({ pedido, admin }: { pedido: Pedido; admin: boolean
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
+        <CardTitle className="flex flex-wrap items-center gap-2">
           Pagos
           {pagos.data && (pagado >= pedido.total && pedido.total > 0 ? <Badge variant="success">Pagado</Badge> : <Badge variant="warning">Saldo {formatoPesos(saldo)}</Badge>)}
         </CardTitle>

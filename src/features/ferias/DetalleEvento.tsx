@@ -183,7 +183,7 @@ export function DetalleEvento() {
           )}
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Resumen</CardTitle>
+              <CardTitle>Resumen</CardTitle>
               <CardDescription>
                 {formatoNumero(resumen.unidades)} unidades vendidas
                 {resumen.ventasPendientes > 0 && ` · ${formatoPesos(resumen.ventasPendientes)} aún sin enviar`}
@@ -307,7 +307,7 @@ export function DetalleEvento() {
       {admin && enLinea && (
         <Card className="mt-4">
           <CardHeader>
-            <CardTitle className="text-lg">Administración del evento</CardTitle>
+            <CardTitle>Administración del evento</CardTitle>
             <CardDescription>{productos.length} productos en la lista de precios.</CardDescription>
             <CardAction>
               <Button size="sm" variant="outline" onClick={() => setEditandoPrecios(true)}>

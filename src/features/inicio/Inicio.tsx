@@ -196,7 +196,7 @@ function ResumenNegocio() {
 
 function Indicador({ etiqueta, valor, detalle, enlace }: { etiqueta: string; valor: string | null; detalle?: string; enlace: string }) {
   return (
-    <Link to={enlace} className="rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+    <Link to={enlace} className="rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
       <Card className="h-full transition-colors hover:bg-muted/40">
         <CardContent className="flex flex-col gap-1">
           <p className="text-sm text-muted-foreground">{etiqueta}</p>
@@ -228,7 +228,7 @@ function TarjetaLista({
   return (
     <Card className={tono === 'alerta' ? 'border-warning/30 bg-warning-soft/30' : undefined}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
+        <CardTitle className="flex items-center gap-2">
           <Icono className={cn('size-5', tono === 'alerta' ? 'text-warning' : 'text-primary')} aria-hidden="true" />
           {titulo}
         </CardTitle>

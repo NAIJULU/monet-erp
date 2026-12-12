@@ -87,7 +87,7 @@ export function DetallePedido() {
           <div className="flex flex-col gap-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Estado</CardTitle>
+                <CardTitle>Estado</CardTitle>
                 <CardDescription>
                   <span
                     className={
@@ -106,7 +106,7 @@ export function DetallePedido() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Productos</CardTitle>
+                <CardTitle>Productos</CardTitle>
                 {cerrado ? (
                   <CardDescription>Pedido cerrado: los productos y precios ya no cambian.</CardDescription>
                 ) : (
@@ -132,7 +132,7 @@ export function DetallePedido() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Entrega y notas para el cliente</CardTitle>
+                <CardTitle>Entrega y notas para el cliente</CardTitle>
                 <CardAction>
                   <Button size="sm" variant="outline" onClick={() => setEditandoEntrega(true)}>
                     <Pencil data-icon="inline-start" />
@@ -154,7 +154,7 @@ export function DetallePedido() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Enviar al cliente</CardTitle>
+                <CardTitle>Enviar al cliente</CardTitle>
                 <CardDescription>Resumen con productos, precios y total. No incluye notas internas.</CardDescription>
               </CardHeader>
               <CardContent>
@@ -173,7 +173,7 @@ export function DetallePedido() {
             />
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Historial</CardTitle>
+                <CardTitle>Historial</CardTitle>
               </CardHeader>
               <CardContent>
                 <HistorialPedido historial={p.historial} />

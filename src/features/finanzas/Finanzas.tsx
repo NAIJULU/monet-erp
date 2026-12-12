@@ -142,7 +142,7 @@ export function Finanzas() {
         descripcion={admin ? 'Todo el dinero que entra y sale.' : 'Los ingresos y gastos que tú registras.'}
       />
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'caja' ? { vista: 'caja' } : {}, { replace: true })}>
-        <TabsList className="mb-4 w-full sm:w-auto">
+        <TabsList className="mb-4 w-full sm:w-fit">
           <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
           <TabsTrigger value="caja">Caja y bancos</TabsTrigger>
         </TabsList>
@@ -152,11 +152,12 @@ export function Finanzas() {
         <TabsContent value="movimientos">
       {puedeRegistrar && (
         <div className="mb-5 grid grid-cols-2 gap-2 sm:flex">
-          <Button onClick={() => setFormulario({ iniciales: { tipo: 'ingreso' } })}>
+          {/* Ingreso y gasto son acciones parejas: mismo estilo para las dos. */}
+          <Button variant="secondary" onClick={() => setFormulario({ iniciales: { tipo: 'ingreso' } })}>
             <ArrowDownLeft data-icon="inline-start" />
             Ingreso
           </Button>
-          <Button variant="outline" onClick={() => setFormulario({ iniciales: { tipo: 'gasto' } })}>
+          <Button variant="secondary" onClick={() => setFormulario({ iniciales: { tipo: 'gasto' } })}>
             <ArrowUpRight data-icon="inline-start" />
             Gasto
           </Button>
@@ -238,7 +239,7 @@ export function Finanzas() {
               {dias.map((dia) => [dia, porDia[dia]] as const).map(([dia, lista]) => (
                 <section key={dia}>
                   <h2 className="mb-2 text-sm font-semibold text-muted-foreground first-letter:uppercase">{formatoFecha(dia, 'larga')}</h2>
-                  <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+                  <ul className="divide-y divide-border rounded-xl border border-border bg-card">
                     {lista.map((m) =>
                       'clave' in m ? (
                         <li key={m.clave}>

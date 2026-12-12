@@ -21,12 +21,12 @@ export function TarjetaPedido({
   const entrega = etiquetaEntrega(pedido.fecha_solicitada, { cerrado })
   const productos = pedido.lineas.map((l) => `${formatoNumero(l.cantidad)} ${l.producto}`).join(', ')
   return (
-    <Link to={enlace} className="block rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+    <Link to={enlace} className="block rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
       <Card className="transition-colors hover:bg-muted/40">
         <CardContent className="flex items-center gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-heading text-lg leading-tight">
+              <span className="tipo-encabezado">
                 #{pedido.id}
                 {mostrarCliente && ` · ${pedido.cliente}`}
               </span>

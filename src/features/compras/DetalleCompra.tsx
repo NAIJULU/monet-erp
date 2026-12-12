@@ -144,7 +144,7 @@ export function DetalleCompra() {
       {!anulada && c.avisos.length > 0 && (
         <Card className="mb-4">
           <CardHeader>
-            <CardTitle className="text-lg">Para tener en cuenta</CardTitle>
+            <CardTitle>Para tener en cuenta</CardTitle>
           </CardHeader>
           <CardContent>
             <AvisosCompra
@@ -202,7 +202,7 @@ export function DetalleCompra() {
       {(docSoporte || soportesAnulados.length > 0) && (
         <Card className="mb-4" data-tarjeta="documento-soporte">
           <CardHeader>
-            <CardTitle className="text-lg">Documento soporte electrónico</CardTitle>
+            <CardTitle>Documento soporte electrónico</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {docSoporte && <EstadoDocumento doc={docSoporte} puedeReintentar={puedeAnular} />}
@@ -226,7 +226,7 @@ export function DetalleCompra() {
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Lo comprado</CardTitle>
+              <CardTitle>Lo comprado</CardTitle>
               <CardDescription>
                 {NOMBRE_SOPORTE[c.tipo_soporte]}
                 {c.numero_soporte ? ` · ${c.numero_soporte}` : ''}
@@ -323,7 +323,7 @@ export function DetalleCompra() {
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Pagos</CardTitle>
+              <CardTitle>Pagos</CardTitle>
               <CardDescription>
                 {anulada ? (
                   'La compra está anulada.'
@@ -377,7 +377,7 @@ export function DetalleCompra() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Soporte</CardTitle>
+              <CardTitle>Soporte</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               {c.xml_path && (

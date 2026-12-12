@@ -41,7 +41,7 @@ export function TarjetaFactura({ pedido }: { pedido: Pedido }) {
   return (
     <Card data-tarjeta="factura">
       <CardHeader>
-        <CardTitle className="text-lg">Factura</CardTitle>
+        <CardTitle>Factura</CardTitle>
         {vigente && (
           <CardDescription>
             {pedido.facturar_a ? `A nombre de ${nombres[pedido.facturar_a]}.` : 'Falta elegir a nombre de quién va.'}

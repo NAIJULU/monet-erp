@@ -26,7 +26,7 @@ export function MiCuenta() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">{perfil.nombre || 'Sin nombre'}</CardTitle>
+            <CardTitle>{perfil.nombre || 'Sin nombre'}</CardTitle>
             <CardDescription>{sesion?.user.email}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -57,7 +57,7 @@ export function MiCuenta() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Cambiar contraseña</CardTitle>
+            <CardTitle>Cambiar contraseña</CardTitle>
             <CardDescription>Seguirás con la sesión abierta en este dispositivo.</CardDescription>
           </CardHeader>
           <CardContent>

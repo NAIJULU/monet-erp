@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { EstadoVacio } from '@/components/EstadoVacio'
+import { FilaPastillas, Pastilla } from '@/components/Pastilla'
 import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { TarjetaPedido } from '@/components/pedidos/TarjetaPedido'
 import { Button } from '@/components/ui/button'
@@ -58,23 +59,14 @@ export function Pedidos() {
       <div className="flex flex-col gap-4">
         {!sinPedidos && <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por cliente o número" />}
         {!sinPedidos && (
-          <div className="-mx-4 flex gap-2 overflow-x-auto scrollbar-none px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filtrar por estado">
+          <FilaPastillas etiqueta="Filtrar por estado">
             {chips.map((c) => (
-              <button
-                key={c.codigo}
-                type="button"
-                aria-pressed={filtro === c.codigo}
-                onClick={() => setFiltro(c.codigo)}
-                className={cn(
-                  'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
-                  filtro === c.codigo ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
-                )}
-              >
+              <Pastilla key={c.codigo} activa={filtro === c.codigo} onClick={() => setFiltro(c.codigo)}>
                 {c.nombre}
                 <span className={cn('tabular-nums', filtro === c.codigo ? 'opacity-80' : 'text-muted-foreground')}>{c.n}</span>
-              </button>
+              </Pastilla>
             ))}
-          </div>
+          </FilaPastillas>
         )}
 
         {pedidos.isPending ? (

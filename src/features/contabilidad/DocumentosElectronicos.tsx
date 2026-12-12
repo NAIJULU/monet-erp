@@ -43,7 +43,7 @@ export function DocumentosElectronicos({ edita }: { edita: boolean }) {
   return (
     <section id="documentos-electronicos" aria-labelledby="titulo-documentos-electronicos" className="flex flex-col gap-4 scroll-mt-24">
       <div>
-        <h2 id="titulo-documentos-electronicos" className="font-heading text-lg font-semibold">
+        <h2 id="titulo-documentos-electronicos" className="text-lg font-semibold">
           Documentos electrónicos
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -54,7 +54,7 @@ export function DocumentosElectronicos({ edita }: { edita: boolean }) {
       {ventas.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">{contar(ventas.length, 'venta sin factura', 'ventas sin factura')}</h3>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card" data-lista="ventas-sin-factura">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card" data-lista="ventas-sin-factura">
             {ventas.map((v) => {
               const doc = documento(v.documento_id)
               return (
@@ -109,7 +109,7 @@ export function DocumentosElectronicos({ edita }: { edita: boolean }) {
       {sinVenta.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">{contar(sinVenta.length, 'documento sin su venta o su compra', 'documentos sin su venta o su compra')}</h3>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card" data-lista="facturas-sin-venta">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card" data-lista="facturas-sin-venta">
             {sinVenta.map((f) => (
               <li key={f.documento_id} className="flex flex-col gap-2 px-4 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -149,7 +149,7 @@ export function DocumentosElectronicos({ edita }: { edita: boolean }) {
       {soportes.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">{contar(soportes.length, 'documento soporte sin salir', 'documentos soporte sin salir')}</h3>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card" data-lista="soportes-abiertos">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card" data-lista="soportes-abiertos">
             {soportes.map((d) => (
               <li key={d.id} className="flex flex-col gap-2 px-4 py-3">
                 <Link to={`/compras/${d.compra_id}`} className="font-medium underline-offset-4 hover:underline">

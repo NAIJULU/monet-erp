@@ -43,7 +43,7 @@ export function MovimientosCuenta({
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-card" aria-label="Movimientos">
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card" aria-label="Movimientos">
         {filas.map((m, i) => {
           const entra = (m.entra ?? 0) - (m.sale ?? 0) >= 0
           const valor = Math.abs((m.entra ?? 0) - (m.sale ?? 0))

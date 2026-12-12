@@ -58,17 +58,17 @@ export function Informes() {
           }}
         />
         <Tabs value={vista} onValueChange={(v) => setParams(v === 'ventas' ? {} : { vista: v }, { replace: true })}>
-          <TabsList className="mb-4 w-full sm:w-auto">
-            <TabsTrigger value="ventas" className="flex-1 sm:flex-none">
+          <TabsList className="mb-4 w-full sm:w-fit">
+            <TabsTrigger value="ventas">
               Ventas
             </TabsTrigger>
-            <TabsTrigger value="margen" className="flex-1 sm:flex-none">
+            <TabsTrigger value="margen">
               Margen
             </TabsTrigger>
-            <TabsTrigger value="inventario" className="flex-1 sm:flex-none">
+            <TabsTrigger value="inventario">
               Inventario
             </TabsTrigger>
-            <TabsTrigger value="actividad" className="flex-1 sm:flex-none">
+            <TabsTrigger value="actividad">
               Actividad
             </TabsTrigger>
           </TabsList>
@@ -168,8 +168,8 @@ function InformeVentas({ filas, desde, hasta }: { filas: FilaVenta[]; desde: str
             </Card>
             <Card>
               <CardContent className="flex flex-col gap-6">
-                <BarrasRanking titulo="Por cliente" filas={clientes} vacio="Sin pedidos entregados en el periodo." color="pedidos" />
-                {eventos.length > 0 && <BarrasRanking titulo="Por evento" filas={eventos} vacio="" color="ferias" />}
+                <BarrasRanking titulo="Por cliente" filas={clientes} vacio="Sin pedidos entregados en el periodo." color="neutro" />
+                {eventos.length > 0 && <BarrasRanking titulo="Por evento" filas={eventos} vacio="" color="neutro" />}
               </CardContent>
             </Card>
           </div>
@@ -218,7 +218,7 @@ function InformeMargen({ filas, catalogo }: { filas: FilaVenta[]; catalogo: Para
       )}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Margen por producto</CardTitle>
+          <CardTitle>Margen por producto</CardTitle>
           <CardDescription>El costo por unidad viene de la receta. No incluye la mano de obra de la dueña.</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
@@ -383,7 +383,7 @@ function InformeActividad() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Últimos 100 cambios</CardTitle>
+        <CardTitle>Últimos 100 cambios</CardTitle>
         <CardDescription>Quién hizo qué y cuándo, en pedidos, dinero, inventario, precios, costos y cuentas.</CardDescription>
       </CardHeader>
       <CardContent>

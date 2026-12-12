@@ -184,7 +184,7 @@ function Formato({ r, edita }: { r: ResultadoExogena; edita: boolean }) {
                   Descargar formato {r.formato}
                 </Button>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border">
+              <div className="overflow-x-auto rounded-xl border border-border">
                 <table className="w-full min-w-[40rem] text-sm">
                   <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                     <tr>
@@ -263,7 +263,7 @@ function Formato({ r, edita }: { r: ResultadoExogena; edita: boolean }) {
           ) : conMovimiento.length === 0 ? (
             <p className="text-sm text-muted-foreground">Ninguna de sus {contar(r.cruce.length, 'cuenta', 'cuentas')} tuvo movimiento en el año.</p>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border">
+            <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full min-w-[36rem] text-sm">
                 <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                   <tr>
