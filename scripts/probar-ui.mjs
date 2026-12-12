@@ -32,6 +32,15 @@ const visible = (p, texto, opciones = {}) => p.getByText(texto, opciones).first(
 const noVisible = async (p, texto) => {
   if (await p.getByText(texto).filter({ visible: true }).count()) throw new Error(`se ve "${texto}"`)
 }
+// Registrar compra va en tres pasos (proveedor, lo comprado, pago): se pasa de uno a otro como lo haría una persona.
+async function pasoCompra(p, n) {
+  await p.getByRole('navigation', { name: 'Pasos de la compra' }).getByRole('button', { name: new RegExp(`Paso ${n}:`) }).click()
+  await p.locator('nav[aria-label="Pasos de la compra"] [aria-current="step"]').filter({ hasText: `Paso ${n}:` }).waitFor({ timeout: 5000 })
+}
+async function revisarCompra(p) {
+  await pasoCompra(p, 3)
+  await p.getByRole('button', { name: 'Revisar' }).click()
+}
 /** Fecha de negocio (Bogotá) de hace n días, como AAAA-MM-DD. */
 const haceDias = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(Date.now() - n * 86_400_000))
 async function esperar(condicion, ms = 10000) {
@@ -1804,6 +1813,9 @@ try {
       await visible(p, 'Proveedor guardado: Lácteos del Valle.')
       await p.getByRole('combobox', { name: 'Proveedor' }).filter({ hasText: 'Lácteos del Valle' }).waitFor()
       await p.getByLabel('Número (opcional)').fill('FE-1021')
+      await p.locator('form input[type=file]').setInputFiles(foto)
+      await visible(p, 'factura-lacteos.pdf')
+      await pasoCompra(p, 2)
       // Ítem 1: un ingrediente que ya existe, comprado en kilos.
       await elegir('Qué', 'Buscar ingrediente o empaque', 'Arequipe')
       await p.getByLabel('Cantidad', { exact: true }).last().fill('5')
@@ -1820,10 +1832,8 @@ try {
       await p.getByLabel('Valor pagado (con IVA)').last().fill('20000')
       await visible(p, /Sale a \$\s?200 por unidad/)
       await p.getByLabel('Total de la compra').getByText(/\$\s?110\.000/).waitFor()
-      await p.locator('form input[type=file]').setInputFiles(foto)
-      await visible(p, 'factura-lacteos.pdf')
       await p.screenshot({ path: `${CAPTURAS}/37-registrar-compra-movil.png`, fullPage: true })
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       const resumen = p.getByRole('alertdialog')
       await resumen.getByText('Arequipe, Vasos 4 oz').waitFor()
       await resumen.getByText(/\$\s?110\.000 · Efectivo/).waitFor()
@@ -1857,6 +1867,7 @@ try {
     await verificar('ui:com-03 un proveedor ya usado ofrece sus ítems con el último precio', async () => {
       await p.goto(`${BASE}/compras/nueva`)
       await elegir('Proveedor', 'Buscar proveedor', 'Lácteos', 'Lácteos del Valle')
+      await pasoCompra(p, 2)
       await visible(p, 'Lo que le has comprado a Lácteos del Valle')
       const sugeridos = p.getByRole('group', { name: 'Comprado antes a este proveedor' })
       await sugeridos.getByRole('button', { name: /Vasos 4 oz.*\$\s?200 por unidad/ }).waitFor()
@@ -1870,6 +1881,7 @@ try {
       if (await sugeridos.getByRole('button', { name: /Arequipe/ }).count()) throw new Error('sigue ofreciendo lo ya agregado')
     })
     await verificar('ui:com-10 una compra a crédito queda por pagar', async () => {
+      await pasoCompra(p, 3)
       await p.getByRole('button', { name: 'Todavía no' }).click()
       await visible(p, /Queda por pagar \$\s?100\.000/)
       await p.getByRole('button', { name: 'Revisar' }).click()
@@ -1991,6 +2003,7 @@ try {
       await p.getByRole('link', { name: 'Usar como base de una compra nueva' }).click()
       await p.waitForURL(`${BASE}/compras/nueva?base=2`)
       await p.getByRole('combobox', { name: 'Proveedor' }).filter({ hasText: 'Lácteos del Valle' }).waitFor()
+      await pasoCompra(p, 2)
       await p.getByRole('combobox', { name: 'Qué' }).filter({ hasText: 'Arequipe' }).waitFor()
     })
     await contexto.close()
@@ -2019,7 +2032,7 @@ try {
     await verificar('ui:com-01 la compra en escritorio', async () => {
       db.insumos.find((i) => i.nombre === 'Leche').unidad_base = 'ml'
       await p.goto(`${BASE}/compras/nueva`)
-      await visible(p, '¿Qué compraste?')
+      await visible(p, '¿A quién le compraste?')
     })
     await p.screenshot({ path: `${CAPTURAS}/42-registrar-compra-escritorio.png`, fullPage: true })
     await contexto.close()
@@ -2061,9 +2074,11 @@ try {
     await verificar('ui:com-02 sin RUT la compra queda «no sirve para descontar impuestos» y sale en «Con pendientes»', async () => {
       await p.getByLabel('¿Qué te dieron?').click()
       await p.getByRole('listbox').getByRole('option', { name: 'Tiquete o recibo de caja' }).click()
+      await pasoCompra(p, 2)
       await elegir('Qué', 'Buscar ingrediente o empaque', 'Arequipe')
       await p.getByLabel('Cantidad', { exact: true }).last().fill('2')
       await p.getByLabel('Valor pagado (con IVA)').last().fill('40000')
+      await pasoCompra(p, 3)
       await p.getByRole('button', { name: 'Todavía no' }).click()
       // El aviso aparece mientras se escribe, sin bloquear.
       await p.getByRole('list', { name: 'Avisos de la compra' }).getByText('No sirve para descontar impuestos: falta el RUT').waitFor()
@@ -2129,10 +2144,12 @@ try {
     await verificar('ui:com-05 un equipo se registra en la compra: no entra al inventario ni al gasto', async () => {
       await p.goto(`${BASE}/compras/nueva`)
       await elegir('Proveedor', 'Buscar proveedor', 'Don Jairo')
+      await pasoCompra(p, 2)
       await p.getByRole('button', { name: 'Agregar un equipo' }).click()
       await p.getByRole('button', { name: 'Quitar ítem 1' }).click()
       await p.getByLabel('Qué equipo').fill('Congelador horizontal')
       await p.getByLabel('Valor pagado (con IVA)').fill('2400000')
+      await pasoCompra(p, 3)
       await p.getByRole('button', { name: 'Todavía no' }).click()
       await p.screenshot({ path: `${CAPTURAS}/46-compra-equipo-movil.png`, fullPage: true })
       await p.getByRole('button', { name: 'Revisar' }).click()
@@ -2203,10 +2220,12 @@ try {
       await hoja.getByRole('group', { name: '¿Declara renta?' }).getByRole('button', { name: 'Sí', exact: true }).click()
       await hoja.getByRole('button', { name: 'Guardar proveedor' }).click()
       await visible(p, 'Proveedor guardado: Distribuidora Andina.')
+      await pasoCompra(p, 2)
       await elegir('Qué', 'Buscar ingrediente o empaque', 'Arequipe')
       await p.getByLabel('Cantidad', { exact: true }).last().fill('50')
       await p.getByLabel('Valor pagado (con IVA)').last().fill('1190000')
       await p.getByLabel('IVA de la factura (opcional)').fill('190000')
+      await pasoCompra(p, 3)
       // La base es lo comprado sin IVA: 2,5 % de $ 1.000.000.
       const retencion = p.getByRole('group', { name: 'Retención' })
       await retencion.getByText(/Descuéntale \$\s?25\.000 de retención\. Págale \$\s?1\.165\.000\./).waitFor()
@@ -2251,8 +2270,9 @@ try {
       await visible(p, 'Guardado.')
       await p.goto(`${BASE}/compras/nueva?base=1`)
       await p.getByRole('combobox', { name: 'Proveedor' }).filter({ hasText: 'Distribuidora Andina' }).waitFor()
+      await pasoCompra(p, 2)
       await p.getByLabel('Valor pagado (con IVA)').fill('1190000')
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       await p.getByRole('alertdialog').getByText(/\$\s?1\.190\.000 · Efectivo/).waitFor()
       if (await p.getByRole('group', { name: 'Retención' }).count()) throw new Error('propone retención con el régimen por definir')
     })
@@ -2465,6 +2485,7 @@ try {
         await visible(p, `Proveedor guardado: ${PROVEEDOR}.`)
       }
       if (fecha) await p.getByLabel('Fecha', { exact: true }).fill(fecha)
+      await pasoCompra(p, 2)
       for (const [k, [nombre, cantidad, valor]] of items.entries()) {
         if (k) await p.getByRole('button', { name: 'Agregar ingrediente o empaque' }).click()
         await elegir('Qué', 'Buscar ingrediente o empaque', nombre, new RegExp(`^${nombre}(?! condensada)`))
@@ -2472,7 +2493,7 @@ try {
         await p.getByLabel('Valor pagado (con IVA)').last().fill(String(valor))
       }
       const antes = db.compras.length
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       await p.getByRole('alertdialog').getByRole('button', { name: /^Guardar/ }).click()
       await p.waitForURL(`${BASE}/compras/${antes + 1}`)
     }
@@ -2915,6 +2936,7 @@ try {
       }
       if ((await p.locator('#compra-numero').inputValue()) !== 'FE-1042') throw new Error('número')
       if ((await p.locator('#compra-fecha').inputValue()) !== haceDias(3)) throw new Error('fecha')
+      await pasoCompra(p, 2)
       await p.getByLabel('Total de la compra').getByText(/\$\s?262\.500/).waitFor()
       await visible(p, /De ese total, \$\s?28\.500 son IVA/)
       if (await p.getByLabel('IVA de la factura (opcional)').count()) throw new Error('deja escribir el IVA')
@@ -2923,7 +2945,7 @@ try {
     await verificar('ui:xml-01 la primera vez se responde qué es cada renglón y cuánto trae', async () => {
       await porResponder.getByText('Faltan 3 renglones por responder.').waitFor()
       // Sin responder no deja seguir, y dice cuál falta.
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await p.getByRole('button', { name: 'Siguiente' }).click()
       await visible(p, 'Renglón 1 («AREQUIPE CAJA X 5 KG»): falta decir qué es.')
       // 1. Cajas de 5 kilos: la factura trae 3 cajas.
       await renglon(1).getByText(/En la factura: 3 · código AR-5K/).waitFor()
@@ -2949,12 +2971,12 @@ try {
       await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
       await noVisible(p, /falta decir qué es/)
       await p.getByText('Proveedor guardado: Lácteos La Pradera S.A.S..').waitFor({ state: 'hidden', timeout: 8000 })
-      await p.getByRole('button', { name: 'Revisar' }).scrollIntoViewIfNeeded()
+      await p.getByRole('button', { name: 'Siguiente' }).scrollIntoViewIfNeeded()
       await p.waitForTimeout(300)
       await p.screenshot({ path: `${CAPTURAS}/60-factura-cargada-movil.png`, fullPage: true })
     })
     await verificar('ui:xml-01 se guarda con su archivo: entra al inventario y el IVA es el de la factura', async () => {
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       const resumen = p.getByRole('alertdialog')
       await resumen.getByText('FE-1042 · electrónica, con su archivo').waitFor()
       await resumen.getByText('Arequipe, Leche, Transporte y domicilios').waitFor()
@@ -2994,6 +3016,7 @@ try {
       await cargada.getByText('Factura FE-1050').waitFor()
       // El proveedor se reconoce por su documento: no se pregunta nada.
       await p.getByLabel('Proveedor de la factura').getByText('Lácteos La Pradera S.A.S.', { exact: true }).waitFor()
+      await pasoCompra(p, 2)
       await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
       await renglon(1).getByText('Arequipe', { exact: true }).waitFor()
       await renglon(1).getByText(/2 × 5 kg = entran 10 kg, a \$\s?11\.900 por kg\./).waitFor()
@@ -3001,10 +3024,10 @@ try {
       await renglon(3).getByText('Transporte y domicilios', { exact: true }).waitFor()
       for (const k of [1, 2, 3]) await p.getByRole('button', { name: `Cambiar renglón ${k}` }).waitFor()
       if (await p.getByRole('group', { name: /Qué es el renglón/ }).count()) throw new Error('vuelve a preguntar qué es')
-      await p.getByRole('button', { name: 'Revisar' }).scrollIntoViewIfNeeded()
+      await p.getByRole('button', { name: 'Siguiente' }).scrollIntoViewIfNeeded()
       await p.waitForTimeout(300)
       await p.screenshot({ path: `${CAPTURAS}/62-segunda-factura-ya-respondida-movil.png`, fullPage: true })
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra y factura' }).click()
       await visible(p, /Compra guardada y pagada: \$\s?167\.000\./)
       await p.waitForURL(`${BASE}/compras/2`)
@@ -3016,7 +3039,7 @@ try {
       await p.goto(`${BASE}/compras/nueva?factura=1`)
       await cargar(archivoXml('fe-1042.xml', primera))
       await visible(p, /Esta factura ya está registrada: compra del .+ a Lácteos La Pradera S\.A\.S\., por \$\s?262\.500\./)
-      if (!(await p.getByRole('button', { name: 'Revisar' }).isDisabled())) throw new Error('deja seguir con una factura repetida')
+      if (!(await p.getByRole('button', { name: 'Siguiente' }).isDisabled())) throw new Error('deja seguir con una factura repetida')
       await p.waitForTimeout(300)
       await p.screenshot({ path: `${CAPTURAS}/63-factura-repetida-movil.png` })
       await p.getByRole('link', { name: 'Ver la compra' }).click()
@@ -3029,6 +3052,7 @@ try {
       await cargada.getByText('Factura FE-1061').waitFor()
       await cargada.getByText('El PDF que venía en el ZIP queda como soporte.').waitFor()
       await visible(p, 'fe-1061.pdf')
+      await pasoCompra(p, 3)
       await visible(p, 'La factura no salió a nombre del negocio')
       await p.getByRole('button', { name: 'Revisar' }).click()
       const resumen = p.getByRole('alertdialog')
@@ -3057,10 +3081,11 @@ try {
       if ((await valores.count()) !== 3) throw new Error(`líneas ${await valores.count()}`)
       if (!/^59\.500$/.test(await valores.first().inputValue())) throw new Error(`valor ${await valores.first().inputValue()}`)
       if (!/^9\.500$/.test(await p.getByLabel('IVA de la factura (opcional)').inputValue())) throw new Error('IVA')
+      await pasoCompra(p, 2)
       await p.getByRole('combobox', { name: 'Qué' }).filter({ hasText: 'Arequipe' }).waitFor()
       // Ya es una compra a mano: se guarda sin archivo.
       await valores.first().fill('60000')
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra', exact: true }).click()
       await p.waitForURL(`${BASE}/compras/4`)
       if (db.compras[3].cufe != null || db.compras[3].total !== 78000 || db.facturas.length !== 3) throw new Error(JSON.stringify(db.compras[3]))
@@ -3105,9 +3130,10 @@ try {
       await p.waitForURL(`${BASE}/compras/nueva?recibida=1`)
       await cargada.getByText('Factura FE-1080').waitFor()
       await p.getByLabel('Proveedor de la factura').getByText('Lácteos La Pradera S.A.S.', { exact: true }).waitFor()
+      await pasoCompra(p, 2)
       await porResponder.getByText('Todos los renglones están respondidos.').waitFor()
       await cargada.getByText('El PDF que venía en el ZIP queda como soporte.').waitFor()
-      await p.getByRole('button', { name: 'Revisar' }).click()
+      await revisarCompra(p)
       await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar compra y factura' }).click()
       await visible(p, /Compra guardada y pagada: \$\s?89\.500\./)
       await p.waitForURL(`${BASE}/compras/5`)
