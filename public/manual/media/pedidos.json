@@ -1,6 +1,6 @@
 {
   "id": "pedidos",
-  "duracion": 100.17,
+  "duracion": 98.43,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -9,33 +9,33 @@
       "titulo": "Crear un pedido"
     },
     {
-      "t": 24.49,
+      "t": 23.87,
       "titulo": "El detalle del pedido"
     },
     {
-      "t": 30.19,
+      "t": 29.53,
       "titulo": "Avanzar el estado"
     },
     {
-      "t": 37.13,
+      "t": 36.35,
       "titulo": "Enviar el resumen al cliente"
     },
     {
-      "t": 42.44,
+      "t": 41.59,
       "titulo": "Entregar el pedido"
     },
     {
-      "t": 51.53,
+      "t": 50.58,
       "titulo": "Registrar el pago"
     },
     {
-      "t": 66.36,
+      "t": 65.06,
       "titulo": "Pedido de un día anterior"
     }
   ],
   "marcas": [
     {
-      "t": 51.53,
+      "t": 50.58,
       "clave": "pregunta-entregado"
     }
   ],
@@ -46,77 +46,77 @@
       "paso": "Pedidos"
     },
     {
-      "t": 5.08,
+      "t": 4.92,
       "texto": "Escribe las cantidades: el precio acordado aparece solo",
       "paso": "Nuevo pedido"
     },
     {
-      "t": 7.87,
+      "t": 7.66,
       "texto": "Si no hay precio acordado para esa cantidad, escríbelo tú",
       "paso": "Nuevo pedido"
     },
     {
-      "t": 20.2,
+      "t": 19.66,
       "texto": "Revisa el resumen antes de crear el pedido",
       "paso": "Nuevo pedido"
     },
     {
-      "t": 24.49,
+      "t": 23.87,
       "texto": "Cada precio dice de dónde salió: regla acordada o precio manual",
       "paso": "Pedido #1"
     },
     {
-      "t": 27.66,
+      "t": 27.01,
       "texto": "Más abajo: entrega, envío al cliente, pagos, notas internas e historial",
       "paso": "Pedido #1"
     },
     {
-      "t": 30.19,
+      "t": 29.53,
       "texto": "Avanza paso a paso: confirmado, en producción, listo, entregado",
       "paso": "Estado del pedido"
     },
     {
-      "t": 37.13,
+      "t": 36.35,
       "texto": "Comparte el resumen por WhatsApp, cópialo o imprímelo. No lleva notas internas",
       "paso": "Enviar al cliente"
     },
     {
-      "t": 42.44,
+      "t": 41.59,
       "texto": "«Otro estado» te deja saltar pasos, por ejemplo a «Entregado»",
       "paso": "Estado del pedido"
     },
     {
-      "t": 49.03,
+      "t": 48.07,
       "texto": "Entregado cierra el pedido y descuenta el producto del inventario",
       "paso": "Pedido cerrado"
     },
     {
-      "t": 51.53,
+      "t": 50.58,
       "texto": "En «Pagos» toca «Pago»: el ingreso se abre ya lleno",
       "paso": "Pagos"
     },
     {
-      "t": 63.18,
+      "t": 61.93,
       "texto": "El pedido queda «Pagado»",
       "paso": "Pagos"
     },
     {
-      "t": 66.36,
+      "t": 65.06,
       "texto": "¿Lo tenías anotado en un cuaderno? Regístralo con su fecha real",
       "paso": "Días anteriores"
     },
     {
-      "t": 74.79,
+      "t": 73.3,
       "texto": "Cambia «Fecha del pedido» al día en que te lo hicieron",
       "paso": "Nuevo pedido"
     },
     {
-      "t": 84.62,
+      "t": 83.07,
       "texto": "Al entregarlo, cambia «Fecha del cambio» al día en que lo entregaste",
       "paso": "Estado del pedido"
     },
     {
-      "t": 95.92,
+      "t": 94.18,
       "texto": "La venta cuenta ese día en los informes y en el inventario",
       "paso": "Días anteriores"
     }
