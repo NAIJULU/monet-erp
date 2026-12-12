@@ -26,7 +26,7 @@ createRoot(document.getElementById('root')!).render(
             visibleToasts={1}
             duration={3500}
             offset={{ bottom: '1.5rem' }}
-            mobileOffset={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+            mobileOffset={{ bottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
           />
         </TooltipProvider>
       </QueryClientProvider>

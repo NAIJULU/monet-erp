@@ -84,7 +84,8 @@ export function Inventario() {
           </Button>
         )}
         {hayOtros && (
-          <DropdownMenu>
+          // No modal: cada opción abre una hoja, y un menú modal que se cierra mientras ella abre puede dejar la pantalla bloqueada.
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className={cn(!puedeComprar && 'col-span-2 sm:col-span-1')}>
                 Otro movimiento
