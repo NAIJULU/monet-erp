@@ -1,9 +1,14 @@
 # Graba los videos del manual (public/manual/media) con la app compilada y el
 # Supabase simulado (datos de ejemplo). Se lanza a mano desde Actions sobre una
 # rama que no sea main, y deja los videos en un commit de esa misma rama.
+# También corre solo al subir cambios del guion a una rama manual/…; para grabar
+# solo algunos, el mensaje del commit puede decir: [grabar: compras caja]
 name: Grabar videos del manual
 
 on:
+  push:
+    branches: ['manual/**']
+    paths: ['scripts/manual/**', 'scripts/supabase-simulado.mjs', '.github/workflows/grabar-manual.yml']
   workflow_dispatch:
     inputs:
       videos:
@@ -47,9 +52,19 @@ jobs:
           VITE_SUPABASE_URL: https://monet-prueba.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_prueba
 
-      - name: Grabar
+      - name: Elegir los videos
         env:
-          VIDEOS: ${{ inputs.videos }}
+          ENTRADA: ${{ inputs.videos }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+        run: |
+          VIDEOS="$ENTRADA"
+          if [ -z "$VIDEOS" ]; then
+            VIDEOS="$(printf '%s' "$MENSAJE" | sed -n 's/.*\[grabar: *\([a-z0-9 -]*\)\].*/\1/p' | head -n1)"
+          fi
+          echo "VIDEOS=$VIDEOS" >> "$GITHUB_ENV"
+          echo "Videos: ${VIDEOS:-todos}"
+
+      - name: Grabar
         run: |
           # shellcheck disable=SC2086
           NODE_PATH="$(npm root -g)" node scripts/manual/grabar.mjs $VIDEOS
@@ -67,8 +82,6 @@ jobs:
           if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
           git commit -m "Manual: videos grabados (${VIDEOS:-todos})"
           git push
-        env:
-          VIDEOS: ${{ inputs.videos }}
 
       - name: Subir capturas si algo falla
         if: failure()
