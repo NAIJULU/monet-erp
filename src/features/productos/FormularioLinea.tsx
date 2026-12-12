@@ -1,12 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
-import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { TEXTO_BASE } from '@/components/Insignias'
 import { PieFormulario } from '@/components/PieFormulario'
@@ -67,7 +66,6 @@ export function FormularioLinea({
   const insumos = useInsumos()
   const guardar = useGuardarLinea()
   const eliminar = useEliminarLinea()
-  const [confirmandoBorrar, setConfirmandoBorrar] = useState(false)
   const form = useForm<Datos>({ resolver: zodResolver(esquema) })
 
   useEffect(() => {
@@ -92,6 +90,28 @@ export function FormularioLinea({
   const usados = new Set(receta.lineas.map((l) => l.insumo_id))
   const opciones = (insumos.data ?? []).filter((i) => i.activo && (!usados.has(i.id) || i.id === linea?.insumo_id))
   const e = form.formState.errors
+
+  // Quitar una línea se puede deshacer: en vez de pedir confirmación, se quita y el aviso ofrece «Deshacer».
+  const quitar = () => {
+    if (!linea) return
+    const { id, insumo: ins, ...datos } = linea
+    eliminar.mutate(id, {
+      onSuccess: () => {
+        alCambiar(false)
+        toast.success(`${ins.nombre} se quitó de la receta.`, {
+          action: {
+            label: 'Deshacer',
+            onClick: () =>
+              guardar.mutate(datos, {
+                onSuccess: () => toast.success(`${ins.nombre} volvió a la receta.`),
+                onError: (err) => toast.error(`No se pudo devolver ${ins.nombre}: ${mensajeError(err)}`),
+              }),
+          },
+        })
+      },
+      onError: (err) => toast.error(`No se pudo quitar ${ins.nombre}: ${mensajeError(err)}`),
+    })
+  }
 
   const enviar = form.handleSubmit((d) =>
     guardar.mutate(
@@ -281,7 +301,7 @@ export function FormularioLinea({
               alCancelar={() => alCambiar(false)}
               extra={
                 linea ? (
-                  <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirmandoBorrar(true)}>
+                  <Button type="button" variant="ghost" className="text-destructive" disabled={eliminar.isPending} onClick={quitar}>
                     <Trash2 data-icon="inline-start" />
                     Quitar de la receta
                   </Button>
@@ -291,30 +311,6 @@ export function FormularioLinea({
           </FieldGroup>
         </form>
       </HojaFormulario>
-      {linea && (
-        <ConfirmarAccion
-          abierta={confirmandoBorrar}
-          alCambiar={(v) => {
-            setConfirmandoBorrar(v)
-            if (!v) eliminar.reset()
-          }}
-          titulo={`¿Quitar ${linea.insumo.nombre} de la receta?`}
-          descripcion="El insumo sigue existiendo; solo deja de contar en el costo de este producto."
-          textoConfirmar="Quitar"
-          peligrosa
-          pendiente={eliminar.isPending}
-          error={eliminar.isError ? mensajeError(eliminar.error) : null}
-          alConfirmar={() =>
-            eliminar.mutate(linea.id, {
-              onSuccess: () => {
-                toast.success(`${linea.insumo.nombre} se quitó de la receta.`)
-                setConfirmandoBorrar(false)
-                alCambiar(false)
-              },
-            })
-          }
-        />
-      )}
     </>
   )
 }

@@ -2,7 +2,6 @@ import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
-import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { PieFormulario } from '@/components/PieFormulario'
 import { Button } from '@/components/ui/button'
@@ -36,7 +35,6 @@ export function FormularioLineaPedido({
   const [manual, setManual] = useState(false)
   const [precio, setPrecio] = useState<number | null>(null)
   const [errores, setErrores] = useState<Record<string, string>>({})
-  const [borrando, setBorrando] = useState(false)
 
   useEffect(() => {
     if (!abierta) return
@@ -55,6 +53,35 @@ export function FormularioLineaPedido({
     presentacionId !== null && cantidad
       ? precioAplicable(reglas.data ?? [], { clienteId: pedido.cliente_id, presentacionId, cantidad, canal: 'mayorista' })
       : null
+
+  // Quitar un producto se puede deshacer: se quita y el aviso ofrece «Deshacer», sin diálogo de por medio.
+  const quitar = () => {
+    if (!linea) return
+    const { producto, cantidad: cant } = linea
+    const devolver = {
+      pedido_id: pedido.id,
+      presentacion_id: linea.presentacion_id,
+      cantidad: linea.cantidad,
+      precio_unitario: linea.precio_unitario,
+      precio_manual: linea.precio_manual,
+    }
+    eliminar.mutate(linea.id, {
+      onSuccess: () => {
+        alCambiar(false)
+        toast.success(`${producto} (${cant}) se quitó del pedido.`, {
+          action: {
+            label: 'Deshacer',
+            onClick: () =>
+              guardar.mutate(devolver, {
+                onSuccess: () => toast.success(`${producto} volvió al pedido.`),
+                onError: (err) => toast.error(`No se pudo devolver ${producto}: ${mensajeError(err)}`),
+              }),
+          },
+        })
+      },
+      onError: (err) => toast.error(`No se pudo quitar ${producto}: ${mensajeError(err)}`),
+    })
+  }
 
   const enviar = (ev: React.FormEvent) => {
     ev.preventDefault()
@@ -131,7 +158,7 @@ export function FormularioLineaPedido({
               alCancelar={() => alCambiar(false)}
               extra={
                 linea && pedido.lineas.length > 1 ? (
-                  <Button type="button" variant="ghost" className="text-destructive" onClick={() => setBorrando(true)}>
+                  <Button type="button" variant="ghost" className="text-destructive" disabled={eliminar.isPending} onClick={quitar}>
                     <Trash2 data-icon="inline-start" />
                     Quitar del pedido
                   </Button>
@@ -141,30 +168,6 @@ export function FormularioLineaPedido({
           </FieldGroup>
         </form>
       </HojaFormulario>
-      {linea && (
-        <ConfirmarAccion
-          abierta={borrando}
-          alCambiar={(v) => {
-            setBorrando(v)
-            if (!v) eliminar.reset()
-          }}
-          titulo={`¿Quitar ${linea.producto} del pedido?`}
-          descripcion={`Se quitan ${linea.cantidad} unidades y el total se recalcula.`}
-          textoConfirmar="Quitar"
-          peligrosa
-          pendiente={eliminar.isPending}
-          error={eliminar.isError ? mensajeError(eliminar.error) : null}
-          alConfirmar={() =>
-            eliminar.mutate(linea.id, {
-              onSuccess: () => {
-                toast.success('Producto quitado del pedido.')
-                setBorrando(false)
-                alCambiar(false)
-              },
-            })
-          }
-        />
-      )}
     </>
   )
 }

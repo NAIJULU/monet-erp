@@ -62,6 +62,7 @@ export function Compras() {
     <>
       <EncabezadoPagina
         titulo="Compras"
+        ayuda="compras"
         descripcion="Lo que se le compra a los proveedores: entra al inventario y queda claro qué se debe."
         acciones={
           registra && (

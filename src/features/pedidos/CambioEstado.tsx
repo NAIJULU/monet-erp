@@ -59,30 +59,41 @@ export function CambioEstado({ pedido }: { pedido: Pedido }) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      {siguiente && (
-        <Button onClick={() => abrir(siguiente)}>Marcar como {siguiente.nombre.toLowerCase()}</Button>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline">
-            {siguiente ? 'Otro estado' : 'Cambiar estado'}
-            <ChevronDown data-icon="inline-end" />
+      {/* Botón dividido: el paso siguiente es la acción principal y la flecha pegada abre los demás estados. */}
+      <div className="inline-flex" role="group" aria-label="Estado del pedido">
+        {siguiente && (
+          <Button className="rounded-r-none" onClick={() => abrir(siguiente)}>
+            Marcar como {siguiente.nombre.toLowerCase()}
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuLabel>Pasar a…</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {otros.map((e) => (
-            <DropdownMenuItem
-              key={e.codigo}
-              className={e.color === 'danger' ? 'text-destructive' : undefined}
-              onSelect={() => abrir(e)}
-            >
-              {e.nombre}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            {siguiente ? (
+              <Button size="icon" className="w-11 rounded-l-none border-l border-primary-foreground/25" aria-label="Otro estado">
+                <ChevronDown />
+              </Button>
+            ) : (
+              <Button variant="outline">
+                Cambiar estado
+                <ChevronDown data-icon="inline-end" />
+              </Button>
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Pasar a…</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {otros.map((e) => (
+              <DropdownMenuItem
+                key={e.codigo}
+                className={e.color === 'danger' ? 'text-destructive' : undefined}
+                onSelect={() => abrir(e)}
+              >
+                {e.nombre}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       <ConfirmarAccion
         abierta={destino !== null}

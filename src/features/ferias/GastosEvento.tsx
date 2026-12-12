@@ -1,5 +1,6 @@
 import { Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useResaltarNuevas } from '@/hooks/use-resaltar-nuevas'
 import { toast } from 'sonner'
 import { CampoMoneda } from '@/components/CamposNumericos'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
@@ -12,6 +13,7 @@ import type { GastoEvento } from '@/lib/ferias'
 import { formatoFecha, formatoPesos, hoyBogota } from '@/lib/formato'
 import { descartar, encolarGasto, reintentar } from '@/lib/offline/cola'
 import { avisarCola } from '@/lib/offline/useSincronizacion'
+import { cn } from '@/lib/utils'
 import { EstadoEnvio } from './EstadoEnvio'
 
 const CATEGORIA_PREFERIDA = 'Ferias y eventos (stand, inscripción)'
@@ -38,6 +40,7 @@ export function GastosEvento({
 }) {
   const [abierta, setAbierta] = useState(false)
   const [descartando, setDescartando] = useState<GastoEvento | null>(null)
+  const nuevas = useResaltarNuevas(gastos.map((g) => g.client_uuid))
   return (
     <div className="flex flex-col gap-3">
       {gastos.length === 0 ? (
@@ -45,7 +48,7 @@ export function GastosEvento({
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border">
           {gastos.map((g) => (
-            <li key={g.client_uuid} className="flex flex-col gap-2 px-3 py-3">
+            <li key={g.client_uuid} className={cn('flex flex-col gap-2 px-3 py-3', nuevas.has(g.client_uuid) && 'fila-nueva')}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{g.concepto}</p>
