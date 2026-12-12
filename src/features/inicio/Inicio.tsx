@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, CalendarDays, ChevronRight, ClipboardList, Factory, Inbox, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Banknote, CalendarDays, ChevronRight, CircleCheck, ClipboardList, Factory, Inbox, ReceiptText, ShoppingBasket, Tag, Tent, TriangleAlert } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { SelectorPeriodo, rangoDe, type PeriodoExtendido } from '@/components/SelectorPeriodo'
@@ -47,6 +47,39 @@ function saludo() {
 
 const primeraMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
+/** Tarjetas que, sin nada que mostrar, se esconden y pasan a la línea «Todo al día». */
+const AL_DIA = {
+  pedidos: 'sin pedidos pendientes',
+  producir: 'nada por producir',
+  alertas: 'nada bajo el mínimo',
+  proveedores: 'nada por pagar a proveedores',
+  ferias: 'sin ferias próximas',
+} as const
+type Clave = keyof typeof AL_DIA
+
+const ReportarVacia = createContext<(clave: Clave, vacia: boolean) => void>(() => {})
+
+/** Avisa a Inicio si la tarjeta quedó sin contenido, para esconderla y nombrarla en el resumen. */
+function useReportarVacia(clave: Clave, vacia: boolean) {
+  const reportar = useContext(ReportarVacia)
+  useEffect(() => {
+    reportar(clave, vacia)
+    return () => reportar(clave, false)
+  }, [reportar, clave, vacia])
+}
+
+function TodoAlDia({ vacias }: { vacias: Clave[] }) {
+  if (vacias.length === 0) return null
+  const orden = (Object.keys(AL_DIA) as Clave[]).filter((c) => vacias.includes(c))
+  const lista = new Intl.ListFormat('es', { type: 'conjunction' }).format(orden.map((c) => AL_DIA[c]))
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted-foreground" data-resumen="al-dia">
+      <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+      <span>Todo al día: {lista}.</span>
+    </p>
+  )
+}
+
 export function Inicio() {
   const { data: perfil } = usePerfil()
   const admin = esAdmin(perfil)
@@ -56,6 +89,12 @@ export function Inicio() {
   const verFinanzas = tienePermiso(perfil, 'finanzas')
   const verCompras = tienePermiso(perfil, 'compras')
   const nombre = perfil?.nombre?.split(' ')[0]
+  const [vacias, setVacias] = useState<Clave[]>([])
+  const reportar = useCallback(
+    (clave: Clave, vacia: boolean) =>
+      setVacias((antes) => (vacia ? (antes.includes(clave) ? antes : [...antes, clave]) : antes.filter((c) => c !== clave))),
+    [],
+  )
 
   return (
     <>
@@ -65,18 +104,22 @@ export function Inicio() {
       />
       <div className="flex flex-col gap-6">
         {admin && <ResumenNegocio />}
-        <div className="grid gap-4 md:grid-cols-2">
-          {admin && <TarjetaSeguimiento />}
-          {verPedidos && <TarjetaPedidosPendientes />}
-          {verPedidos && verInventario && <TarjetaPorProducir />}
-          {verInventario && <TarjetaAlertas />}
-          {verFinanzas && <TarjetaEfectivo />}
-          {verCompras && <TarjetaCorreo />}
-          {verCompras && <TarjetaPorPagar />}
-          {verFerias && <TarjetaFerias />}
-          <TarjetaFacturas verContabilidad={veContabilidad(perfil)} />
-          {admin && <TarjetaPorConfirmar />}
-        </div>
+        {/* Primero lo que pide una acción; lo que está en orden se resume en una sola línea. */}
+        <ReportarVacia.Provider value={reportar}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <TarjetaFacturas verContabilidad={veContabilidad(perfil)} />
+            {admin && <TarjetaPorConfirmar />}
+            {verCompras && <TarjetaCorreo />}
+            {admin && <TarjetaSeguimiento />}
+            {verPedidos && <TarjetaPedidosPendientes />}
+            {verPedidos && verInventario && <TarjetaPorProducir />}
+            {verInventario && <TarjetaAlertas />}
+            {verFinanzas && <TarjetaEfectivo />}
+            {verCompras && <TarjetaPorPagar />}
+            {verFerias && <TarjetaFerias />}
+          </div>
+        </ReportarVacia.Provider>
+        <TodoAlDia vacias={vacias} />
         {!admin && !verPedidos && !verInventario && !verFerias && !verFinanzas && !verCompras && (
           <p className="text-sm text-muted-foreground">Aún no tienes secciones habilitadas. Pídele a la administración los permisos que necesitas.</p>
         )}
@@ -212,6 +255,9 @@ function TarjetaPedidosPendientes() {
     .filter((p) => !finales.has(p.estado))
     .sort((a, b) => (a.fecha_solicitada ?? '9999').localeCompare(b.fecha_solicitada ?? '9999'))
   const vencidos = activos.filter((p) => etiquetaEntrega(p.fecha_solicitada).tono === 'danger').length
+  const vacia = pedidos.isSuccess && estados.isSuccess && activos.length === 0
+  useReportarVacia('pedidos', vacia)
+  if (vacia) return null
   return (
     <TarjetaLista
       titulo="Pedidos pendientes"
@@ -256,6 +302,9 @@ function TarjetaPorProducir() {
     new Map(productos.map((p) => [p.id, p.existencia])),
   )
   const lista = productos.map((p) => ({ p, f: faltantes.get(p.id) })).filter((x) => x.f && x.f.faltante > 0)
+  const vacia = pedidos.isSuccess && estados.isSuccess && existencias.isSuccess && lista.length === 0
+  useReportarVacia('producir', vacia)
+  if (vacia) return null
   return (
     <TarjetaLista titulo="Por producir" icono={Factory} descripcion="Pedidos activos frente a la existencia" enlace="/inventario" textoEnlace="Inventario">
       {lista.length === 0 ? (
@@ -280,6 +329,9 @@ function TarjetaAlertas() {
   const existencias = useExistencias()
   const items = [...(existencias.data?.productos ?? []), ...(existencias.data?.insumos ?? [])]
   const alertas = items.filter((i) => i.bajoMinimo || i.existencia < 0)
+  const vacia = existencias.isSuccess && alertas.length === 0
+  useReportarVacia('alertas', vacia)
+  if (vacia) return null
   return (
     <TarjetaLista
       titulo="Alertas de inventario"
@@ -347,6 +399,9 @@ function TarjetaPorPagar() {
   const saldos = useSaldosProveedores()
   const lista = saldos.data ?? []
   const total = lista.reduce((s, p) => s + p.saldo, 0)
+  const vacia = saldos.isSuccess && lista.length === 0
+  useReportarVacia('proveedores', vacia)
+  if (vacia) return null
   return (
     <TarjetaLista
       titulo="Por pagar a proveedores"
@@ -435,6 +490,9 @@ function TarjetaFerias() {
   const cola = useEstadoCola(sesion?.user.id)
   const enCurso = (eventos.data ?? []).filter((e) => e.estado === 'en_curso')
   const proximos = (eventos.data ?? []).filter((e) => e.estado === 'planeado').reverse()
+  const vacia = eventos.isSuccess && enCurso.length + proximos.length === 0 && cola.errores === 0 && cola.pendientes === 0
+  useReportarVacia('ferias', vacia)
+  if (vacia) return null
   return (
     <TarjetaLista
       titulo="Ferias y eventos"

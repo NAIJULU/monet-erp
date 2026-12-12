@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
           scope: '/',
           display: 'standalone',
           background_color: '#fbf7f0',
-          theme_color: '#1f4d2b',
+          theme_color: '#fbf7f0',
           icons: [
             { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },

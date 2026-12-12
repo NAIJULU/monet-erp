@@ -385,7 +385,7 @@ export function FormularioFinanciero({
           confirmando ? (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-foreground">
               <dt className="text-muted-foreground">Tipo</dt>
-              <dd className={cn('font-semibold', confirmando.tipo === 'ingreso' ? 'text-success' : 'text-destructive')}>
+              <dd className={cn('font-semibold', confirmando.tipo === 'ingreso' && 'text-success')}>
                 {confirmando.tipo === 'ingreso' ? 'Ingreso (entra dinero)' : 'Gasto (sale dinero)'}
               </dd>
               <dt className="text-muted-foreground">Valor</dt>

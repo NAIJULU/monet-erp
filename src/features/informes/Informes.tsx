@@ -1,8 +1,9 @@
-import { Download } from 'lucide-react'
+import { ChartColumn, Download } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
+import { EstadoVacio } from '@/components/EstadoVacio'
 import { contar } from '@/lib/texto'
 import { BarrasRanking } from '@/components/graficas/BarrasRanking'
 import { ColumnasApiladas, type PuntoColumnas } from '@/components/graficas/ColumnasApiladas'
@@ -145,28 +146,39 @@ function InformeVentas({ filas, desde, hasta }: { filas: FilaVenta[]; desde: str
       {r.lineasSinPrecio > 0 && (
         <p className="text-sm text-warning">{r.lineasSinPrecio} productos entregados tienen el precio por confirmar y no suman al total.</p>
       )}
-      <Card>
-        <CardContent>
-          <ColumnasApiladas titulo={porMes ? 'Ventas por mes' : 'Ventas por día'} puntos={datos} series={SERIES} />
-        </CardContent>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardContent>
-            <BarrasRanking titulo="Por producto" filas={productos} vacio="Sin ventas en el periodo." color="neutro" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex flex-col gap-6">
-            <BarrasRanking titulo="Por cliente" filas={clientes} vacio="Sin pedidos entregados en el periodo." color="pedidos" />
-            {eventos.length > 0 && <BarrasRanking titulo="Por evento" filas={eventos} vacio="" color="ferias" />}
-          </CardContent>
-        </Card>
-      </div>
-      <Button variant="outline" className="self-start" onClick={exportar} disabled={filas.length === 0}>
-        <Download data-icon="inline-start" />
-        Exportar detalle a Excel (CSV)
-      </Button>
+      {filas.length === 0 ? (
+        // Una gráfica en cero y dos rankings vacíos no dicen nada: un solo mensaje basta.
+        <EstadoVacio
+          icono={ChartColumn}
+          titulo="Sin ventas en este periodo"
+          descripcion="Aquí verás las ventas por día, por producto y por cliente cuando se entreguen pedidos o se vendan en ferias."
+        />
+      ) : (
+        <>
+          <Card>
+            <CardContent>
+              <ColumnasApiladas titulo={porMes ? 'Ventas por mes' : 'Ventas por día'} puntos={datos} series={SERIES} />
+            </CardContent>
+          </Card>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardContent>
+                <BarrasRanking titulo="Por producto" filas={productos} vacio="Sin ventas en el periodo." color="neutro" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex flex-col gap-6">
+                <BarrasRanking titulo="Por cliente" filas={clientes} vacio="Sin pedidos entregados en el periodo." color="pedidos" />
+                {eventos.length > 0 && <BarrasRanking titulo="Por evento" filas={eventos} vacio="" color="ferias" />}
+              </CardContent>
+            </Card>
+          </div>
+          <Button variant="outline" className="self-start" onClick={exportar}>
+            <Download data-icon="inline-start" />
+            Exportar detalle a Excel (CSV)
+          </Button>
+        </>
+      )}
       <p className="text-xs text-muted-foreground">
         Ventas = pedidos entregados (en la fecha de entrega) + ventas de ferias ya sincronizadas. Un pedido reabierto deja de contar.
       </p>

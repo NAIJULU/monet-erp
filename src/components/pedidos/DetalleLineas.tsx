@@ -60,7 +60,7 @@ export function DetalleLineas({
       <div className="flex items-baseline justify-between gap-3 px-1">
         <span className="text-sm text-muted-foreground">Total</span>
         <span className="text-right">
-          <span className="font-heading text-2xl font-semibold tabular-nums">{formatoPesos(pedido.total)}</span>
+          <span className="text-2xl font-semibold tracking-tight tabular-nums">{formatoPesos(pedido.total)}</span>
           {pedido.precio_pendiente && (
             <Badge variant="warning" className="ml-2">
               + precio por confirmar

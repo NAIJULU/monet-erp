@@ -17,7 +17,7 @@ export function Pastillas<T extends string>({
 }) {
   return (
     <div
-      className={envuelve ? 'flex flex-wrap gap-2' : '-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0'}
+      className={envuelve ? 'flex flex-wrap gap-2' : '-mx-4 flex gap-2 overflow-x-auto scrollbar-none px-4 pb-1 md:mx-0 md:flex-wrap md:px-0'}
       role="group"
       aria-label={etiqueta}
     >

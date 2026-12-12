@@ -84,7 +84,7 @@ export function PortalNuevo() {
             <p className="text-sm text-muted-foreground">
               {formatoNumero(resumen.unidades)} {resumen.unidades === 1 ? 'unidad' : 'unidades'}
             </p>
-            <p className="font-heading text-xl font-semibold tabular-nums">
+            <p className="text-xl font-semibold tracking-tight tabular-nums">
               {formatoPesos(resumen.total)}
               {resumen.sinPrecio > 0 && <span className="ml-1 text-xs font-normal text-warning">+ precio por confirmar</span>}
             </p>

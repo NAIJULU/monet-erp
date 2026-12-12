@@ -37,7 +37,7 @@ export function Ajustes() {
     <>
       <EncabezadoPagina titulo="Ajustes" descripcion="Cuentas, datos del negocio y configuración." />
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'usuarios' ? {} : { vista: v }, { replace: true })}>
-        <TabsList className="mb-4 w-full overflow-x-auto sm:w-auto">
+        <TabsList className="mb-4 w-full overflow-x-auto scrollbar-none sm:w-auto">
           <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
           <TabsTrigger value="negocio">Negocio</TabsTrigger>
           <TabsTrigger value="configuracion">Configuración</TabsTrigger>

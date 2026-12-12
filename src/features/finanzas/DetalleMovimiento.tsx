@@ -68,7 +68,7 @@ export function DetalleMovimiento({
       >
         {m && (
           <div className="flex flex-col gap-4">
-            <p className={cn('font-heading text-3xl font-semibold tabular-nums', m.tipo === 'ingreso' ? 'text-success' : 'text-destructive')}>
+            <p className={cn('text-3xl font-semibold tracking-tight tabular-nums', m.tipo === 'ingreso' && 'text-success')}>
               {m.tipo === 'ingreso' ? '+' : '−'}
               {formatoPesos(m.valor)}
             </p>

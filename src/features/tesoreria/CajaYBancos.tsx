@@ -117,7 +117,7 @@ export function CajaYBancos({ soloLectura = false }: { soloLectura?: boolean }) 
                 {s.nombre}
                 {!s.activo && ' · inactiva'}
               </span>
-              <span className={cn('font-heading text-2xl font-semibold tabular-nums', s.saldo < 0 && 'text-destructive')}>
+              <span className={cn('text-2xl font-semibold tracking-tight tabular-nums', s.saldo < 0 && 'text-destructive')}>
                 {formatoPesos(s.saldo)}
               </span>
               <span className="text-xs text-muted-foreground">{NOMBRE_TIPO_TESORERIA[s.tipo]}</span>

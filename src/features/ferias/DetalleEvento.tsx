@@ -193,11 +193,11 @@ export function DetalleEvento() {
             <CardContent className="grid grid-cols-2 gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">Ventas</p>
-                <p className="font-heading text-2xl font-semibold text-success tabular-nums">{formatoPesos(resumen.ventas)}</p>
+                <p className="text-2xl font-semibold tracking-tight text-success tabular-nums">{formatoPesos(resumen.ventas)}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Gastos{admin ? '' : ' (tuyos)'}</p>
-                <p className="font-heading text-2xl font-semibold text-destructive tabular-nums">{formatoPesos(resumen.gastos)}</p>
+                <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatoPesos(resumen.gastos)}</p>
               </div>
               {admin && resumen.utilidad !== null && resumen.unidades > 0 && resumen.unidadesSinCosto === resumen.unidades && (
                 <div className="col-span-2 rounded-xl bg-secondary/60 p-3 text-sm">
@@ -208,7 +208,7 @@ export function DetalleEvento() {
               {admin && resumen.utilidad !== null && resumen.unidadesSinCosto < resumen.unidades && (
                 <div className="col-span-2 rounded-xl bg-secondary/60 p-3">
                   <p className="text-sm text-muted-foreground">Utilidad estimada</p>
-                  <p className={cn('font-heading text-2xl font-semibold tabular-nums', resumen.utilidad < 0 && 'text-destructive')}>
+                  <p className={cn('text-2xl font-semibold tracking-tight tabular-nums', resumen.utilidad < 0 && 'text-destructive')}>
                     {resumen.unidadesSinCosto > 0 ? '≈ ' : ''}
                     {formatoPesos(resumen.utilidad)}
                   </p>

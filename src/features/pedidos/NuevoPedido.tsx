@@ -138,15 +138,18 @@ export function NuevoPedido() {
 
         <Field data-invalid={Boolean(errores.productos || errores.precios)}>
           <FieldLabel>Productos</FieldLabel>
-          {clienteId === null && <FieldDescription>Elige el cliente para ver sus precios acordados.</FieldDescription>}
-          <SelectorCantidades
-            presentaciones={presentaciones.data}
-            cantidades={cantidades}
-            alCambiarCantidad={(id, n) => setCantidades((c) => ({ ...c, [id]: n }))}
-            precioDe={precioDe}
-            manuales={manuales}
-            alCambiarManual={(id, v) => setManuales((m) => ({ ...m, [id]: v }))}
-          />
+          {clienteId === null ? (
+            <FieldDescription>Elige el cliente para ver los productos con sus precios acordados.</FieldDescription>
+          ) : (
+            <SelectorCantidades
+              presentaciones={presentaciones.data}
+              cantidades={cantidades}
+              alCambiarCantidad={(id, n) => setCantidades((c) => ({ ...c, [id]: n }))}
+              precioDe={precioDe}
+              manuales={manuales}
+              alCambiarManual={(id, v) => setManuales((m) => ({ ...m, [id]: v }))}
+            />
+          )}
           {errores.productos && <FieldError>{errores.productos}</FieldError>}
           {errores.precios && <FieldError>{errores.precios}</FieldError>}
         </Field>
@@ -197,13 +200,13 @@ export function NuevoPedido() {
         </Field>
       </FieldGroup>
 
-      <Card className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-6 shadow-lg md:bottom-4">
+      <Card className="sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mt-6 shadow-lg md:bottom-4">
         <CardContent className="flex items-center justify-between gap-3">
           <div aria-live="polite">
             <p className="text-sm text-muted-foreground">
               {formatoNumero(resumen.unidades)} {resumen.unidades === 1 ? 'unidad' : 'unidades'}
             </p>
-            <p className="font-heading text-xl font-semibold tabular-nums">
+            <p className="text-xl font-semibold tracking-tight tabular-nums">
               {formatoPesos(resumen.total)}
               {resumen.sinPrecio > 0 && <span className="ml-1 text-xs font-normal text-warning">+ {resumen.sinPrecio} sin precio</span>}
             </p>

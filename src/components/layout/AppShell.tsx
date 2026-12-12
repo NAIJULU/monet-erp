@@ -31,6 +31,9 @@ export function AppShell() {
   const { principales, mas } = dividirNavegacion(items)
   const enMas = [...mas, ITEM_CUENTA]
   const masActivo = enMas.some((i) => esActiva(i.ruta, pathname))
+  // En un flujo de creación la barra inferior se oculta, como una hoja modal en iOS:
+  // la única barra fija es la del formulario, con su total y su botón.
+  const enFlujoCreacion = pathname === '/pedidos/nuevo' || pathname === '/compras/nueva'
 
   return (
     <div className="min-h-dvh bg-background md:grid md:grid-cols-[16rem_1fr] print:block print:bg-white">
@@ -63,7 +66,7 @@ export function AppShell() {
           <IndicadorSync />
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-10 print:max-w-none print:p-0">
+        <main className={cn('mx-auto w-full max-w-5xl flex-1 px-4 pt-5 md:px-8 md:pt-8 md:pb-10 print:max-w-none print:p-0', enFlujoCreacion ? 'pb-8' : 'pb-28')}>
           <Suspense fallback={<ListaCargando />}>
             <Outlet />
           </Suspense>
@@ -73,7 +76,7 @@ export function AppShell() {
       {/* Barra inferior: celular */}
       <nav
         aria-label="Secciones"
-        className="fixed inset-x-0 bottom-0 z-40 border-t print:hidden border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className={cn('fixed inset-x-0 bottom-0 z-40 border-t print:hidden border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden', enFlujoCreacion && 'hidden')}
       >
         <ul
           className="mx-auto grid max-w-md"
