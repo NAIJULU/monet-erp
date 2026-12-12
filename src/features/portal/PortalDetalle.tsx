@@ -1,9 +1,10 @@
-import { ArrowLeft, SearchX } from 'lucide-react'
+import { SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { DetalleLineas } from '@/components/pedidos/DetalleLineas'
@@ -19,6 +20,7 @@ import { useCambiarEstado, usePedido } from '@/lib/queries/pedidos'
 import { MARCA } from '@/lib/marca'
 
 export function PortalDetalle() {
+  useVolver('/portal', 'Mis pedidos')
   const { pedidoId } = useParams()
   const pedido = usePedido(Number(pedidoId))
   const cancelar = useCambiarEstado()
@@ -45,12 +47,6 @@ export function PortalDetalle() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/portal">
-          <ArrowLeft data-icon="inline-start" />
-          Mis pedidos
-        </Link>
-      </Button>
       <EncabezadoPagina
         titulo={`Pedido #${p.id}`}
         descripcion={

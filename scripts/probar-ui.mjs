@@ -989,8 +989,8 @@ try {
       await p.getByRole('button', { name: 'Registrar gasto del evento' }).click()
       await p.getByLabel('Valor', { exact: true }).fill('12000')
       await p.getByLabel('Concepto', { exact: true }).fill('Hielo')
-      await p.getByRole('button', { name: 'Revisar' }).click()
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar gasto' }).click()
+      // Sin diálogo: el botón ya dice cuánto se registra.
+      await p.getByRole('button', { name: /Registrar gasto de \$\s?12\.000/ }).click()
       await visible(p, 'Gasto guardado en este dispositivo')
       await p.getByText('Sin conexión · 2 pendientes').waitFor()
     })
@@ -1104,9 +1104,8 @@ try {
       if ((await p.getByLabel('Fecha', { exact: true }).inputValue()) !== '2026-11-29') throw new Error('el gasto no toma la fecha que se está cargando')
       await p.getByLabel('Valor', { exact: true }).fill('15000')
       await p.getByLabel('Concepto', { exact: true }).fill('Transporte')
-      await p.getByRole('button', { name: 'Revisar' }).click()
-      await p.getByRole('alertdialog').getByText(/con fecha/).waitFor()
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Guardar gasto' }).click()
+      await p.getByText(/Queda con fecha/).waitFor()
+      await p.getByRole('button', { name: /Registrar gasto de \$\s?15\.000/ }).click()
       await esperar(() => escrituras.some((e) => e.tabla === 'movimientos_financieros' && e.metodo === 'POST'))
       const venta = escrituras.find((e) => e.tabla === 'evento_ventas' && e.metodo === 'POST')
       if (venta?.cuerpo.vendido_en !== '2026-11-29T17:00:00.000Z') throw new Error(JSON.stringify(venta?.cuerpo))
@@ -1153,7 +1152,7 @@ try {
       await visible(p, '1 activo · 1 vencido')
       await visible(p, /#2 · Los Arrayanes/)
       await visible(p, 'Faltan 30')
-      await p.getByRole('link', { name: 'Feria del Llano' }).waitFor()
+      await p.getByRole('link', { name: /^Feria del Llano/ }).waitFor()
     })
     await p.screenshot({ path: `${CAPTURAS}/20-inicio-admin-escritorio.png`, fullPage: true })
 
@@ -1253,7 +1252,9 @@ try {
     await ingresar(p, 'feria@monet.test')
     await verificar('inicio del operador de ferias: sin cifras del negocio, con sus eventos', async () => {
       await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
-      await p.getByRole('link', { name: 'Feria del Llano' }).waitFor()
+      await p.getByRole('link', { name: /^Feria del Llano/ }).waitFor()
+      // Con la feria en curso, el botón grande lleva directo a vender.
+      await p.getByRole('link', { name: 'Vender en Feria del Llano' }).waitFor()
       await noVisible(p, 'Margen estimado')
       await noVisible(p, 'Pedidos pendientes')
     })

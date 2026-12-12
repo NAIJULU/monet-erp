@@ -1,10 +1,12 @@
-import { Ellipsis } from 'lucide-react'
+import { ChevronLeft, Ellipsis } from 'lucide-react'
 import { Suspense, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { dividirNavegacion, ITEM_CUENTA, navegacionPara, type ItemNavegacion } from '@/app/navegacion'
 import { ListaCargando } from '@/components/EstadosCarga'
 import { BotonCerrarSesion } from '@/components/BotonCerrarSesion'
 import { IndicadorSync } from '@/components/IndicadorSync'
+import { ProveedorEncabezado } from '@/components/layout/Encabezado'
+import { useEstadoEncabezado } from '@/components/layout/useEncabezado'
 import { Marca } from '@/components/Marca'
 import {
   Drawer,
@@ -36,6 +38,7 @@ export function AppShell() {
   const enFlujoCreacion = pathname === '/pedidos/nuevo' || pathname === '/compras/nueva'
 
   return (
+    <ProveedorEncabezado>
     <div className="min-h-dvh bg-background md:grid md:grid-cols-[16rem_1fr] print:block print:bg-white">
       {/* Barra lateral: tableta y escritorio */}
       <aside className="sticky top-0 hidden h-dvh print:hidden flex-col border-r border-sidebar-border bg-sidebar md:flex">
@@ -58,13 +61,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 print:hidden items-center justify-between gap-3 border-b border-border/70 bg-background/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:h-16 md:px-8">
-          <span className="md:hidden">
-            <Marca />
-          </span>
-          <span className="hidden md:block" />
-          <IndicadorSync />
-        </header>
+        <EncabezadoFijo />
 
         <main className={cn('mx-auto w-full max-w-5xl flex-1 px-4 pt-5 md:px-8 md:pt-8 md:pb-10 print:max-w-none print:p-0', enFlujoCreacion ? 'pb-8' : 'pb-28')}>
           <Suspense fallback={<ListaCargando />}>
@@ -92,7 +89,7 @@ export function AppShell() {
                   esActiva(item.ruta, pathname) && 'text-primary',
                 )}
               >
-                <item.icono className="size-6" aria-hidden="true" />
+                <IconoPestana icono={item.icono} activa={esActiva(item.ruta, pathname)} />
                 <span className="max-w-full truncate">{item.corta}</span>
               </NavLink>
             </li>
@@ -106,7 +103,7 @@ export function AppShell() {
                 masActivo && 'text-primary',
               )}
             >
-              <Ellipsis className="size-6" aria-hidden="true" />
+              <IconoPestana icono={Ellipsis} activa={masActivo} />
               Más
             </button>
           </li>
@@ -144,6 +141,48 @@ export function AppShell() {
         </DrawerContent>
       </Drawer>
     </div>
+    </ProveedorEncabezado>
+  )
+}
+
+/**
+ * Encabezado fijo, como la barra de navegación de iOS: en subpáginas, chevron de volver;
+ * al hacer scroll, el título de la página en tamaño normal. La marca solo cuando no hay a dónde volver.
+ */
+function EncabezadoFijo() {
+  const { volver, titulo, tituloFuera } = useEstadoEncabezado()
+  const mostrarTitulo = tituloFuera && titulo
+  return (
+    <header className="sticky top-0 z-30 print:hidden border-b border-border/70 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <div className="relative flex h-14 items-center justify-between gap-3 px-4 md:h-16 md:px-8">
+        {volver ? (
+          <Link
+            to={volver.a}
+            className="relative z-10 -ml-2 inline-flex min-h-11 max-w-[7rem] items-center gap-0.5 rounded-lg pr-2 text-[0.95rem] font-medium text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:max-w-none"
+          >
+            <ChevronLeft className="size-6 shrink-0" aria-hidden="true" />
+            <span className="truncate">{volver.texto}</span>
+          </Link>
+        ) : (
+          <span className={cn('transition-opacity md:invisible', mostrarTitulo && 'opacity-0')}>
+            <Marca />
+          </span>
+        )}
+        {/* Copia visual del h1: el lector de pantalla ya lo leyó en la página. */}
+        <p
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none absolute inset-x-28 truncate text-center text-[1.0625rem] font-semibold transition-[opacity,visibility] duration-200',
+            mostrarTitulo ? 'visible opacity-100' : 'invisible opacity-0',
+          )}
+        >
+          {titulo}
+        </p>
+        <span className="relative z-10">
+          <IndicadorSync />
+        </span>
+      </div>
+    </header>
   )
 }
 
@@ -160,5 +199,14 @@ function EnlaceLateral({ item, activo }: { item: ItemNavegacion; activo: boolean
       <item.icono className="size-5" aria-hidden="true" />
       {item.etiqueta}
     </NavLink>
+  )
+}
+
+/** Ícono de la barra inferior: la pestaña activa lleva una pastilla suave y trazo más grueso, no solo color. */
+function IconoPestana({ icono: Icono, activa }: { icono: ItemNavegacion['icono']; activa: boolean }) {
+  return (
+    <span className={cn('grid h-7 w-14 place-items-center rounded-full transition-colors', activa && 'bg-secondary')}>
+      <Icono className="size-6" strokeWidth={activa ? 2.25 : 2} aria-hidden />
+    </span>
   )
 }

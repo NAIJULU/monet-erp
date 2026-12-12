@@ -1,9 +1,10 @@
-import { ArrowLeft, CloudOff, Pencil, Tags } from 'lucide-react'
+import { CloudOff, Pencil, Tags } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ListaCargando } from '@/components/EstadosCarga'
 import { Badge } from '@/components/ui/badge'
@@ -34,6 +35,7 @@ import { VentaRapida } from './VentaRapida'
 import { VentasEvento } from './VentasEvento'
 
 export function DetalleEvento() {
+  useVolver('/ferias', 'Ferias')
   const { eventoId: param } = useParams()
   const eventoId = Number(param)
   const { sesion } = useAuth()
@@ -136,12 +138,6 @@ export function DetalleEvento() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/ferias">
-          <ArrowLeft data-icon="inline-start" />
-          Ferias
-        </Link>
-      </Button>
       <EncabezadoPagina
         titulo={evento.nombre}
         descripcion={

@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronRight, Pencil, Plus, SearchX } from 'lucide-react'
+import { ChevronRight, Pencil, Plus, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { InsigniaBase, InsigniaDato } from '@/components/Insignias'
@@ -23,6 +24,7 @@ import { ImpuestosProducto } from './ImpuestosProducto'
 import { TarjetaCosto } from './TarjetaCosto'
 
 export function DetalleProducto() {
+  useVolver('/productos', 'Productos')
   const { presentacionId } = useParams()
   const catalogo = useCatalogo()
   const reglas = useReglasPrecio()
@@ -63,12 +65,6 @@ export function DetalleProducto() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/productos">
-          <ArrowLeft data-icon="inline-start" />
-          Productos
-        </Link>
-      </Button>
       <EncabezadoPagina
         titulo={producto.nombre}
         descripcion={

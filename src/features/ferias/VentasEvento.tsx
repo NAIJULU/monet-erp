@@ -1,8 +1,9 @@
-import { RotateCcw, Trash2 } from 'lucide-react'
+import { MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { mensajeError } from '@/lib/errores'
 import type { VentaEvento } from '@/lib/ferias'
 import { formatoFechaHora, formatoPesos } from '@/lib/formato'
@@ -71,9 +72,26 @@ export function VentasEvento({
                   </p>
                   <EstadoEnvio estado={estado} />
                 </div>
-                <span className={estado === 'error' ? 'font-semibold text-muted-foreground line-through tabular-nums' : 'font-semibold tabular-nums'}>
-                  {formatoPesos(c.total)}
-                </span>
+                <div className="flex items-center gap-1">
+                  <span className={estado === 'error' ? 'font-semibold text-muted-foreground line-through tabular-nums' : 'font-semibold tabular-nums'}>
+                    {formatoPesos(c.total)}
+                  </span>
+                  {/* Anular es raro y destructivo: va en el menú de la fila, no como botón a la vista. */}
+                  {estado === 'guardada' && admin && (
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="-my-2 -mr-2 text-muted-foreground" aria-label={`Opciones de la venta de ${formatoPesos(c.total)}`}>
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem variant="destructive" onSelect={() => setConfirmar({ tipo: 'anular', cobro: c })}>
+                          Anular venta
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
               </div>
               {estado === 'error' && (
                 <div className="flex flex-col gap-2 rounded-lg bg-danger-soft/60 p-2 text-sm">
@@ -100,11 +118,6 @@ export function VentasEvento({
               {estado === 'pendiente' && (
                 <Button size="sm" variant="ghost" className="self-start text-muted-foreground" onClick={() => setConfirmar({ tipo: 'descartar', cobro: c })}>
                   Deshacer esta venta
-                </Button>
-              )}
-              {estado === 'guardada' && admin && (
-                <Button size="sm" variant="ghost" className="self-start text-muted-foreground" onClick={() => setConfirmar({ tipo: 'anular', cobro: c })}>
-                  Anular
                 </Button>
               )}
             </li>

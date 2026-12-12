@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import { CampoComprobante } from '@/components/CampoComprobante'
 import { CampoCantidad, CampoMoneda } from '@/components/CamposNumericos'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
+import { useVolver } from '@/components/layout/useEncabezado'
 import { ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { SelectorBuscable } from '@/components/SelectorBuscable'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -91,6 +92,7 @@ function unidadPrecioDe(insumo: InsumoCompra | undefined, unidad: Unidad | null)
  * responde qué es cada renglón la primera vez.
  */
 export function NuevaCompra() {
+  useVolver('/compras', 'Compras')
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const perfil = usePerfil()
@@ -386,12 +388,6 @@ export function NuevaCompra() {
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to="/compras">
-          <ArrowLeft data-icon="inline-start" />
-          Compras
-        </Link>
-      </Button>
       <EncabezadoPagina titulo="Registrar compra" descripcion="Lo comprado entra al inventario y queda anotado lo que se pagó o se debe." />
 
       <div className="mb-4 flex max-w-3xl flex-col gap-4">

@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingBag } from 'lucide-react'
+import { CalendarDays, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -50,14 +50,15 @@ export function VentaRapida({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {deshabilitada && <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">{motivoDeshabilitada}</p>}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-          <label htmlFor="vr-fecha" className="text-muted-foreground">
-            Fecha de la venta
-          </label>
+        {/* La fecha es secundaria: casi siempre es hoy. Se ve como una línea discreta y se toca para cambiarla. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <CalendarDays className="size-4" aria-hidden="true" />
+          <span aria-hidden="true">Venta del</span>
           <Input
             id="vr-fecha"
             type="date"
-            className="w-auto"
+            aria-label="Fecha de la venta"
+            className="h-9 w-auto border-transparent bg-transparent px-1 text-sm text-foreground shadow-none hover:bg-muted focus-visible:bg-background dark:bg-transparent"
             max={hoy}
             value={fecha}
             disabled={deshabilitada}
@@ -83,17 +84,17 @@ export function VentaRapida({
                   disabled={deshabilitada}
                   onClick={() => cambiar(p.presentacion_id, 1)}
                   className={cn(
-                    'relative flex min-h-20 flex-col items-start justify-between rounded-xl border p-3 text-left transition-colors active:scale-[0.98] disabled:opacity-50',
+                    'relative flex min-h-24 flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-[colors,transform] active:scale-[0.98] disabled:opacity-50',
                     n > 0 ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted',
                   )}
                 >
                   {/* El nombre que oye el lector empieza por lo que se ve: «Agregar Envuelto · Unidad a $ 8.000». */}
-                  <span className="font-medium leading-tight">
+                  <span className="pr-8 text-[1.0625rem] leading-snug font-semibold">
                     <span className="sr-only">Agregar </span>
                     {p.producto}
                     <span className="sr-only"> · {p.presentacion} a</span>
                   </span>
-                  <span className="text-sm text-muted-foreground">{formatoPesos(p.precio_unitario)}</span>
+                  <span className="text-[0.9375rem] text-muted-foreground tabular-nums">{formatoPesos(p.precio_unitario)}</span>
                   {n > 0 && (
                     <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                       <span className="sr-only">, van </span>

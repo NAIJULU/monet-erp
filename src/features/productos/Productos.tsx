@@ -64,7 +64,8 @@ function ListaProductos() {
         <div className="flex-1">
           <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar producto" />
         </div>
-        <Button onClick={() => setCreando(true)}>
+        {/* Secundario: en esta pantalla lo principal es encontrar un producto, no crear uno. */}
+        <Button variant="secondary" onClick={() => setCreando(true)}>
           <Plus data-icon="inline-start" />
           Nuevo producto
         </Button>

@@ -103,6 +103,7 @@ export function Inicio() {
         descripcion={primeraMayuscula(formatoFecha(hoyBogota(), 'larga'))}
       />
       <div className="flex flex-col gap-6">
+        {verFerias && <AtajoFeria />}
         {admin && <ResumenNegocio />}
         {/* Primero lo que pide una acción; lo que está en orden se resume en una sola línea. */}
         <ReportarVacia.Provider value={reportar}>
@@ -129,6 +130,25 @@ export function Inicio() {
 }
 
 /* ------------------------------------------------------------------------- */
+
+/**
+ * Con una feria en curso, vender es lo que más se hace: un botón grande arriba
+ * evita los dos toques de Ferias → evento. Con varias en curso, va a la lista.
+ */
+function AtajoFeria() {
+  const eventos = useEventos()
+  const enCurso = (eventos.data ?? []).filter((e) => e.estado === 'en_curso')
+  if (enCurso.length === 0) return null
+  const unica = enCurso.length === 1 ? enCurso[0] : null
+  return (
+    <Button asChild size="lg" className="h-14 w-full text-base sm:w-auto sm:self-start">
+      <Link to={unica ? `/ferias/${unica.id}` : '/ferias'}>
+        <Tent data-icon="inline-start" />
+        <span className="truncate">{unica ? `Vender en ${unica.nombre}` : `Vender en una feria (${enCurso.length} en curso)`}</span>
+      </Link>
+    </Button>
+  )
+}
 
 function ResumenNegocio() {
   const [periodo, setPeriodo] = useState<PeriodoExtendido>('mes')
@@ -160,7 +180,9 @@ function ResumenNegocio() {
       {ventas.isError ? (
         <p className="text-sm text-destructive">No se pudo cargar el resumen de ventas.</p>
       ) : (
-        <div className={cn('grid gap-3 sm:grid-cols-3', cargando && 'opacity-60')}>
+        // Una sola tarjeta de tres columnas: en celular ocupa unos 120 px en vez de tres tarjetas a lo alto.
+        <Card className={cn('py-0', cargando && 'opacity-60')}>
+          <div className="grid grid-cols-3 divide-x divide-border">
           <Indicador
             etiqueta="Ventas"
             valor={cargando ? null : formatoPesos(r.total)}
@@ -188,7 +210,8 @@ function ResumenNegocio() {
             }
             enlace="/informes?vista=margen"
           />
-        </div>
+          </div>
+        </Card>
       )}
     </section>
   )
@@ -196,14 +219,18 @@ function ResumenNegocio() {
 
 function Indicador({ etiqueta, valor, detalle, enlace }: { etiqueta: string; valor: string | null; detalle?: string; enlace: string }) {
   return (
-    <Link to={enlace} className="rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-      <Card className="h-full transition-colors hover:bg-muted/40">
-        <CardContent className="flex flex-col gap-1">
-          <p className="text-sm text-muted-foreground">{etiqueta}</p>
-          {valor === null ? <Skeleton className="h-8 w-32" /> : <p className="text-2xl font-semibold">{valor}</p>}
-          {detalle && <p className="text-xs text-muted-foreground">{detalle}</p>}
-        </CardContent>
-      </Card>
+    <Link
+      to={enlace}
+      className="flex min-w-0 flex-col gap-1 px-3 py-3 transition-colors hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset sm:px-4 sm:py-4"
+    >
+      <p className="truncate text-xs text-muted-foreground sm:text-sm">{etiqueta}</p>
+      {valor === null ? (
+        <Skeleton className="h-6 w-full max-w-32 sm:h-8" />
+      ) : (
+        <p className="truncate text-base font-semibold tracking-tight sm:text-2xl">{valor}</p>
+      )}
+      {/* El detalle no cabe en tres columnas de celular; el enlace lleva al informe completo. */}
+      {detalle && <p className="hidden text-xs text-muted-foreground sm:block">{detalle}</p>}
     </Link>
   )
 }
@@ -213,7 +240,7 @@ function TarjetaLista({
   icono: Icono,
   descripcion,
   enlace,
-  textoEnlace,
+  accion,
   children,
   tono,
 }: {
@@ -221,26 +248,33 @@ function TarjetaLista({
   icono: typeof ClipboardList
   descripcion?: ReactNode
   enlace: string
-  textoEnlace: string
+  /** Solo cuando la tarjeta pide hacer algo («Consignar», «Revisar»); para solo ir a ver, basta el título. */
+  accion?: string
   children: ReactNode
   tono?: 'alerta'
 }) {
   return (
     <Card className={tono === 'alerta' ? 'border-warning/30 bg-warning-soft/30' : undefined}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Icono className={cn('size-5', tono === 'alerta' ? 'text-warning' : 'text-primary')} aria-hidden="true" />
-          {titulo}
+        {/* Un solo patrón en todas las tarjetas: el título es el enlace, con chevron a la derecha. */}
+        <CardTitle>
+          <Link
+            to={enlace}
+            className="-my-2 flex min-h-11 items-center gap-2 rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <Icono className={cn('size-5 shrink-0', tono === 'alerta' ? 'text-warning' : 'text-primary')} aria-hidden="true" />
+            <span className="min-w-0">{titulo}</span>
+            {!accion && <ChevronRight className="ml-auto size-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          </Link>
         </CardTitle>
         {descripcion && <CardDescription>{descripcion}</CardDescription>}
-        <CardAction>
-          <Button asChild variant="ghost">
-            <Link to={enlace}>
-              {textoEnlace}
-              <ChevronRight data-icon="inline-end" />
-            </Link>
-          </Button>
-        </CardAction>
+        {accion && (
+          <CardAction>
+            <Button asChild variant="secondary" size="sm">
+              <Link to={enlace}>{accion}</Link>
+            </Button>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -264,7 +298,6 @@ function TarjetaPedidosPendientes() {
       icono={ClipboardList}
       descripcion={pedidos.isPending ? 'Cargando…' : `${plural(activos.length, 'activo')}${vencidos ? ` · ${plural(vencidos, 'vencido')}` : ''}`}
       enlace="/pedidos"
-      textoEnlace="Ver todos"
     >
       {activos.length === 0 ? (
         <p className="text-sm text-muted-foreground">{pedidos.isPending ? '' : 'No hay pedidos pendientes.'}</p>
@@ -306,7 +339,7 @@ function TarjetaPorProducir() {
   useReportarVacia('producir', vacia)
   if (vacia) return null
   return (
-    <TarjetaLista titulo="Por producir" icono={Factory} descripcion="Pedidos activos frente a la existencia" enlace="/inventario" textoEnlace="Inventario">
+    <TarjetaLista titulo="Por producir" icono={Factory} descripcion="Pedidos activos frente a la existencia" enlace="/inventario">
       {lista.length === 0 ? (
         <p className="text-sm text-muted-foreground">{existencias.isPending ? '' : 'La existencia cubre los pedidos activos.'}</p>
       ) : (
@@ -339,7 +372,6 @@ function TarjetaAlertas() {
       tono={alertas.length ? 'alerta' : undefined}
       descripcion={existencias.isPending ? 'Cargando…' : alertas.length ? `${alertas.length} por revisar` : undefined}
       enlace="/inventario"
-      textoEnlace="Inventario"
     >
       {alertas.length === 0 ? (
         <p className="text-sm text-muted-foreground">{existencias.isPending ? '' : 'Sin alertas: nada bajo el mínimo.'}</p>
@@ -380,7 +412,7 @@ function TarjetaEfectivo() {
       descripcion={viejo > 0 ? `Hay ${formatoPesos(viejo)} que llevan más de ${dias} días en la caja.` : undefined}
       tono={viejo > 0 ? 'alerta' : undefined}
       enlace="/finanzas?vista=caja"
-      textoEnlace={viejo > 0 ? 'Consignar' : 'Caja y bancos'}
+      accion={viejo > 0 ? 'Consignar' : undefined}
     >
       <ul className="divide-y divide-border text-sm">
         {cajas.map((c) => (
@@ -408,7 +440,6 @@ function TarjetaPorPagar() {
       icono={ShoppingBasket}
       descripcion={saldos.isPending ? 'Cargando…' : lista.length ? `${formatoPesos(total)} en total` : undefined}
       enlace="/compras"
-      textoEnlace="Compras"
     >
       {lista.length === 0 ? (
         <p className="text-sm text-muted-foreground">{saldos.isPending ? '' : 'No le debes a ningún proveedor.'}</p>
@@ -446,7 +477,7 @@ function TarjetaSeguimiento() {
       icono={CalendarDays}
       descripcion={`Ayer: ${n === 0 ? 'no se registró nada' : plural(n, 'registro')} · ${NOMBRE_ESTADO_DIA[estado].toLowerCase()}`}
       enlace="/contabilidad?vista=seguimiento"
-      textoEnlace={porRevisar > 0 ? 'Revisar' : 'Ver'}
+      accion={porRevisar > 0 ? 'Revisar' : undefined}
       tono={porRevisar > 0 ? 'alerta' : undefined}
     >
       <p className="text-sm text-muted-foreground" data-tarjeta="seguimiento">
@@ -470,7 +501,7 @@ function TarjetaCorreo() {
       icono={Inbox}
       descripcion="Llegaron por correo y ya están leídas: solo hay que revisarlas y guardarlas."
       enlace="/compras?ver=por_confirmar"
-      textoEnlace="Revisarlas"
+      accion="Revisarlas"
     >
       <ul className="divide-y divide-border text-sm" data-lista="facturas-por-confirmar">
         {lista.slice(0, 5).map((f) => (
@@ -506,7 +537,6 @@ function TarjetaFerias() {
       }
       tono={cola.errores > 0 ? 'alerta' : undefined}
       enlace="/ferias"
-      textoEnlace="Ferias"
     >
       {[...enCurso, ...proximos].length === 0 ? (
         <p className="text-sm text-muted-foreground">{eventos.isPending ? '' : 'No hay eventos en curso ni próximos.'}</p>
@@ -548,7 +578,6 @@ function TarjetaFacturas({ verContabilidad }: { verContabilidad: boolean }) {
       tono="alerta"
       descripcion="La venta ya quedó guardada; a la factura le falta algo para salir."
       enlace={verContabilidad ? '/contabilidad#documentos-electronicos' : '/pedidos'}
-      textoEnlace={verContabilidad ? 'Ver todas' : 'Pedidos'}
     >
       <ul className="divide-y divide-border" data-lista="facturas-por-revisar">
         {conProblema.slice(0, 5).map((d) => (
@@ -596,7 +625,6 @@ function TarjetaPorConfirmar() {
       tono="alerta"
       descripcion="Mientras estén pendientes, los costos y márgenes no se calculan como exactos y la producción no descuenta ingredientes."
       enlace="/productos"
-      textoEnlace="Recetas"
     >
       {pendientes.isPending ? (
         <Skeleton className="h-16 w-full" />
