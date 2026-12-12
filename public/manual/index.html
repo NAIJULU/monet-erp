@@ -408,7 +408,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </ol>
     <div class="resultado"><b>Obtienes:</b> sube lo que hay del producto y bajan sus ingredientes.</div>
     <p><b>Si algo sale mal:</b> si un ingrediente no se descontó, a la receta le falta un dato; la vista previa dice cuál. Si fue «Otra persona», toca <span class="ui">Registrar pago</span> cuando aparezca, para anotar lo que le pagaste. Una producción no se anula: se corrige con conteos (<a href="#s-no-cuadra-inventario">Lo que hay no coincide</a>).</p>
-    <p><b>Míralo:</b> <a href="#v-inventario-produccion">Video 6 · Producción, entradas, mermas y conteos</a> · <a href="#flujo-produccion">producción con procesos delegados</a>.</p>
+    <p><b>Míralo:</b> <a href="#v-inventario-produccion">Video 6 · Producción, mermas y conteos</a> · <a href="#flujo-produccion">producción con procesos delegados</a>.</p>
   </details>
 
   <details id="s-entregue"><summary>Entregué un pedido</summary>
@@ -471,7 +471,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </ol>
     <div class="resultado"><b>Obtienes:</b> lo comprado entra al inventario, el costo de las recetas se actualiza y la caja o el banco bajan por lo que pagaste.</div>
     <p><b>Si algo sale mal:</b> si falta un dato, la app te dice cuál y te lleva a ese paso. Con <span class="ui">Atrás</span> vuelves sin perder lo escrito. Si ya la guardaste mal, mira <a href="#s-error-compra">Me equivoqué en una compra</a>.</p>
-    <p><b>Míralo:</b> <a href="#compras">Compras</a> · <a href="#flujo-compra">compraste insumos</a>.</p>
+    <p><b>Míralo:</b> <a href="#v-compras">Video 11 · Registrar una compra y pagarla</a> · <a href="#flujo-compra">compraste insumos</a>.</p>
   </details>
 
   <details id="s-factura-correo"><summary>El proveedor me mandó la factura electrónica</summary>
@@ -495,6 +495,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </ol>
     <div class="resultado"><b>Obtienes:</b> baja lo que le debes y el pago aparece en Finanzas como «Pago de compra».</div>
     <p><b>Si algo sale mal:</b> puedes pagar por partes; la app no deja pagar más de lo que se debe. Un pago mal registrado se anula desde la misma compra.</p>
+    <p><b>Míralo:</b> <a href="#v-compras">Video 11</a>.</p>
   </details>
 
   <details id="s-equipo"><summary>Compré un equipo (congelador, batidora, vitrina)</summary>
@@ -542,7 +543,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </ol>
     <div class="resultado"><b>Obtienes:</b> la caja baja y el banco sube.</div>
     <p><b>Si algo sale mal:</b> si la app dice que en la caja hay menos de lo que consignas, falta anotar algún ingreso. Una consignación mal hecha la anula la administración.</p>
-    <p><b>Míralo:</b> <a href="#consignar">Consignar</a>.</p>
+    <p><b>Míralo:</b> <a href="#v-caja">Video 12 · Consignar y contar la caja</a> · <a href="#consignar">Consignar</a>.</p>
   </details>
 
   <details id="s-cuanta-plata"><summary>Quiero saber cuánta plata hay y dónde</summary>
@@ -560,7 +561,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       <li>Cuenta billetes y monedas, escribe el total (con la plata para vueltas) y toca <span class="ui">Revisar</span> y <span class="ui">Guardar conteo</span>.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> la diferencia queda anotada como sobrante o faltante y la caja queda en lo que contaste.</div>
-    <p><b>Míralo:</b> <a href="#contar-caja">Contar la caja</a>.</p>
+    <p><b>Míralo:</b> <a href="#v-caja">Video 12</a> · <a href="#contar-caja">Contar la caja</a>.</p>
   </details>
 
   <h3 id="s-ferias">Ferias</h3>
@@ -668,7 +669,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </ol>
     <div class="resultado"><b>Obtienes:</b> los números del mes completos y el mes cerrado.</div>
     <p><b>Si algo sale mal:</b> con el mes cerrado nadie puede cambiar nada con esa fecha. Si hace falta, la administración lo reabre.</p>
-    <p><b>Míralo:</b> <a href="#flujo-cierre">Cierre de mes paso a paso</a> · <a href="#cierre">Cierre</a>.</p>
+    <p><b>Míralo:</b> <a href="#v-cierre">Video 13 · Cerrar el mes</a> · <a href="#flujo-cierre">Cierre de mes paso a paso</a>.</p>
   </details>
 
   <h3 id="s-errores">Me equivoqué</h3>
@@ -1232,13 +1233,13 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   </div>
 
   <figure class="video vertical" data-video="inventario-produccion">
-    <div class="titulo-video"><h3 id="v-inventario-produccion">Video 6 · Producción, entradas, mermas y conteos</h3><span class="duracion"></span></div>
+    <div class="titulo-video"><h3 id="v-inventario-produccion">Video 6 · Producción, mermas y conteos</h3><span class="duracion"></span></div>
     <div class="video-cuerpo">
       <div class="marco"><video controls preload="metadata" playsinline poster="media/inventario-produccion.jpg" aria-labelledby="v-inventario-produccion"><source src="media/inventario-produccion.mp4" type="video/mp4"></video></div>
       <div class="panel-video"></div>
     </div>
   </figure>
-  <div class="aviso ojo"><strong>Cambió después de grabar el video</strong><p>Lo que compras ya no se anota con «Entrada»: se registra en <a href="#compras">Compras</a> y entra solo al inventario. El botón <span class="ui">Entrada</span> queda solo para la administración, para lo que no se compró o para corregir.</p></div>
+  <div class="aviso nota"><strong>Lo que compras no se anota aquí</strong><p>Se registra en <a href="#compras">Compras</a> y entra solo al inventario. La <span class="ui">Entrada</span> queda solo para la administración, para lo que no se compró o para corregir.</p></div>
   <p class="atajos">En este video la receta del Envuelto ya tiene rendimiento (40 por tanda) y la cantidad de arequipe (2 kg por tanda), como quedó en el video 2. Son datos de ejemplo.</p>
 
   <h3>Las acciones</h3>
@@ -1320,6 +1321,14 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <div><b>Cuándo usarla</b><p>Cada vez que compras ingredientes, empaques u otra cosa a un proveedor, la pagues ya o después.</p></div>
     <div><b>Dónde está</b><p><span class="ui">Compras</span> (en el celular, dentro de <span class="ui">Más</span>). Botones <span class="ui">Registrar compra</span> y <span class="ui">Cargar factura</span>.</p></div>
   </div>
+
+  <figure class="video vertical" data-video="compras">
+    <div class="titulo-video"><h3 id="v-compras">Video 11 · Registrar una compra y pagarla</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/compras.jpg" aria-labelledby="v-compras"><source src="media/compras.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
 
   <h3>Cómo empezar: registra una compra</h3>
   <p>El formulario tiene <b>tres pasos</b>. Arriba ves en cuál vas; con <span class="ui">Atrás</span> vuelves sin perder lo escrito.</p>
@@ -1507,6 +1516,14 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><b>Qué entra a la caja:</b> todo lo que se registre con el método de pago «Efectivo», incluidas las ventas de feria. Lo demás (Nequi, Daviplata, transferencia, tarjeta) entra al banco.</li>
     <li><span class="ui">Descargar movimientos</span>: baja la lista de la cuenta elegida para Excel.</li>
   </ul>
+  <figure class="video vertical" data-video="caja">
+    <div class="titulo-video"><h3 id="v-caja">Video 12 · Consignar y contar la caja</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/caja.jpg" aria-labelledby="v-caja"><source src="media/caja.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
   <h3 id="consignar">Consignar: llevar efectivo al banco</h3>
   <ol class="pasos">
     <li>En <span class="ui">Caja y bancos</span> toca <span class="ui">Consignar</span>.</li>
@@ -1868,6 +1885,14 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>si <b>falta conciliar el banco</b> hasta el fin de ese mes (aviso con enlace a <a href="#conciliacion">Conciliación</a>; se puede cerrar igual, pero conviene conciliar antes);</li>
     <li>con la <a href="#facturacion">facturación electrónica</a> encendida, si hay <b>ventas sin factura</b> o <b>facturas sin venta</b> (con eso no deja cerrar).</li>
   </ul>
+  <figure class="video" data-video="cierre">
+    <div class="titulo-video"><h3 id="v-cierre">Video 13 · Cerrar el mes</h3><span class="duracion"></span></div>
+    <div class="video-cuerpo">
+      <div class="marco"><video controls preload="metadata" playsinline poster="media/cierre.jpg" aria-labelledby="v-cierre"><source src="media/cierre.mp4" type="video/mp4"></video></div>
+      <div class="panel-video"></div>
+    </div>
+  </figure>
+
   <div class="capturas"><figure class="ancha"><a href="media/img/cierre-revisar-mes.webp"><img src="media/img/cierre-revisar-mes.webp" width="1280" height="800" loading="lazy" alt="Ventana Cerrar el mes con el aviso de que el mes todavía no termina, el desgaste de 40.000 pesos del congelador horizontal y el botón Cerrar el mes."></a><figcaption>Lo que pasa al cerrar el mes, antes de confirmarlo. Datos de ejemplo.</figcaption></figure></div>
   <p>Con el mes cerrado nadie puede registrar, corregir ni borrar nada con esa fecha. Si hace falta, la administración lo <span class="ui">reabre</span>: el desgaste de ese mes se deshace y se vuelve a calcular al cerrarlo de nuevo.</p>
   <h4 id="cierre-anio">Cierre del año</h4>
@@ -2358,7 +2383,16 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
       correcta: 1, explicacion: 'El margen solo usa costos confirmados. Confirma las recetas en Productos y recetas.' }],
     'ajustes': [{ marca: 'pregunta-permisos', texto: 'Camila tiene solo el permiso «Pedidos». ¿Puede ver el costo de las recetas?',
       opciones: ['Sí, porque registra pedidos.', 'No: los operadores nunca ven costos, márgenes ni notas internas.', 'Solo si la invitan de nuevo.'],
-      correcta: 1, explicacion: 'Un operador solo ve lo que habilitan sus permisos, y nunca costos ni márgenes.' }]
+      correcta: 1, explicacion: 'Un operador solo ve lo que habilitan sus permisos, y nunca costos ni márgenes.' }],
+    'compras': [{ marca: 'pregunta-sale-a', texto: 'Compraste arequipe pero todavía no lo pagas. ¿Qué eliges en «¿Ya la pagaste?»?',
+      opciones: ['«Sí», para que entre al inventario.', '«Todavía no»: entra al inventario igual y queda lo que le debes.', 'Mejor no registrarla hasta pagar.'],
+      correcta: 1, explicacion: 'Lo comprado entra al inventario de una vez. El pago lo registras después, desde la misma compra.' }],
+    'caja': [{ marca: 'pregunta-consignar', texto: 'Llevaste efectivo al banco. ¿Dónde lo anotas?',
+      opciones: ['Como un gasto.', 'En Caja y bancos › Consignar: la caja baja y el banco sube.', 'No hace falta anotarlo.'],
+      correcta: 1, explicacion: 'Consignar mueve la plata de la caja al banco sin que cuente como gasto.' }],
+    'cierre': [{ marca: 'pregunta-cierre', texto: 'Ya cerraste noviembre y descubres un gasto sin anotar de ese mes. ¿Qué haces?',
+      opciones: ['Lo anoto con fecha de hoy.', 'Le pido a la administración que reabra noviembre, lo anoto y se vuelve a cerrar.', 'Lo dejo así.'],
+      correcta: 1, explicacion: 'Con el mes cerrado nadie cambia nada con esa fecha. La administración lo reabre para corregir.' }]
   }
 
   var ICONOS = {

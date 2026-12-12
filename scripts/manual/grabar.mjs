@@ -744,6 +744,7 @@ const ESCENAS = {
     await g.rotulo('Por cada cosa: qué es, cuánto y lo que pagaste con IVA', 'Paso 2 · Lo comprado')
     await buscar('Qué', 'Buscar ingrediente o empaque', 'Arequipe')
     await g.escribir(p.getByLabel('Cantidad', { exact: true }).last(), '5')
+    await g.elegir(p.getByLabel('Unidad', { exact: true }).last(), 'kilogramos')
     await g.escribir(p.getByLabel('Valor pagado (con IVA)').last(), '90000')
     await g.rotulo('La app te dice a cómo te salió cada kilo', 'Paso 2 · Lo comprado')
     await g.mover(p.getByText(/^Sale a /).first())
