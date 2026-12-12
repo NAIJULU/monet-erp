@@ -24,6 +24,8 @@ export function Pedidos() {
   const datos = pedidos.data ?? []
   const conteo = (codigo: string) => datos.filter((p) => p.estado === codigo).length
   const activos = datos.filter((p) => !finales.has(p.estado))
+  // Sin ningún pedido, el buscador y ocho filtros en cero solo estorban.
+  const sinPedidos = pedidos.isSuccess && datos.length === 0
 
   const filtrados = datos
     .filter((p) => (filtro === TODOS ? true : filtro === ACTIVOS ? !finales.has(p.estado) : p.estado === filtro))
@@ -54,24 +56,26 @@ export function Pedidos() {
         }
       />
       <div className="flex flex-col gap-4">
-        <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por cliente o número" />
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filtrar por estado">
-          {chips.map((c) => (
-            <button
-              key={c.codigo}
-              type="button"
-              aria-pressed={filtro === c.codigo}
-              onClick={() => setFiltro(c.codigo)}
-              className={cn(
-                'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
-                filtro === c.codigo ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
-              )}
-            >
-              {c.nombre}
-              <span className={cn('tabular-nums', filtro === c.codigo ? 'opacity-80' : 'text-muted-foreground')}>{c.n}</span>
-            </button>
-          ))}
-        </div>
+        {!sinPedidos && <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por cliente o número" />}
+        {!sinPedidos && (
+          <div className="-mx-4 flex gap-2 overflow-x-auto scrollbar-none px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filtrar por estado">
+            {chips.map((c) => (
+              <button
+                key={c.codigo}
+                type="button"
+                aria-pressed={filtro === c.codigo}
+                onClick={() => setFiltro(c.codigo)}
+                className={cn(
+                  'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
+                  filtro === c.codigo ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
+                )}
+              >
+                {c.nombre}
+                <span className={cn('tabular-nums', filtro === c.codigo ? 'opacity-80' : 'text-muted-foreground')}>{c.n}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {pedidos.isPending ? (
           <ListaCargando />
@@ -81,12 +85,7 @@ export function Pedidos() {
           <EstadoVacio
             icono={ClipboardList}
             titulo="Aún no hay pedidos"
-            descripcion="Registra el primero o espera los pedidos que lleguen por el portal mayorista."
-            accion={
-              <Button asChild>
-                <Link to="/pedidos/nuevo">Crear pedido</Link>
-              </Button>
-            }
+            descripcion="Registra el primero con «Nuevo pedido» o espera los que lleguen por el portal mayorista."
           />
         ) : filtrados.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No hay pedidos con este filtro.</p>

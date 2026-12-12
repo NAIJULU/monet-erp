@@ -8,6 +8,7 @@ import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Pastillas } from '@/features/contabilidad/Pastillas'
 import { CajaYBancos } from '@/features/tesoreria/CajaYBancos'
 import { usePerfil } from '@/lib/auth'
 import type { PagoPeriodo } from '@/lib/compras'
@@ -177,19 +178,19 @@ export function Finanzas() {
           <Card>
             <CardContent>
               <p className="text-sm text-muted-foreground">Ingresos</p>
-              <p className="font-heading text-xl font-semibold text-success tabular-nums">{formatoPesos(resumen.ingresos)}</p>
+              <p className="text-xl font-semibold tracking-tight text-success tabular-nums">{formatoPesos(resumen.ingresos)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent>
               <p className="text-sm text-muted-foreground">Gastos</p>
-              <p className="font-heading text-xl font-semibold text-destructive tabular-nums">{formatoPesos(resumen.gastos)}</p>
+              <p className="text-xl font-semibold tracking-tight tabular-nums">{formatoPesos(resumen.gastos)}</p>
             </CardContent>
           </Card>
           <Card className="col-span-2 md:col-span-1">
             <CardContent>
               <p className="text-sm text-muted-foreground">Diferencia</p>
-              <p className={cn('font-heading text-xl font-semibold tabular-nums', resumen.saldo < 0 && 'text-destructive')}>
+              <p className={cn('text-xl font-semibold tracking-tight tabular-nums', resumen.saldo < 0 && 'text-destructive')}>
                 {formatoPesos(resumen.saldo)}
               </p>
             </CardContent>
@@ -208,19 +209,17 @@ export function Finanzas() {
           <div className="flex-1">
             <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar concepto o categoría" />
           </div>
-          <div className="flex gap-2" role="group" aria-label="Tipo">
-            {(
-              [
-                ['todos', 'Todos'],
-                ['ingreso', 'Ingresos'],
-                ['gasto', 'Gastos'],
-              ] as const
-            ).map(([valor, texto]) => (
-              <Button key={valor} variant={tipo === valor ? 'default' : 'outline'} aria-pressed={tipo === valor} onClick={() => setTipo(valor)}>
-                {texto}
-              </Button>
-            ))}
-          </div>
+          <Pastillas
+            etiqueta="Tipo"
+            envuelve
+            valor={tipo}
+            alCambiar={setTipo}
+            opciones={[
+              ['todos', 'Todos'],
+              ['ingreso', 'Ingresos'],
+              ['gasto', 'Gastos'],
+            ]}
+          />
         </div>
 
         {movimientos.isPending ? (
@@ -265,7 +264,7 @@ export function Finanzas() {
                             to={`/compras/${m.compra_id}`}
                             className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none"
                           >
-                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-danger-soft text-destructive">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-foreground">
                               <ShoppingBasket className="size-4" aria-hidden="true" />
                             </span>
                             <span className="min-w-0 flex-1">
@@ -274,7 +273,7 @@ export function Finanzas() {
                                 {[m.resumen, m.metodo, `Compra #${m.compra_id}`].filter(Boolean).join(' · ')}
                               </span>
                             </span>
-                            <span className="shrink-0 font-semibold text-destructive tabular-nums">−{formatoPesos(m.valor)}</span>
+                            <span className="shrink-0 font-semibold tabular-nums">−{formatoPesos(m.valor)}</span>
                           </Link>
                         </li>
                       ) : (
@@ -287,7 +286,7 @@ export function Finanzas() {
                           <span
                             className={cn(
                               'grid size-9 shrink-0 place-items-center rounded-full',
-                              m.tipo === 'ingreso' ? 'bg-success-soft text-success' : 'bg-danger-soft text-destructive',
+                              m.tipo === 'ingreso' ? 'bg-success-soft text-success' : 'bg-secondary text-foreground',
                             )}
                           >
                             {m.tipo === 'ingreso' ? <ArrowDownLeft className="size-4" aria-hidden="true" /> : <ArrowUpRight className="size-4" aria-hidden="true" />}
@@ -299,7 +298,7 @@ export function Finanzas() {
                             </span>
                           </span>
                           {m.comprobante_path && <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-label="Con comprobante" />}
-                          <span className={cn('shrink-0 font-semibold tabular-nums', m.tipo === 'ingreso' ? 'text-success' : 'text-destructive')}>
+                          <span className={cn('shrink-0 font-semibold tabular-nums', m.tipo === 'ingreso' && 'text-success')}>
                             {m.tipo === 'ingreso' ? '+' : '−'}
                             {formatoPesos(m.valor)}
                           </span>

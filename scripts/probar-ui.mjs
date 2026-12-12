@@ -647,8 +647,10 @@ try {
       await noVisible(p, 'Configurar')
     })
     await verificar('ui:com-11 bodega ya no registra entradas sueltas: lo comprado entra por Compras', async () => {
-      await p.getByRole('button', { name: 'Merma' }).first().waitFor()
-      if (await p.getByRole('button', { name: 'Entrada' }).count()) throw new Error('bodega ve Entrada')
+      await p.getByRole('button', { name: 'Otro movimiento' }).click()
+      await p.getByRole('menuitem', { name: 'Merma' }).waitFor()
+      if (await p.getByRole('menuitem', { name: 'Entrada' }).count()) throw new Error('bodega ve Entrada')
+      await p.keyboard.press('Escape')
       if (await p.getByRole('link', { name: 'Registrar compra' }).count()) throw new Error('bodega ve Registrar compra sin el permiso')
     })
     // Los 5 kg de arequipe ya entraron por una compra.
@@ -700,7 +702,8 @@ try {
       if (merma.cuerpo.cantidad !== -2 || merma.cuerpo.motivo !== 'Se derritió' || merma.cuerpo.clase_merma !== 'normal') throw new Error(JSON.stringify(merma.cuerpo))
     })
     await verificar('ajuste por conteo guarda solo la diferencia', async () => {
-      await p.getByRole('button', { name: 'Ajustar por conteo' }).first().click()
+      await p.getByRole('button', { name: 'Otro movimiento' }).click()
+      await p.getByRole('menuitem', { name: 'Ajustar por conteo' }).click()
       await p.getByLabel('Producto o insumo').click()
       await p.getByRole('listbox').getByRole('option', { name: 'Arequipe' }).click()
       await p.getByLabel('Cantidad contada').fill('4000')
@@ -753,7 +756,8 @@ try {
       await visible(p, 'existencia negativa')
     })
     await verificar('la administración sí registra una entrada sin compra; en kilos se guarda en gramos', async () => {
-      await p.getByRole('button', { name: 'Entrada', exact: true }).click()
+      await p.getByRole('button', { name: 'Otro movimiento' }).click()
+      await p.getByRole('menuitem', { name: 'Entrada', exact: true }).click()
       await visible(p, 'Lo comprado se registra en Compras')
       await p.getByLabel('Producto o insumo').click()
       await p.getByRole('listbox').getByRole('option', { name: 'Arequipe' }).click()
@@ -3200,7 +3204,8 @@ try {
       const insumo = db.insumos.find((i) => i.activo !== false && i.tipo !== 'proceso' && Number.isInteger(existe('insumo_id', i.id)) && existe('insumo_id', i.id) >= 0)
       const antes = db.movimientos_inventario.length
       await p.goto(`${BASE}/inventario`)
-      await p.getByRole('button', { name: 'Contar todo' }).click()
+      await p.getByRole('button', { name: 'Otro movimiento' }).click()
+      await p.getByRole('menuitem', { name: 'Contar todo' }).click()
       await p.waitForURL(`${BASE}/inventario?contar=todo`)
       const hoja = p.getByRole('dialog')
       await hoja.getByLabel(`Contado de ${producto.nombre} ${pr.nombre}`, { exact: true }).fill(String(existe('presentacion_id', pr.id) + 2))

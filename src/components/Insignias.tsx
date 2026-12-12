@@ -2,11 +2,14 @@ import { Badge } from '@/components/ui/badge'
 import type { EstadoCosto } from '@/lib/costos'
 import type { BaseValor, EstadoDato, EstadoRegla } from '@/lib/tipos'
 
+// Lo pendiente va en ámbar (hay que hacer algo, pero no está roto) y lo aproximado en azul (solo informa).
+// El rojo queda para errores reales.
+
 export function InsigniaDato({ estado }: { estado: EstadoDato }) {
   const mapa = {
     confirmado: { v: 'success', t: 'Confirmado' },
-    aproximado: { v: 'warning', t: 'Aproximado' },
-    pendiente: { v: 'danger', t: 'Por confirmar' },
+    aproximado: { v: 'info', t: 'Aproximado' },
+    pendiente: { v: 'warning', t: 'Por confirmar' },
   } as const
   return <Badge variant={mapa[estado].v}>{mapa[estado].t}</Badge>
 }
@@ -19,14 +22,14 @@ export const TEXTO_BASE: Record<BaseValor, string> = {
 }
 
 export function InsigniaBase({ base }: { base: BaseValor }) {
-  return <Badge variant={base === 'pendiente' ? 'danger' : 'neutral'}>{TEXTO_BASE[base]}</Badge>
+  return <Badge variant={base === 'pendiente' ? 'warning' : 'neutral'}>{TEXTO_BASE[base]}</Badge>
 }
 
 export function InsigniaCosto({ estado }: { estado: EstadoCosto }) {
   const mapa = {
     completo: { v: 'success', t: 'Costo completo' },
-    aproximado: { v: 'warning', t: 'Costo aproximado' },
-    incompleto: { v: 'danger', t: 'Costo incompleto' },
+    aproximado: { v: 'info', t: 'Costo aproximado' },
+    incompleto: { v: 'warning', t: 'Costo incompleto' },
     sin_lineas: { v: 'neutral', t: 'Sin receta' },
   } as const
   return <Badge variant={mapa[estado].v}>{mapa[estado].t}</Badge>

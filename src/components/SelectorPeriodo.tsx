@@ -36,7 +36,7 @@ export function SelectorPeriodo({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Periodo">
+      <div className="-mx-4 flex gap-2 overflow-x-auto scrollbar-none px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Periodo">
         {opciones.map((p) => (
           <button
             key={p}

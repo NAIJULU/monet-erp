@@ -8,6 +8,7 @@ import { queryClient } from '@/app/query-client'
 import { router } from '@/app/router'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import '@/lib/avisos'
 import { configuracionCompleta } from '@/lib/supabase'
 
 // TanStack Query arranca suponiendo conexión; en una feria sin señal no es así.
@@ -19,7 +20,14 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <RouterProvider router={router} />
-          <Toaster position="top-center" richColors={false} closeButton />
+          <Toaster
+            position="bottom-center"
+            richColors={false}
+            visibleToasts={1}
+            duration={3500}
+            offset={{ bottom: '1.5rem' }}
+            mobileOffset={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+          />
         </TooltipProvider>
       </QueryClientProvider>
     ) : (

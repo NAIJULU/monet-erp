@@ -83,7 +83,7 @@ export function DetalleTraslado({
           <p className="text-sm text-muted-foreground">Este movimiento ya no existe.</p>
         ) : (
           <div className="flex flex-col gap-4">
-            <p className="font-heading text-3xl font-semibold tabular-nums">{formatoPesos(t.valor)}</p>
+            <p className="text-3xl font-semibold tracking-tight tabular-nums">{formatoPesos(t.valor)}</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <dt className="text-muted-foreground">Sale de</dt>
               <dd>{origen?.nombre ?? '—'}</dd>

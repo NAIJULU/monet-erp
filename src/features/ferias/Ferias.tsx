@@ -78,7 +78,13 @@ export function Ferias() {
         <EstadoVacio
           icono={Tent}
           titulo={enLinea ? 'Aún no hay eventos' : 'Ningún evento preparado en este dispositivo'}
-          descripcion={enLinea ? 'La administración crea los eventos y su lista de precios.' : 'Abre el evento con señal antes de la feria para poder vender sin conexión.'}
+          descripcion={
+            enLinea
+              ? esAdmin(perfil)
+                ? 'Crea tu primer evento con su lista de precios desde «Nuevo evento».'
+                : 'La administración crea los eventos y su lista de precios.'
+              : 'Abre el evento con señal antes de la feria para poder vender sin conexión.'
+          }
         />
       ) : (
         <div className="flex flex-col gap-6">

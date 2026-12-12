@@ -1,5 +1,6 @@
 import { useIsMutating } from '@tanstack/react-query'
 import { CloudAlert, CloudCheck, CloudOff, CloudUpload, Loader2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useEnLinea } from '@/hooks/use-en-linea'
 import { useAuth } from '@/lib/auth'
@@ -9,6 +10,8 @@ import { cn } from '@/lib/utils'
 /**
  * Estado de guardado global. "Guardado" solo cuando no hay nada en curso ni en
  * la cola del dispositivo; nunca se da por guardado algo que Supabase no confirmó.
+ * En reposo no se muestra nada: "Guardado" aparece unos segundos al terminar de
+ * guardar y luego se oculta, para que el estado normal no compita con la pantalla.
  */
 export function IndicadorSync({ className }: { className?: string }) {
   const enLinea = useEnLinea()
@@ -29,6 +32,19 @@ export function IndicadorSync({ className }: { className?: string }) {
             : guardando > 0
               ? { icono: Loader2, texto: 'Guardando…', clase: 'bg-info-soft text-info', girar: true }
               : { icono: CloudCheck, texto: 'Guardado', clase: 'bg-success-soft text-success' }
+  const enReposo = estado.texto === 'Guardado'
+  const [recienGuardado, setRecienGuardado] = useState(false)
+  const anteriorEnReposo = useRef(true)
+  useEffect(() => {
+    if (enReposo && !anteriorEnReposo.current) {
+      setRecienGuardado(true)
+      const temporizador = setTimeout(() => setRecienGuardado(false), 2500)
+      anteriorEnReposo.current = enReposo
+      return () => clearTimeout(temporizador)
+    }
+    anteriorEnReposo.current = enReposo
+  }, [enReposo])
+
   const Icono = estado.icono
   const contenido = (
     <>
@@ -40,7 +56,7 @@ export function IndicadorSync({ className }: { className?: string }) {
 
   return (
     <span role="status" aria-live="polite">
-      {cola.eventoConProblemas !== null && (cola.errores > 0 || cola.pendientes > 0) ? (
+      {enReposo && !recienGuardado ? null : cola.eventoConProblemas !== null && (cola.errores > 0 || cola.pendientes > 0) ? (
         <Link to={`/ferias/${cola.eventoConProblemas}`} className={cn(clases, 'hover:opacity-90')}>
           {contenido}
         </Link>

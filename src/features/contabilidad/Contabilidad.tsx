@@ -85,7 +85,7 @@ export function Contabilidad() {
         )}
       </div>
       <Tabs value={vista} onValueChange={(v) => setParams(v === 'pendientes' ? {} : { vista: v }, { replace: true })}>
-        <TabsList className="mb-4 w-full justify-start overflow-x-auto sm:w-auto print:hidden">
+        <TabsList className="mb-4 w-full justify-start overflow-x-auto scrollbar-none sm:w-auto print:hidden">
           <TabsTrigger value="pendientes">
             Por contabilizar
             {pendientes > 0 && <Badge variant="warning">{pendientes}</Badge>}

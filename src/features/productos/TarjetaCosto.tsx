@@ -107,7 +107,7 @@ export function TarjetaCosto({
           <>
             <div>
               <p className="text-sm text-muted-foreground">Costo por unidad</p>
-              <p className="font-heading text-3xl font-semibold tabular-nums">
+              <p className="text-3xl font-semibold tracking-tight tabular-nums">
                 {aprox}
                 {formatoCosto(valor)}
               </p>
@@ -142,7 +142,7 @@ export function TarjetaCosto({
               <>
                 {real.ultimo_costo > 0 ? (
                   <>
-                    <p className="font-heading text-2xl font-semibold tabular-nums">
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums">
                       {real.ultimo_estimado ? '≈ ' : ''}
                       {formatoCosto(real.ultimo_costo)}
                     </p>

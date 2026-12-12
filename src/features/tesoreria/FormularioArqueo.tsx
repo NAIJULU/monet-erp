@@ -90,7 +90,7 @@ export function FormularioArqueo({
           <FieldGroup>
             <div className="rounded-xl border border-border p-3">
               <p className="text-sm text-muted-foreground">Según lo registrado debería haber</p>
-              <p className="font-heading text-2xl font-semibold tabular-nums">{formatoPesos(esperado)}</p>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatoPesos(esperado)}</p>
             </div>
             <Field>
               <FieldLabel htmlFor="arq-contado">Plata que contaste</FieldLabel>

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ChevronRight, ClipboardCheck, ClipboardList, Factory, PackageMinus, ShoppingBasket, TriangleAlert } from 'lucide-react'
+import { ArrowDownToLine, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Factory, PackageMinus, ShoppingBasket, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -7,6 +7,13 @@ import { HojaFormulario } from '@/components/HojaFormulario'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePerfil } from '@/lib/auth'
 import { formatoFecha } from '@/lib/formato'
@@ -32,6 +39,7 @@ export function Inventario() {
   const puedeComprar = tienePermiso(perfil, 'compras')
   // La entrada suelta queda para la administración: lo comprado entra por Compras.
   const puedeEntrada = esAdmin(perfil)
+  const hayOtros = puedeEntrada || puedeInventario
   const existencias = useExistencias()
   const [params, setParams] = useSearchParams()
   const vista = params.get('vista') === 'movimientos' ? 'movimientos' : 'existencias'
@@ -59,6 +67,7 @@ export function Inventario() {
   return (
     <>
       <EncabezadoPagina titulo="Inventario y producción" descripcion="Existencias, producción, mermas y ajustes. Lo comprado entra por Compras." />
+      {/* Una acción principal y el resto agrupado, para que el usuario no tenga que escoger entre seis botones iguales. */}
       <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {puedeProduccion && (
           <Button onClick={() => abrir({ tipo: 'produccion' })} className="col-span-2 sm:col-span-1">
@@ -67,34 +76,47 @@ export function Inventario() {
           </Button>
         )}
         {puedeComprar && (
-          <Button asChild variant="outline" className={cn(!puedeEntrada && puedeInventario && 'col-span-2 sm:col-span-1')}>
+          <Button asChild variant="outline" className={cn(!hayOtros && 'col-span-2 sm:col-span-1')}>
             <Link to="/compras/nueva">
               <ShoppingBasket data-icon="inline-start" />
               Registrar compra
             </Link>
           </Button>
         )}
-        {puedeEntrada && (
-          <Button variant="outline" onClick={() => abrir({ tipo: 'entrada' })}>
-            <ArrowDownToLine data-icon="inline-start" />
-            Entrada
-          </Button>
-        )}
-        {puedeInventario && (
-          <>
-            <Button variant="outline" onClick={() => abrir({ tipo: 'merma' })}>
-              <PackageMinus data-icon="inline-start" />
-              Merma
-            </Button>
-            <Button variant="outline" onClick={() => abrir({ tipo: 'conteo' })}>
-              <ClipboardCheck data-icon="inline-start" />
-              Ajustar por conteo
-            </Button>
-            <Button variant="outline" onClick={() => contarTodo(true)}>
-              <ClipboardList data-icon="inline-start" />
-              Contar todo
-            </Button>
-          </>
+        {hayOtros && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className={cn(!puedeComprar && 'col-span-2 sm:col-span-1')}>
+                Otro movimiento
+                <ChevronDown data-icon="inline-end" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {puedeEntrada && (
+                <DropdownMenuItem onSelect={() => abrir({ tipo: 'entrada' })}>
+                  <ArrowDownToLine />
+                  Entrada
+                </DropdownMenuItem>
+              )}
+              {puedeInventario && (
+                <>
+                  <DropdownMenuItem onSelect={() => abrir({ tipo: 'merma' })}>
+                    <PackageMinus />
+                    Merma
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => abrir({ tipo: 'conteo' })}>
+                    <ClipboardCheck />
+                    Ajustar por conteo
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => contarTodo(true)}>
+                    <ClipboardList />
+                    Contar todo
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
 

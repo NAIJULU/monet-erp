@@ -129,3 +129,23 @@
     cursor: pointer;
   }
 }
+
+/* Filas de chips que se desplazan de lado: sin barra visible (el corte del último chip ya indica que hay más). */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Movimiento reducido (Apple HIG, WCAG 2.3.3): hojas, diálogos y avisos aparecen sin animar. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
