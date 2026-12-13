@@ -225,6 +225,7 @@ dl.glosario dt:last-of-type,dl.glosario dd:last-of-type{border-bottom:0}
 .tareas label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;cursor:pointer}
 .tareas input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--verde)}
 .tareas small{display:block;color:var(--texto-2);font-size:.86rem}
+.tareas .detalle-paso{display:block;margin:4px 0;font-size:.95rem}
 .tareas li:has(input:checked){background:var(--ok-suave);border-color:#c5e0cc}
 .tareas li:has(input:checked) .texto-tarea{text-decoration:line-through;text-decoration-color:rgba(36,102,58,.5)}
 .avance{display:flex;align-items:center;gap:12px;margin:8px 0 14px;flex-wrap:wrap}
@@ -306,6 +307,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li><a href="#situaciones">¿Qué necesitas hacer?</a></li>
     <li><a href="#antes">Antes de empezar</a></li>
     <li><a href="#primeros-pasos">Primeros pasos</a></li>
+    <li><a href="#puesta-a-punto">Deja todo listo para empezar</a></li>
     <li><a href="#mapa">Cómo se conectan las funciones</a></li>
     <li class="grupo" aria-hidden="true">Funciones, una por una</li>
     <li><a href="#productos">Productos y recetas</a></li>
@@ -349,7 +351,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <h1 id="t-portada">Aprende a usar Monet · Gestión</h1>
     <p class="entradilla">Una guía en palabras sencillas para manejar tu negocio con la app <a href="https://monet-erp.pages.dev/">monet-erp.pages.dev</a>: recetas y costos, pedidos, inventario, dinero, ferias e informes.</p>
     <div class="tarjetas" style="margin-bottom:0">
-      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Primera vez?</h3><p>Lee <a href="#antes">Antes de empezar</a> y sigue <a href="#primeros-pasos">Primeros pasos</a>. Te toma unos 20 minutos.</p></div>
+      <div class="tarjeta"><h3 style="font-size:1.05rem">¿Primera vez?</h3><p>Lee <a href="#antes">Antes de empezar</a>, sigue <a href="#primeros-pasos">Primeros pasos</a> y luego <a href="#puesta-a-punto">deja todo listo para empezar</a>.</p></div>
       <div class="tarjeta"><h3 style="font-size:1.05rem">¿Te pasó algo y no sabes qué hacer?</h3><p>Ve a <a href="#situaciones">¿Qué necesitas hacer?</a>: busca tu caso («me pagaron», «se dañó algo», «compré insumos») y sigue los pasos.</p></div>
       <div class="tarjeta"><h3 style="font-size:1.05rem">¿Algo no cuadra?</h3><p>Revisa <a href="#errores">Errores frecuentes</a> y <a href="#pendiente">Información que falta</a>.</p></div>
     </div>
@@ -433,6 +435,21 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <div class="resultado"><b>Obtienes:</b> el pedido dice «Pagado» y la plata entra a la caja (si fue efectivo) o al banco.</div>
     <p><b>Si algo sale mal:</b> si pagó solo una parte, cambia el valor; el resto queda como «Saldo».</p>
     <p><b>Míralo:</b> <a href="#v-pedidos">Video 4</a>.</p>
+  </details>
+
+  <details id="s-venta-local"><summary>Vendí en el local, al por menor</summary>
+    <p><b>Quién:</b> la administración crea el evento del mes; vende quien tenga permiso Ferias.</p>
+    <p>Monet no tiene una caja de mostrador aparte: la venta rápida vive dentro de un evento de <a href="#ferias">Ferias</a>. Por eso el local se maneja como un evento que dura el mes.</p>
+    <ol class="pasos">
+      <li><b>Una vez al mes:</b> en <span class="ui">Ferias</span> toca <span class="ui">Nuevo evento</span>. Ponle un nombre como «Local diciembre», la fecha de hoy (o el día 1) y de fin el último día del mes. Toca <span class="ui">Crear evento</span>.</li>
+      <li>Revisa <span class="ui">Precios</span>: arrancan con el precio de feria de cada producto, que es el de público. Cámbialos si en el local cobras otro. Luego toca <span class="ui">Iniciar evento</span>.</li>
+      <li><b>En cada venta:</b> abre el evento, toca cada producto que te compran, elige cómo te pagaron y toca <span class="ui">Cobrar</span>.</li>
+      <li><b>Al terminar el día:</b> <a href="#contar-caja">cuenta la caja</a>.</li>
+      <li><b>Al terminar el mes:</b> toca <span class="ui">Cerrar evento</span> y crea el del mes siguiente.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> cada venta descuenta el producto del inventario, entra como ingreso con su método de pago y cuenta en las ventas del Inicio y de Informes. Funciona aunque no haya señal.</div>
+    <p><b>Si algo sale mal:</b> si te equivocaste en una venta que aún no se envía, toca <span class="ui">Deshacer esta venta</span>. El <span class="ui">Cuadre</span> del evento suma todos sus días; por eso conviene un evento por mes y no uno para siempre.</p>
+    <p><b>Míralo:</b> <a href="#v-ferias">Video 8 · Vender en una feria, con y sin señal</a>.</p>
   </details>
 
   <details id="s-gasto"><summary>Pagué un servicio o un gasto pequeño</summary>
@@ -890,17 +907,43 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="capturas"><figure><a href="media/img/mi-cuenta.webp"><img src="media/img/mi-cuenta.webp" width="390" height="844" loading="lazy" alt="Pantalla Mi cuenta con nombre, correo, rol, botón Cerrar sesión en este dispositivo y formulario Cambiar contraseña."></a><figcaption>Mi cuenta.</figcaption></figure><div style="flex:1 1 300px">
   <p>En <span class="ui">Más → Mi cuenta</span> ves tu nombre, correo, tipo de cuenta y permisos. Ahí puedes <b>cambiar tu contraseña</b> (no te pide la anterior) y <span class="ui">Cerrar sesión en este dispositivo</span>. Tu nombre y correo solo los cambia la administración.</p></div></div>
 
-  <h3 id="primer-dia">Configuración recomendada para el primer día (administración)</h3>
-  <p>Hazlo en este orden: cada paso alimenta al siguiente.</p>
-  <ol class="pasos">
-    <li><b>Ajustes → Negocio:</b> revisa nombre, NIT, teléfono y ciudad.</li>
-    <li><b>Ajustes → Configuración:</b> deja activos solo los métodos de pago y las categorías que usas.</li>
-    <li><b>Productos y recetas:</b> confirma si los valores anotados son por helado o por tanda, y define el rendimiento de cada receta.</li>
-    <li><b>Insumos:</b> pon la unidad de inventario (gramos, litros, unidades…) a lo que quieras controlar, y su mínimo.</li>
-    <li><b>Clientes y precios:</b> revisa cada cliente y su precio acordado; resuelve las reglas «Por confirmar».</li>
-    <li><b>Ajustes → Usuarios:</b> invita a tu equipo y a tus clientes mayoristas.</li>
+  <h3 id="primer-dia">Configuración para el primer día (administración)</h3>
+  <p>Los pasos para dejar la app con los datos reales del negocio están en <a href="#puesta-a-punto">Deja todo listo para empezar</a>, con una lista que puedes ir marcando.</p>
+</section>
+
+<section class="capitulo" id="puesta-a-punto" aria-labelledby="t-puesta">
+  <span class="etiqueta">Empieza aquí · Una sola vez</span>
+  <h2 id="t-puesta">Deja todo listo para empezar</h2>
+  <p class="entradilla">Estos pasos dejan la app con los datos reales de tu negocio para que desde el primer día los costos, los precios, el inventario y la plata cuadren. Hazlos en este orden: cada uno alimenta al siguiente.</p>
+  <div class="aviso consejo"><strong>Ten a mano antes de empezar</strong><ul>
+    <li>El NIT y los datos del negocio.</li>
+    <li>Las recetas con sus cantidades y lo que te costó cada ingrediente la última vez.</li>
+    <li>Los precios de cada cliente mayorista y el de público.</li>
+    <li>Quién va a usar la app y qué hace cada uno.</li>
+    <li>El día en que vas a arrancar: ese día cuentas el inventario y la plata.</li>
+  </ul></div>
+  <div class="avance" data-lista="monet-manual-puesta">
+    <div class="barra-avance" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="texto-puesta"><span></span></div>
+    <span id="texto-puesta" class="texto-avance">0 de 0 pasos</span>
+    <button type="button" class="boton secundario chico reiniciar-lista">Reiniciar</button>
+  </div>
+  <ol class="tareas puesta" data-lista="monet-manual-puesta">
+    <li><label><input type="checkbox" data-paso="negocio"><span><span class="texto-tarea"><b>1. Revisa los datos del negocio</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Ajustes → Negocio</span></small><span class="detalle-paso">Nombre, NIT, teléfono y ciudad. Salen en los documentos que imprimes.</span><small><b>Listo cuando:</b> los datos son los de tu empresa. · <a href="#ajustes">Ajustes</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="pagos"><span><span class="texto-tarea"><b>2. Deja solo los métodos de pago y categorías que usas</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Ajustes → Configuración</span></small><span class="detalle-paso">Efectivo, Nequi, transferencia… y las categorías de gasto. Lo que no uses, desactívalo para que nadie lo elija por error.</span><small><b>Listo cuando:</b> al registrar un gasto solo ves opciones que de verdad usas. · <a href="#ajustes">Ajustes</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="insumos"><span><span class="texto-tarea"><b>3. Pon unidad, costo y mínimo a cada insumo</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Productos y recetas → Insumos</span></small><span class="detalle-paso">La unidad en que lo cuentas (gramos, litros, unidades), lo que te costó la última vez y la existencia mínima para que la app te avise.</span><small><b>Listo cuando:</b> ya no aparece el aviso de insumos sin unidad. · <a href="#productos">Productos y recetas</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="recetas"><span><span class="texto-tarea"><b>4. Completa las recetas</b></span><small><b>Quién:</b> administración, con quien conoce las recetas · <b>Dónde:</b> <span class="ui">Productos y recetas</span></small><span class="detalle-paso">En cada producto confirma si los valores son por helado o por tanda, cuántas unidades salen de una tanda y cuánto lleva de cada ingrediente.</span><small><b>Listo cuando:</b> cada producto dice «Costo completo». · <a href="#productos">Productos y recetas</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="precios"><span><span class="texto-tarea"><b>5. Deja los precios de cada cliente</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Clientes y precios</span></small><span class="detalle-paso">Cada cliente mayorista con su precio por cantidad y el precio de feria, que es el de público. Resuelve las reglas «Por confirmar».</span><small><b>Listo cuando:</b> ninguna regla dice «Por confirmar». · <a href="#clientes">Clientes y precios</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="conteo"><span><span class="texto-tarea"><b>6. Cuenta todo el inventario</b></span><small><b>Quién:</b> administración o quien tenga permiso Inventario · <b>Dónde:</b> <span class="ui">Inventario → Otro movimiento → Contar todo</span></small><span class="detalle-paso">Cuenta lo que hay de verdad, producto e insumo, y escríbelo con la fecha del día en que contaste. Hazlo el mismo día en que arrancas, antes de vender.</span><small><b>Listo cuando:</b> lo que dice la app es lo que hay en la nevera y la bodega. · <a href="#contar-todo">Contar todo el inventario</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="equipos"><span><span class="texto-tarea"><b>7. Anota los equipos que ya tenías</b></span><small><b>Quién:</b> administración, con quien lleva la contabilidad · <b>Dónde:</b> <span class="ui">Contabilidad → Equipos</span></small><span class="detalle-paso">Congeladores, batidoras, vitrinas: qué es, cuándo se compró y cuánto costó, con <span class="ui">Agregar un equipo que ya tenías</span>.</span><small><b>Listo cuando:</b> todos tus equipos están en la lista con su vida útil. · <a href="#equipos-desgaste">Equipos</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="dinero"><span><span class="texto-tarea"><b>8. Registra con cuánta plata arrancas</b></span><small><b>Quién:</b> administración, con quien lleva la contabilidad · <b>Dónde:</b> <span class="ui">Contabilidad → Configuración → Arranque → Apertura</span></small><span class="detalle-paso">Lo que había ese día en cada caja y en cada banco, y el porcentaje de cada socio. El inventario y los equipos entran solos de los pasos 6 y 7.</span><small><b>Listo cuando:</b> <a href="#caja-y-bancos">Caja y bancos</a> muestra lo que de verdad hay. · <a href="#apertura">La apertura</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="pendiente"><span><span class="texto-tarea"><b>9. Pasa lo que quedó pendiente</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Pedidos</span></small><span class="detalle-paso">Los pedidos que ya te hicieron y aún no entregas van como pedidos nuevos. Lo que le debes a un proveedor o lo que te deben de antes lo registra quien lleva la contabilidad.</span><small><b>Listo cuando:</b> en Pedidos están todos los encargos por entregar. · <a href="#flujo-pedido">Pedido de principio a fin</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="local"><span><span class="texto-tarea"><b>10. Si vendes en el local, crea el evento del mes</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Ferias</span></small><span class="detalle-paso">Un evento como «Local diciembre», con los precios de público, iniciado.</span><small><b>Listo cuando:</b> el evento dice «En curso». · <a href="#s-venta-local">Vendí en el local</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="equipo"><span><span class="texto-tarea"><b>11. Invita a tu equipo y a tus clientes mayoristas</b></span><small><b>Quién:</b> administración · <b>Dónde:</b> <span class="ui">Ajustes → Usuarios</span></small><span class="detalle-paso">A cada persona solo con los permisos que necesita. A los clientes mayoristas, para que pidan desde su portal.</span><small><b>Listo cuando:</b> cada persona entró con su cuenta. · <a href="#flujo-equipo">Sumar a alguien al equipo</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="celulares"><span><span class="texto-tarea"><b>12. Instala la app en cada celular</b></span><small><b>Quién:</b> cada persona del equipo · <b>Dónde:</b> el navegador del celular</small><span class="detalle-paso">Que cada uno entre con su cuenta e instale la app. Quien vende en ferias o en el local abre el evento hasta que diga «Listo sin conexión».</span><small><b>Listo cuando:</b> todos tienen el ícono de Monet y entran sin ayuda. · <a href="#instalar">Instalar la app</a></small></span></label></li>
+    <li><label><input type="checkbox" data-paso="primer-dia"><span><span class="texto-tarea"><b>13. Desde el primer día, anota todo en la app</b></span><small><b>Quién:</b> todo el equipo · <b>Dónde:</b> toda la app</small><span class="detalle-paso">Pedidos, ventas, compras, gastos y producción, el mismo día en que pasan. Al terminar el día cuenta la caja; la administración revisa el seguimiento del día.</span><small><b>Listo cuando:</b> no queda nada en cuaderno aparte. · <a href="#seguimiento">Seguimiento del día</a></small></span></label></li>
   </ol>
-  <div class="resultado"><b>Resultado:</b> la app calcula costos y márgenes, pone solos los precios de los pedidos y descuenta ingredientes al producir.</div>
+  <div class="resultado"><b>Resultado:</b> la app calcula costos y márgenes, pone solos los precios de los pedidos, descuenta lo que produces y vendes, y la caja y el inventario arrancan con lo que de verdad hay. Lo que quede en la tarjeta «Datos por confirmar» del Inicio es lo que falta.</div>
+  <p>Tu avance se guarda en este navegador. Si te pasa algo después, busca tu caso en <a href="#situaciones">¿Qué necesitas hacer?</a>.</p>
 </section>
 
 <section class="capitulo" id="mapa" aria-labelledby="t-mapa">
@@ -1560,7 +1603,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <p class="entradilla">Vende con un toque en ferias y eventos, incluso sin señal, y cuadra la caja al final del día.</p>
   <div class="ficha">
     <div><b>Para qué sirve</b><p>Registrar ventas y gastos de un evento y ver su resultado.</p></div>
-    <div><b>Cuándo usarla</b><p>Antes de la feria (prepararla), durante (vender) y al cierre (cuadrar).</p></div>
+    <div><b>Cuándo usarla</b><p>Antes de la feria (prepararla), durante (vender) y al cierre (cuadrar). También para <a href="#s-venta-local">vender en el local</a>, con un evento por mes.</p></div>
     <div><b>Dónde está</b><p><span class="ui">Más → Ferias</span>.</p></div>
   </div>
 
@@ -2168,7 +2211,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     </tbody>
   </table></div>
   <div class="aviso falta"><strong>Lo que la app no tiene (revisado en el código)</strong><ul>
-    <li>Punto de venta de mostrador para el día a día: la venta rápida solo existe dentro de un evento de feria.</li>
+    <li>Punto de venta de mostrador para el día a día: la venta rápida solo existe dentro de un evento de feria. Para vender en el local se usa un evento por mes: mira <a href="#s-venta-local">Vendí en el local</a>.</li>
     <li>Facturación electrónica, impuestos (IVA) ni descuentos.</li>
     <li>Mesas, comandas, propinas, agenda de citas, horas facturables ni nómina.</li>
     <li>Varias sedes o bodegas, lotes ni fechas de vencimiento.</li>
@@ -2713,8 +2756,8 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   function avance() {
     var n = cajas.filter(function (c) { return c.checked }).length
     var pct = cajas.length ? Math.round(n / cajas.length * 100) : 0
-    document.querySelector('.barra-avance span').style.width = pct + '%'
-    document.querySelector('.barra-avance').setAttribute('aria-valuenow', String(pct))
+    document.querySelector('#tareas .barra-avance span').style.width = pct + '%'
+    document.querySelector('#tareas .barra-avance').setAttribute('aria-valuenow', String(pct))
     document.getElementById('texto-avance').textContent = n + ' de ' + cajas.length + ' tareas'
   }
   cajas.forEach(function (c) {
@@ -2731,6 +2774,36 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     avance(); anunciar('Lista reiniciada.')
   })
   avance()
+  // Lista de puesta a punto: su propio avance y su propia memoria.
+  ;(function () {
+    var clave = 'monet-manual-puesta'
+    var pasos = Array.prototype.slice.call(document.querySelectorAll('.puesta input[data-paso]'))
+    if (!pasos.length) return
+    var marcados = {}
+    try { marcados = JSON.parse(localStorage.getItem(clave) || '{}') } catch (e) {}
+    var barra = document.querySelector('#puesta-a-punto .barra-avance')
+    function contar() {
+      var n = pasos.filter(function (c) { return c.checked }).length
+      var pct = Math.round(n / pasos.length * 100)
+      barra.querySelector('span').style.width = pct + '%'
+      barra.setAttribute('aria-valuenow', String(pct))
+      document.getElementById('texto-puesta').textContent = n + ' de ' + pasos.length + ' pasos'
+    }
+    pasos.forEach(function (c) {
+      c.checked = Boolean(marcados[c.dataset.paso])
+      c.addEventListener('change', function () {
+        marcados[c.dataset.paso] = c.checked
+        try { localStorage.setItem(clave, JSON.stringify(marcados)) } catch (e) {}
+        contar()
+      })
+    })
+    document.querySelector('#puesta-a-punto .reiniciar-lista').addEventListener('click', function () {
+      pasos.forEach(function (c) { c.checked = false }); marcados = {}
+      try { localStorage.removeItem(clave) } catch (e) {}
+      contar(); anunciar('Lista reiniciada.')
+    })
+    contar()
+  })()
   // Dentro de un visor (iframe) imprimir no está permitido: se oculta el botón.
   var imprimir = document.getElementById('imprimir-tareas')
   var enMarco = true
