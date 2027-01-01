@@ -32,3 +32,6 @@ dist-ssr
 test-results/
 playwright-report/
 dist-prueba
+
+# Copias de la base: tienen datos del negocio
+respaldo*.sql
