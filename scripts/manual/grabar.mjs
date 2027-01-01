@@ -419,7 +419,12 @@ const ESCENAS = {
     await g.pausa(1400)
     await g.clic(p.getByRole('button', { name: 'Revisar' }), { espera: 1200 })
     await g.clic(p.getByRole('alertdialog').getByRole('button', { name: 'Registrar producción' }), { espera: 1800 })
+    // Sin el aviso encima: la figura muestra la anulada, tachada.
+    await p.locator('[data-sonner-toast]').first().waitFor({ state: 'detached', timeout: 15000 }).catch(() => {})
+    await p.getByText('Anulada', { exact: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await g.pausa(600)
     await g.captura(`${IMG}/produccion-anulada.png`)
+    await p.evaluate(() => window.scrollTo(0, 0))
     await g.clic(p.getByRole('tab', { name: 'Existencias' }), { espera: 900 })
     g.capitulo('Registrar una merma')
     await g.rotulo('Se derritieron 2: regístralo como merma, con su motivo', 'Merma')
