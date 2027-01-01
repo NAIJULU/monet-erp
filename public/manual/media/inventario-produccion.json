@@ -1,6 +1,6 @@
 {
   "id": "inventario-produccion",
-  "duracion": 85.16,
+  "duracion": 88.21,
   "ancho": 720,
   "alto": 1558,
   "capitulos": [
@@ -13,25 +13,25 @@
       "titulo": "Registrar producción"
     },
     {
-      "t": 28.03,
+      "t": 28.02,
       "titulo": "Anular y registrar de nuevo"
     },
     {
-      "t": 51.93,
+      "t": 54.87,
       "titulo": "Registrar una merma"
     },
     {
-      "t": 65.34,
+      "t": 68.33,
       "titulo": "Ajustar por conteo"
     },
     {
-      "t": 79.04,
+      "t": 82.1,
       "titulo": "Historial de movimientos"
     }
   ],
   "marcas": [
     {
-      "t": 28.03,
+      "t": 28.02,
       "clave": "pregunta-produccion"
     }
   ],
@@ -62,42 +62,42 @@
       "paso": "Producción"
     },
     {
-      "t": 21.21,
+      "t": 21.2,
       "texto": "Indica quién hizo la hechura y la envoltura",
       "paso": "Producción"
     },
     {
-      "t": 28.03,
+      "t": 28.02,
       "texto": "¿Quedó con la fecha equivocada? Búscala en «Movimientos»",
       "paso": "Anular producción"
     },
     {
-      "t": 35.2,
+      "t": 35.28,
       "texto": "Di qué quedó mal. Los helados salen y los ingredientes vuelven",
       "paso": "Anular producción"
     },
     {
-      "t": 40.57,
+      "t": 40.63,
       "texto": "Registra la correcta: trae los mismos datos y solo cambias la fecha",
       "paso": "Anular producción"
     },
     {
-      "t": 51.93,
+      "t": 54.87,
       "texto": "Se derritieron 2: regístralo como merma, con su motivo",
       "paso": "Merma"
     },
     {
-      "t": 58.62,
+      "t": 61.6,
       "texto": "Dile a la app si fue algo normal o un accidente",
       "paso": "Merma"
     },
     {
-      "t": 65.34,
+      "t": 68.33,
       "texto": "Contaste lo que hay de verdad: la app guarda solo la diferencia",
       "paso": "Ajuste por conteo"
     },
     {
-      "t": 79.04,
+      "t": 82.1,
       "texto": "«Movimientos» guarda cada entrada, producción, merma y ajuste",
       "paso": "Movimientos"
     }
