@@ -801,7 +801,7 @@ try {
       await p.screenshot({ path: `${CAPTURAS}/72-anular-produccion-movil.png` })
       await aviso.getByRole('button', { name: 'Anular producción' }).click()
       await visible(p, /Producción anulada\. Quedan 0 und/)
-      await p.getByRole('dialog').getByText(/Anulada el .* por Dueña\. Motivo: Fecha equivocada\./).waitFor()
+      await p.getByRole('dialog').getByText(/Anulada el .* por Dueña Monet\. Motivo: Fecha equivocada\./).waitFor()
       const rpc = escrituras.findLast((e) => e.tabla === 'anular_produccion')
       if (rpc.cuerpo.p_motivo !== 'Fecha equivocada') throw new Error(JSON.stringify(rpc.cuerpo))
       if (existencia('presentacion_id', 1) !== 0 || existencia('insumo_id', 3) !== 0) throw new Error('las existencias no volvieron')
