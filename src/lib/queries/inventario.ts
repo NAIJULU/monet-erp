@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CapaCosto, CostoRealProducto, FilaKardex, InventarioValorizado, PrecioActivo } from '@/lib/costeo'
-import type { LineaPlan, TipoMovimiento } from '@/lib/inventario'
+import type { DetalleProduccion, LineaPlan, TipoMovimiento } from '@/lib/inventario'
 import { supabase } from '@/lib/supabase'
 import type { Unidad } from '@/lib/tipos'
 import { num, uno } from './normalizar'
@@ -9,6 +9,7 @@ export const CLAVES_INVENTARIO = {
   todo: ['inventario'] as const,
   existencias: ['inventario', 'existencias'] as const,
   movimientos: ['inventario', 'movimientos'] as const,
+  produccion: (id: number) => ['inventario', 'produccion', id] as const,
   plan: (presentacionId: number, cantidad: number) => ['inventario', 'plan', presentacionId, cantidad] as const,
   valorizado: (fecha: string | null) => ['inventario', 'valorizado', fecha] as const,
   kardex: (tipo: string, id: number, desde: string | null, hasta: string | null) => ['inventario', 'kardex', tipo, id, desde, hasta] as const,
@@ -83,6 +84,8 @@ export interface Movimiento {
   cantidad: number
   motivo: string | null
   produccion_id: number | null
+  /** La producción de la que viene se anuló. */
+  produccion_anulada: boolean
   pedido_id: number | null
   /** La compra que originó la entrada (o el ajuste, si se anuló). */
   compra_id: number | null
@@ -98,7 +101,7 @@ export function useMovimientos() {
       const { data, error } = await supabase
         .from('movimientos_inventario')
         .select(
-          'id, fecha, tipo, insumo_id, presentacion_id, cantidad, motivo, clase_merma, produccion_id, pedido_id, compra_id, creado_en, insumos(nombre, unidad_base), presentaciones(nombre, productos(nombre))',
+          'id, fecha, tipo, insumo_id, presentacion_id, cantidad, motivo, clase_merma, produccion_id, pedido_id, compra_id, creado_en, insumos(nombre, unidad_base), presentaciones(nombre, productos(nombre)), producciones(anulada_en)',
         )
         .order('creado_en', { ascending: false })
         .limit(200)
@@ -118,6 +121,7 @@ export function useMovimientos() {
           cantidad: num(m.cantidad) ?? 0,
           motivo: m.motivo,
           produccion_id: m.produccion_id,
+          produccion_anulada: Boolean((uno(m.producciones) as { anulada_en: string | null } | null)?.anulada_en),
           pedido_id: m.pedido_id,
           compra_id: m.compra_id ?? null,
           clase_merma: m.clase_merma ?? null,
@@ -180,6 +184,45 @@ export function useRegistrarProduccion() {
       return data as ResultadoProduccion
     },
     onSuccess: invalidar,
+  })
+}
+
+/** Lo que se registró en una producción y qué pasaría al anularla. `null` si no existe. */
+export function useDetalleProduccion(id: number | null) {
+  return useQuery({
+    queryKey: CLAVES_INVENTARIO.produccion(id ?? 0),
+    enabled: id !== null,
+    // Lo que se advierte antes de anular depende de lo que se haya vendido o contado: siempre al día.
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('detalle_produccion', { p_id: id })
+      if (error) throw error
+      if (!data) return null
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const d = data as any
+      return {
+        ...d,
+        cantidad: num(d.cantidad) ?? 0,
+        existencia: num(d.existencia) ?? 0,
+        contados_despues: d.contados_despues ?? [],
+        /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+        insumos: (d.insumos ?? []).map((i: any) => ({ ...i, cantidad: num(i.cantidad) ?? 0 })),
+      } as DetalleProduccion
+    },
+  })
+}
+
+export function useAnularProduccion() {
+  const qc = useQueryClient()
+  const invalidar = useInvalidarInventario()
+  return useMutation({
+    mutationFn: async (d: { id: number; motivo: string }) => {
+      const { data, error } = await supabase.rpc('anular_produccion', { p_id: d.id, p_motivo: d.motivo })
+      if (error) throw error
+      const r = data as { insumos?: number; existencia?: number | string; repetido?: boolean }
+      return { insumos: Number(r.insumos ?? 0), existencia: num(r.existencia) ?? 0, repetido: Boolean(r.repetido) }
+    },
+    onSuccess: () => Promise.all([invalidar(), qc.invalidateQueries({ queryKey: ['contabilidad'] })]),
   })
 }
 

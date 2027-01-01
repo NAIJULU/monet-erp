@@ -1792,10 +1792,14 @@ export async function simularSupabase(contexto) {
   }
   const cuentaInventarioItem = (insumoId) =>
     insumoId != null ? cuentaInventario(db.insumos.find((i) => i.id === insumoId)) : db.ajustes_contables[0].cuenta_inventario_productos_id
+  // Igual que privado.lote_anulado.
+  const loteAnulado = (id) => Boolean(id && db.producciones.find((x) => x.id === id)?.anulada_en)
   // Igual que privado.ultimo_costo: la última capa con costo; si no, el de referencia; si no, cero.
   function ultimoCosto(insumoId, presentacionId) {
     const c = db.inventario_capas.filter(esDelItem(insumoId, presentacionId))
-      .filter((x) => x.origen !== 'descubierto' && x.cantidad > 0 && x.costo_total > 0).sort(porFechaId).at(-1)
+      .filter((x) => x.origen !== 'descubierto' && x.cantidad > 0 && x.costo_total > 0)
+      // El de un lote anulado solo si no hay otro.
+      .sort((a, b) => loteAnulado(b.produccion_id) - loteAnulado(a.produccion_id) || porFechaId(a, b)).at(-1)
     return c ? c.costo_total / c.cantidad : (db.insumo_costos.find((k) => k.insumo_id === insumoId)?.costo_unitario ?? 0)
   }
   // Igual que privado.refrescar_costo_referencia: el costo de referencia es el de la última compra registrada.
@@ -1813,6 +1817,7 @@ export async function simularSupabase(contexto) {
   // Igual que privado.evento_de_movimiento.
   function eventoDeMovimiento(m) {
     if (['produccion', 'consumo_produccion'].includes(m.tipo)) return null
+    if (m.produccion_id) return 'ajuste_costo_inventario'
     if (m.compra_id) return m.tipo === 'ajuste' ? 'ajuste_costo_inventario' : null
     if (m.tipo === 'venta') return 'costo_venta'
     if (m.tipo === 'merma') return m.clase_merma === 'accidente' ? 'merma_accidente' : 'merma_inventario'
@@ -1885,6 +1890,7 @@ export async function simularSupabase(contexto) {
   // Igual que privado.valorizar: decide cómo se valoriza un movimiento (una sola vez).
   function valorizar(m) {
     if (m.tipo === 'consumo_produccion') return
+    if (m.produccion_id && (m.tipo === 'ajuste' || loteAnulado(m.produccion_id))) return
     if (db.inventario_capas.some((c) => c.movimiento_id === m.id) || db.inventario_consumos.some((x) => x.movimiento_id === m.id)) return
     if (m.tipo === 'produccion') return valorizarProduccion(db.producciones.find((x) => x.id === m.produccion_id), m)
     if (m.compra_id && m.tipo === 'entrada') {
@@ -1954,6 +1960,73 @@ export async function simularSupabase(contexto) {
       incompleto: omitidos > 0 || sinValor || insumos + procesos === 0, movimiento_id: entrada.id, produccion_id: p.id })
     encolarInventario('produccion', 'producciones', p.id, `Producción #${p.id} · ${nombreItem(null, p.presentacion_id)}`, p.fecha)
   }
+  const consumosDeProduccion = (produccionId, insumoId) => {
+    const ids = db.movimientos_inventario.filter((m) => m.produccion_id === produccionId && m.tipo === 'consumo_produccion' && m.insumo_id === insumoId).map((m) => m.id)
+    return db.inventario_consumos.filter((s) => ids.includes(s.movimiento_id))
+  }
+  const diferenciaAlAnular = (m, sale, entra) => m.presentacion_id
+    ? r2(sale - (db.inventario_capas.find((c) => c.produccion_id === m.produccion_id)?.costo_total ?? 0))
+    : r2(consumosDeProduccion(m.produccion_id, m.insumo_id).reduce((t, s) => t + s.costo, 0) - entra)
+  // Igual que privado.devolver_insumo: vuelve a sus capas, al mismo costo.
+  function devolverInsumo(m) {
+    for (const s of consumosDeProduccion(m.produccion_id, m.insumo_id).sort((a, b) => b.id - a.id)) {
+      const capa = db.inventario_capas.find((c) => c.id === s.capa_id)
+      const descubierto = capa.origen === 'descubierto'
+      const q = descubierto ? Math.min(s.cantidad, -capa.saldo) : s.cantidad
+      const vuelve = q === s.cantidad ? s.costo : r2((s.costo * q) / s.cantidad)
+      if (q > 0) {
+        const costo = descubierto && q === -capa.saldo ? -capa.costo_saldo : vuelve
+        Object.assign(capa, { saldo: r4(capa.saldo + q), costo_saldo: r2(capa.costo_saldo + costo), agotada_en: null })
+        anotarConsumo({ capa_id: capa.id, movimiento_id: m.id, fecha: m.fecha, cantidad: -q, costo: -costo, revierte_consumo_id: s.id })
+      }
+      if (s.cantidad > q) crearCapa({ insumo_id: m.insumo_id, fecha: m.fecha, origen: 'ajuste', cantidad: r4(s.cantidad - q), costo_total: r2(s.costo - vuelve), estimado: true, movimiento_id: m.id })
+    }
+  }
+  // Igual que privado.sacar_lote: primero de su capa; lo ya vendido, de las demás o del descubierto.
+  function sacarLote(m) {
+    const capa = db.inventario_capas.find((c) => c.produccion_id === m.produccion_id)
+    if (!capa) return
+    for (const r of db.inventario_regularizaciones.filter((x) => x.capa_id === capa.id)) {
+      reversarOrigen('inventario_regularizaciones', r.id)
+      const d = db.inventario_capas.find((c) => c.id === r.capa_descubierto_id)
+      Object.assign(capa, { saldo: r4(capa.saldo + r.cantidad), costo_saldo: r2(capa.costo_saldo + r.costo_real), agotada_en: null })
+      Object.assign(d, { saldo: r4(d.saldo - r.cantidad), costo_saldo: r2(d.costo_saldo - r.costo_estimado) })
+      db.inventario_consumos = db.inventario_consumos.filter((s) => s.regularizacion_id !== r.id)
+      db.inventario_regularizaciones = db.inventario_regularizaciones.filter((x) => x !== r)
+    }
+    consumirCapas(null, m.presentacion_id, -m.cantidad, m.id, m.fecha, capa.id)
+  }
+  const mesCerrado = (fecha) => db.periodos_contables.some((k) => k.anio === Number(fecha.slice(0, 4)) && k.mes === Number(fecha.slice(5, 7)) && k.estado === 'cerrado')
+  // Igual que privado.anular_produccion.
+  function anularProduccion(p, motivo) {
+    reversarOrigen('producciones', p.id)
+    const originales = db.movimientos_inventario.filter((m) => m.produccion_id === p.id)
+    const texto = `Producción #${p.id} anulada: ${motivo}`
+    const nuevos = originales.map((o) => movimiento({ fecha: p.fecha, tipo: 'ajuste', insumo_id: o.insumo_id, presentacion_id: o.presentacion_id,
+      cantidad: -o.cantidad, produccion_id: p.id, motivo: texto }))
+    for (const m of nuevos) (m.insumo_id ? devolverInsumo : sacarLote)(m)
+    for (const m of nuevos) encolarInventario('ajuste_costo_inventario', 'movimientos_inventario', m.id, texto, m.fecha)
+    Object.assign(p, { anulada_en: ahora(), anulada_por: cuentas[correoActual].id, motivo_anulacion: motivo })
+    return { produccion_id: p.id, insumos: nuevos.length - 1, repetido: false, existencia: existencia('presentacion_id', p.presentacion_id) }
+  }
+  // Igual que privado.detalle_produccion.
+  function detalleProduccion(p) {
+    const suyos = db.movimientos_inventario.filter((m) => m.produccion_id === p.id && m.tipo !== 'ajuste')
+    const ultimo = Math.max(...suyos.map((m) => m.id))
+    const quien = (id) => Object.values(cuentas).find((c) => c.id === id)?.perfil?.nombre ?? null
+    return { id: p.id, fecha: p.fecha, presentacion_id: p.presentacion_id, producto: nombreItem(null, p.presentacion_id), cantidad: p.cantidad,
+      procesos_por: p.procesos_por, nota: p.nota ?? null, creado_en: p.creado_en, creado_por: quien(p.creado_por), anulada_en: p.anulada_en ?? null,
+      anulada_por: quien(p.anulada_por), motivo_anulacion: p.motivo_anulacion ?? null,
+      insumos: suyos.filter((m) => m.insumo_id).map((m) => {
+        const i = db.insumos.find((x) => x.id === m.insumo_id)
+        return { insumo_id: i.id, nombre: i.nombre, cantidad: -m.cantidad, unidad: i.unidad_base }
+      }),
+      existencia: existencia('presentacion_id', p.presentacion_id), mes_cerrado: mesCerrado(p.fecha),
+      contados_despues: [...new Set(db.movimientos_inventario
+        .filter((m) => m.id > ultimo && m.tipo === 'ajuste' && !m.produccion_id && !m.pedido_id && !m.compra_id && !m.evento_venta_id &&
+          suyos.some((s) => s.insumo_id === m.insumo_id && s.presentacion_id === m.presentacion_id))
+        .map((m) => nombreItem(m.insumo_id, m.presentacion_id)))] }
+  }
   // Igual que privado.reconstruir_capas: se rehacen desde el libro de movimientos, sin contabilizar.
   function reconstruirCapas() {
     capasSinContabilizar = true
@@ -1990,12 +2063,13 @@ export async function simularSupabase(contexto) {
     const nombre = nombreItem(m.insumo_id, m.presentacion_id)
     let lineas = []
     if (evento === 'ajuste_costo_inventario') {
-      const costoLinea = lineaDeAnulacion(m)?.costo
-      if (costoLinea == null || sale === costoLinea) return null
-      const dif = r2(Math.abs(sale - costoLinea))
+      // Producción o compra anulada: los libros ya se reversaron; va solo lo que las capas movieron distinto.
+      const diferencia = m.produccion_id ? diferenciaAlAnular(m, sale, entra) : r2(sale - (lineaDeAnulacion(m)?.costo ?? sale))
+      if (diferencia === 0) return null
+      const dif = Math.abs(diferencia)
       const inventario = cuentaInventarioItem(m.insumo_id)
       const ajuste = cuentaPorCodigo('612099').id
-      lineas = sale > costoLinea ? [{ cuenta_id: ajuste, debito: dif }, { cuenta_id: inventario, credito: dif }]
+      lineas = diferencia > 0 ? [{ cuenta_id: ajuste, debito: dif }, { cuenta_id: inventario, credito: dif }]
         : [{ cuenta_id: inventario, debito: dif }, { cuenta_id: ajuste, credito: dif }]
     } else if (evento === 'sobrante_inventario') {
       if (entra === 0) return null
@@ -2112,7 +2186,7 @@ export async function simularSupabase(contexto) {
     }).filter((f) => (!desde || f.fecha >= desde) && (!hasta || f.fecha <= hasta))
   }
   const capasDeItem = (insumoId, presentacionId) => db.inventario_capas.filter(esDelItem(insumoId, presentacionId))
-    .filter((c) => c.origen !== 'descubierto' || c.saldo < 0).sort(porFechaId).map((c) => {
+    .filter((c) => c.origen !== 'descubierto' || c.saldo < 0).filter((c) => c.saldo !== 0 || !loteAnulado(c.produccion_id)).sort(porFechaId).map((c) => {
       const l = db.compra_lineas.find((x) => x.id === c.compra_linea_id)
       const compra = db.compras.find((x) => x.id === l?.compra_id)
       return { id: c.id, fecha: c.fecha, origen: c.origen, cantidad: c.cantidad, saldo: c.saldo, costo_total: c.costo_total,
@@ -2121,7 +2195,7 @@ export async function simularSupabase(contexto) {
     })
   const costoRealProductos = () => db.presentaciones.map((pr) => {
     const capas = db.inventario_capas.filter((c) => c.presentacion_id === pr.id)
-    const ultimo = capas.filter((c) => c.origen === 'produccion' && c.cantidad > 0).sort(porFechaId).at(-1)
+    const ultimo = capas.filter((c) => c.origen === 'produccion' && c.cantidad > 0 && !loteAnulado(c.produccion_id)).sort(porFechaId).at(-1)
     const enUso = capas.filter((c) => c.origen !== 'descubierto' && c.saldo > 0).sort(porFechaId)[0]
     return { presentacion_id: pr.id, ultimo_costo: ultimo ? r4(ultimo.costo_total / ultimo.cantidad) : null, ultimo_fecha: ultimo?.fecha ?? null,
       ultimo_estimado: ultimo?.estimado ?? null, ultimo_incompleto: ultimo?.incompleto ?? null,
@@ -2362,6 +2436,7 @@ export async function simularSupabase(contexto) {
         ...m,
         insumos: m.insumo_id ? db.insumos.find((i) => i.id === m.insumo_id) : null,
         presentaciones: anidarPresentacion(db.presentaciones.find((x) => x.id === m.presentacion_id)),
+        producciones: db.producciones.find((x) => x.id === m.produccion_id) ?? null,
       }))
     }
     if (tabla === 'pedidos') {
@@ -2673,7 +2748,7 @@ export async function simularSupabase(contexto) {
         if (previo) return responder({ produccion_id: previo.produccion_id, repetido: true })
         const fecha = args.p_fecha ?? hoy()
         const produccion = { id: sigId('producciones'), fecha, presentacion_id: args.p_presentacion_id, cantidad: args.p_cantidad,
-          procesos_por: args.p_procesos_por, nota: args.p_nota }
+          procesos_por: args.p_procesos_por, nota: args.p_nota, creado_por: cuentas[correoActual].id, creado_en: ahora(), anulada_en: null }
         db.producciones.push(produccion)
         // Igual que privado.fijar_indirectos_de_produccion: lo que el lote absorbe queda fijo al registrarlo.
         for (const k of db.categorias_finanzas.filter((x) => x.tratamiento === 'costo_indirecto' && x.activo && x.tasa_por_unidad != null && x.cuenta_id != null)) {
@@ -2688,6 +2763,21 @@ export async function simularSupabase(contexto) {
         valorizar(entrada)
         return responder({ produccion_id: produccion.id, descontados: descontables.length,
           omitidos: plan.filter((l) => l.motivo !== null && !l.motivo.startsWith('proceso')).length, repetido: false })
+      }
+      if (fn === 'detalle_produccion') {
+        if (!puede('produccion') && !puede('inventario')) return responder({ code: '42501', message: 'No tienes permiso para ver la producción.' }, 403)
+        const p = db.producciones.find((x) => x.id === args.p_id)
+        return responder(p ? detalleProduccion(p) : null)
+      }
+      if (fn === 'anular_produccion') {
+        if (!(perfilActual().rol === 'admin' || puede('contabilidad'))) return responder({ code: '42501', message: 'Solo la administración puede anular una producción.' }, 403)
+        const p = db.producciones.find((x) => x.id === args.p_id)
+        const motivo = (args.p_motivo ?? '').trim()
+        if (!motivo) return responder({ code: 'P0001', message: 'Escribe por qué se anula.' }, 400)
+        if (!p) return responder({ code: 'P0001', message: 'La producción no existe.' }, 400)
+        if (p.anulada_en) return responder({ produccion_id: p.id, insumos: 0, repetido: true, existencia: existencia('presentacion_id', p.presentacion_id) })
+        if (mesCerrado(p.fecha)) return responder({ code: 'P0001', message: 'El mes de esa fecha ya está cerrado en contabilidad. Usa una fecha de un mes abierto o pide que lo reabran.' }, 400)
+        return responder(anularProduccion(p, motivo))
       }
       // --- Contabilidad ---
       const sinPermiso = (mensaje) => responder({ code: '42501', message: mensaje }, 403)
@@ -3435,9 +3525,9 @@ export async function simularSupabase(contexto) {
             ingresos: conteo(db.movimientos_financieros.filter((m) => m.fecha === f && m.tipo === 'ingreso'), (m) => m.valor),
             gastos: conteo(db.movimientos_financieros.filter((m) => m.fecha === f && m.tipo === 'gasto'), (m) => m.valor),
             compras: conteo(db.compras.filter((c) => c.fecha === f && c.estado === 'registrada'), (c) => c.total),
-            producciones: db.producciones.filter((x) => x.fecha === f).length,
+            producciones: db.producciones.filter((x) => x.fecha === f && !x.anulada_en).length,
             mermas: db.movimientos_inventario.filter((m) => m.fecha === f && m.tipo === 'merma').length,
-            conteos: db.movimientos_inventario.filter((m) => m.fecha === f && m.tipo === 'ajuste').length,
+            conteos: db.movimientos_inventario.filter((m) => m.fecha === f && m.tipo === 'ajuste' && !m.produccion_id).length,
             arqueos: db.arqueos_caja.filter((a) => a.fecha === f).length,
             marca: marca ? { estado: marca.estado, nota: marca.nota, en: marca.marcado_en,
               por: Object.values(cuentas).find((u) => u.id === marca.marcado_por)?.perfil?.nombre || null } : null,
@@ -3885,8 +3975,8 @@ export async function simularSupabase(contexto) {
               ...db.compras.filter((c) => c.estado === 'registrada').map((c) => [c.fecha, -2, c.id, () => encolarCompra(c)]),
               ...db.compra_pagos.filter((x) => x.estado === 'registrado').map((x) => [x.fecha, -1, x.id, () => encolarPagoCompra(x)]),
               // El inventario va después de la compra del mismo día: primero entra, después sale.
-              ...db.producciones.map((o) => [o.fecha, 4, o.id, () => encolarInventario('produccion', 'producciones', o.id, `Producción #${o.id}`, o.fecha)]),
-              ...db.movimientos_inventario.filter((m) => eventoDeMovimiento(m)).map((m) =>
+              ...db.producciones.filter((o) => !o.anulada_en).map((o) => [o.fecha, 4, o.id, () => encolarInventario('produccion', 'producciones', o.id, `Producción #${o.id}`, o.fecha)]),
+              ...db.movimientos_inventario.filter((m) => eventoDeMovimiento(m) && !m.produccion_id).map((m) =>
                 [m.fecha, 5, m.id, () => encolarInventario(eventoDeMovimiento(m), 'movimientos_inventario', m.id, m.motivo ?? 'Movimiento de inventario', m.fecha)]),
               ...db.inventario_regularizaciones.filter((r) => r.costo_real !== r.costo_estimado).map((r) =>
                 [r.fecha, 5, r.id, () => encolarInventario('ajuste_costo_inventario', 'inventario_regularizaciones', r.id, 'Ajuste de costo de inventario', r.fecha)]),

@@ -1,14 +1,15 @@
-import { History } from 'lucide-react'
+import { ChevronRight, History } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { FilaPastillas, Pastilla } from '@/components/Pastilla'
 import { Buscador, ErrorCarga, ListaCargando } from '@/components/EstadosCarga'
+import { Badge } from '@/components/ui/badge'
 import { usePerfil } from '@/lib/auth'
 import { formatoFecha } from '@/lib/formato'
 import { formatoCambio, NOMBRE_MOVIMIENTO, type TipoMovimiento } from '@/lib/inventario'
 import { veCompras } from '@/lib/permisos'
-import { useMovimientos } from '@/lib/queries/inventario'
+import { useMovimientos, type Movimiento } from '@/lib/queries/inventario'
 import { coincide } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
@@ -22,7 +23,8 @@ const FILTROS: { clave: 'todos' | TipoMovimiento; nombre: string }[] = [
   { clave: 'ajuste', nombre: 'Ajustes' },
 ]
 
-export function ListaMovimientos() {
+/** El historial. Lo que viene de una producción abre su ficha, donde se puede anular. */
+export function ListaMovimientos({ alAbrirProduccion }: { alAbrirProduccion: (id: number) => void }) {
   const movimientos = useMovimientos()
   const abreCompras = veCompras(usePerfil().data)
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]['clave']>('todos')
@@ -52,45 +54,74 @@ export function ListaMovimientos() {
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {visibles.map((m) => (
-            <li key={m.id} className="flex items-start justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="font-medium">{m.nombre}</p>
-                <p className="text-sm text-muted-foreground">
-                  {NOMBRE_MOVIMIENTO[m.tipo]} · {formatoFecha(m.fecha)}
-                  {m.pedido_id && (
-                    <>
-                      {' · '}
-                      <Link to={`/pedidos/${m.pedido_id}`} className="underline-offset-4 hover:underline">
-                        Pedido #{m.pedido_id}
-                      </Link>
-                    </>
-                  )}
-                  {m.compra_id &&
-                    (abreCompras ? (
-                      <>
-                        {' · '}
-                        <Link to={`/compras/${m.compra_id}`} className="underline-offset-4 hover:underline">
-                          Compra #{m.compra_id}
-                        </Link>
-                      </>
-                    ) : (
-                      ` · Compra #${m.compra_id}`
-                    ))}
-                </p>
-                {m.motivo && (
-                  <p className="text-sm text-muted-foreground">
-                    {m.motivo}
-                    {m.clase_merma === 'accidente' && ' · Accidente'}
-                  </p>
-                )}
-              </div>
-              <span className={cn('shrink-0 font-semibold tabular-nums', m.cantidad < 0 ? 'text-foreground' : 'text-success')}>
-                {formatoCambio(m.cantidad, m.unidad)}
-              </span>
+            <li key={m.id}>
+              {m.produccion_id ? (
+                <button
+                  type="button"
+                  onClick={() => alAbrirProduccion(m.produccion_id!)}
+                  className="flex w-full items-start gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <FilaMovimiento m={m} abreCompras={abreCompras} />
+                  <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="flex items-start px-4 py-3">
+                  <FilaMovimiento m={m} abreCompras={abreCompras} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+function FilaMovimiento({ m, abreCompras }: { m: Movimiento; abreCompras: boolean }) {
+  const anulada = m.produccion_anulada && m.tipo !== 'ajuste'
+  return (
+    <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="font-medium">
+          {m.nombre}
+          {anulada && (
+            <Badge variant="neutral" className="ml-1.5 align-middle">
+              Anulada
+            </Badge>
+          )}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {NOMBRE_MOVIMIENTO[m.tipo]} · {formatoFecha(m.fecha)}
+          {m.pedido_id && (
+            <>
+              {' · '}
+              <Link to={`/pedidos/${m.pedido_id}`} className="underline-offset-4 hover:underline">
+                Pedido #{m.pedido_id}
+              </Link>
+            </>
+          )}
+          {m.compra_id &&
+            (abreCompras ? (
+              <>
+                {' · '}
+                <Link to={`/compras/${m.compra_id}`} className="underline-offset-4 hover:underline">
+                  Compra #{m.compra_id}
+                </Link>
+              </>
+            ) : (
+              ` · Compra #${m.compra_id}`
+            ))}
+        </p>
+        {m.motivo && (
+          <p className="text-sm text-muted-foreground">
+            {m.motivo}
+            {m.clase_merma === 'accidente' && ' · Accidente'}
+          </p>
+        )}
+      </div>
+      <span className={cn('shrink-0 font-semibold tabular-nums', anulada ? 'font-normal text-muted-foreground line-through' : m.cantidad < 0 ? 'text-foreground' : 'text-success')}>
+        {formatoCambio(m.cantidad, m.unidad)}
+      </span>
     </div>
   )
 }
