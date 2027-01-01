@@ -95,3 +95,39 @@ export function porProducir(
     }),
   )
 }
+
+/** Una producción registrada y lo que pasaría al anularla. Sin costos. */
+export interface DetalleProduccion {
+  id: number
+  fecha: string
+  presentacion_id: number
+  producto: string
+  cantidad: number
+  procesos_por: 'propios' | 'delegados' | 'no_aplica'
+  nota: string | null
+  creado_en: string
+  creado_por: string | null
+  anulada_en: string | null
+  anulada_por: string | null
+  motivo_anulacion: string | null
+  insumos: { insumo_id: number; nombre: string; cantidad: number; unidad: Unidad | null }[]
+  /** Lo que hay hoy del producto. */
+  existencia: number
+  mes_cerrado: boolean
+  /** Nombres de lo que se contó a mano después de registrarla. */
+  contados_despues: string[]
+}
+
+export const MOTIVOS_ANULAR_PRODUCCION = ['Fecha equivocada', 'Cantidad equivocada', 'Producto equivocado', 'Se registró dos veces']
+
+/** Cómo queda el producto al anular y qué conviene saber antes de hacerlo. */
+export function alAnularProduccion(d: Pick<DetalleProduccion, 'existencia' | 'cantidad' | 'contados_despues' | 'procesos_por'>) {
+  const queda = Math.round((d.existencia - d.cantidad) * 10000) / 10000
+  return {
+    queda,
+    /** Ya salió (vendido, entregado o dañado) una parte: queda en negativo hasta registrar la correcta. */
+    faltaran: queda < 0 ? -queda : 0,
+    contados: d.contados_despues,
+    revisarPago: d.procesos_por === 'delegados',
+  }
+}

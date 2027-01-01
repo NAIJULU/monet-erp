@@ -7,13 +7,13 @@ import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { HojaFormulario } from '@/components/HojaFormulario'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/lib/auth'
 import { mensajeError } from '@/lib/errores'
-import { hoyBogota } from '@/lib/formato'
+import { formatoFecha, hoyBogota } from '@/lib/formato'
 import { formatoCantidad, resumirPlan, TEXTO_OMISION } from '@/lib/inventario'
 import type { ItemInventario } from '@/lib/queries/inventario'
 import { useAjustesNegocio } from '@/lib/queries/ajustes'
@@ -25,16 +25,27 @@ import { SelectorItem } from './SelectorItem'
 
 type ProcesosPor = 'propios' | 'delegados'
 
+/** Lo que decía la producción que se anuló, para corregir solo lo que estaba mal. */
+export interface ProduccionBase {
+  clave: string
+  cantidad: number
+  procesos: ProcesosPor | null
+  fecha: string
+  nota: string | null
+}
+
 export function FormularioProduccion({
   abierta,
   alCambiar,
   productos,
   claveInicial,
+  base,
 }: {
   abierta: boolean
   alCambiar: (v: boolean) => void
   productos: ItemInventario[]
   claveInicial?: string
+  base?: ProduccionBase
 }) {
   const registrar = useRegistrarProduccion()
   const navigate = useNavigate()
@@ -52,11 +63,11 @@ export function FormularioProduccion({
 
   useEffect(() => {
     if (!abierta) return
-    setClave(claveInicial?.startsWith('p-') ? claveInicial : null)
-    setCantidad(null)
-    setProcesos(null)
-    setFecha(hoyBogota())
-    setNota('')
+    setClave(base?.clave ?? (claveInicial?.startsWith('p-') ? claveInicial : null))
+    setCantidad(base?.cantidad ?? null)
+    setProcesos(base?.procesos ?? null)
+    setFecha(base?.fecha ?? hoyBogota())
+    setNota(base?.nota ?? '')
     setErrores({})
     setUuid(crypto.randomUUID())
     registrar.reset()
@@ -73,6 +84,7 @@ export function FormularioProduccion({
     if (!producto) e.producto = 'Elige el producto.'
     if (!cantidad || cantidad <= 0) e.cantidad = 'Escribe cuántas unidades salieron.'
     if (resumen?.hayDelegables && !procesos) e.procesos = 'Indica quién hizo los procesos.'
+    if (!fecha) e.fecha = 'Elige la fecha.'
     if (plan.isError) e.plan = 'No se pudo calcular qué se descuenta. Reintenta.'
     setErrores(e)
     if (Object.keys(e).length === 0) setConfirmando(true)
@@ -114,7 +126,12 @@ export function FormularioProduccion({
 
   return (
     <>
-      <HojaFormulario abierta={abierta} alCambiar={alCambiar} titulo="Registrar producción">
+      <HojaFormulario
+        abierta={abierta}
+        alCambiar={alCambiar}
+        titulo="Registrar producción"
+        descripcion={base ? 'Trae los datos de la que anulaste. Cambia lo que estaba mal.' : undefined}
+      >
         <form onSubmit={revisar} noValidate>
           <FieldGroup>
             <Field data-invalid={Boolean(errores.producto)}>
@@ -216,9 +233,11 @@ export function FormularioProduccion({
               </Field>
             )}
 
-            <Field>
+            <Field data-invalid={Boolean(errores.fecha)}>
               <FieldLabel htmlFor="pr-fecha">Fecha</FieldLabel>
               <Input id="pr-fecha" type="date" max={hoyBogota()} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+              {base && <FieldDescription>La que anulaste tenía el {formatoFecha(base.fecha)}.</FieldDescription>}
+              {errores.fecha && <FieldError>{errores.fecha}</FieldError>}
             </Field>
             <Field>
               <FieldLabel htmlFor="pr-nota">Nota (opcional)</FieldLabel>

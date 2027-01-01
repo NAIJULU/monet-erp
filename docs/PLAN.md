@@ -96,6 +96,7 @@ Heladería artesanal Monet · "Sabores del Llano". Plan para aprobar antes de co
 **Funciones clave (transaccionales)**
 - `precio_para(cliente, presentacion, cantidad)` → precio + regla aplicada, o "sin regla".
 - `registrar_produccion(...)` → suma producto terminado y descuenta **solo** las líneas con cantidad y unidad configuradas y convertibles; devuelve las líneas omitidas y la razón.
+- `anular_produccion(id, motivo)` → deshace una producción mal registrada: salen los productos, vuelven los insumos y se reversan el costo y el comprobante. No borra: queda quién, cuándo y por qué.
 - `cambiar_estado_pedido(...)`, `portal_crear_pedido(...)`.
 - `costo_presentacion` (vista): costo confirmado, valores pendientes, estado (`completo` | `aproximado` | `incompleto`).
 

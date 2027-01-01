@@ -27,7 +27,8 @@ import { cn } from '@/lib/utils'
 import { HistorialCosto } from '@/features/productos/HistorialCosto'
 import { ContarTodo } from './ContarTodo'
 import { FormularioMovimiento, type ModoMovimiento } from './FormularioMovimiento'
-import { FormularioProduccion } from './FormularioProduccion'
+import { FichaProduccion } from './FichaProduccion'
+import { FormularioProduccion, type ProduccionBase } from './FormularioProduccion'
 import { ListaMovimientos } from './ListaMovimientos'
 
 type Accion = { tipo: 'produccion' } | { tipo: ModoMovimiento }
@@ -43,8 +44,15 @@ export function Inventario() {
   const existencias = useExistencias()
   const [params, setParams] = useSearchParams()
   const vista = params.get('vista') === 'movimientos' ? 'movimientos' : 'existencias'
-  const [accion, setAccion] = useState<(Accion & { clave?: string }) | null>(null)
+  const [accion, setAccion] = useState<(Accion & { clave?: string; base?: ProduccionBase }) | null>(null)
   const [itemAbierto, setItemAbierto] = useState<ItemInventario | null>(null)
+  // El número se conserva al cerrar, para que la ficha no se vacíe mientras se esconde.
+  const [produccion, setProduccion] = useState<{ id: number; abierta: boolean } | null>(null)
+  const abrirProduccion = (id: number) => {
+    setItemAbierto(null)
+    setProduccion({ id, abierta: true })
+  }
+  const cerrarProduccion = () => setProduccion((p) => p && { ...p, abierta: false })
 
   const items = existencias.data ?? { productos: [], insumos: [] }
   // «?contar=todo» abre el conteo completo (lo enlaza la lista de arranque).
@@ -142,7 +150,7 @@ export function Inventario() {
           )}
         </TabsContent>
         <TabsContent value="movimientos">
-          <ListaMovimientos />
+          <ListaMovimientos alAbrirProduccion={abrirProduccion} />
         </TabsContent>
       </Tabs>
 
@@ -154,12 +162,23 @@ export function Inventario() {
         puedeEntrada={puedeEntrada}
         puedeComprar={puedeComprar}
         alAccion={(a) => itemAbierto && abrir(a, itemAbierto.clave)}
+        alAbrirProduccion={abrirProduccion}
+      />
+      <FichaProduccion
+        id={produccion?.id ?? null}
+        abierta={produccion?.abierta ?? false}
+        alCerrar={cerrarProduccion}
+        alRegistrarDeNuevo={(base) => {
+          cerrarProduccion()
+          setAccion({ tipo: 'produccion', base })
+        }}
       />
       <FormularioProduccion
         abierta={accion?.tipo === 'produccion'}
         alCambiar={(v) => !v && setAccion(null)}
         productos={items.productos}
         claveInicial={accion?.clave}
+        base={accion?.base}
       />
       {accion && accion.tipo !== 'produccion' && (
         <FormularioMovimiento
@@ -326,6 +345,7 @@ function HojaItem({
   puedeEntrada,
   puedeComprar,
   alAccion,
+  alAbrirProduccion,
 }: {
   item: ItemInventario | null
   alCerrar: () => void
@@ -334,6 +354,7 @@ function HojaItem({
   puedeEntrada: boolean
   puedeComprar: boolean
   alAccion: (a: Accion) => void
+  alAbrirProduccion: (id: number) => void
 }) {
   const movimientos = useMovimientos()
   const recientes = (movimientos.data ?? []).filter((m) => m.clave === item?.clave).slice(0, 8)
@@ -387,7 +408,24 @@ function HojaItem({
                 {recientes.map((m) => (
                   <li key={m.id} className="flex justify-between gap-3 py-2">
                     <span>
-                      {NOMBRE_MOVIMIENTO[m.tipo]} · {formatoFecha(m.fecha)}
+                      {m.produccion_id ? (
+                        <button
+                          type="button"
+                          onClick={() => alAbrirProduccion(m.produccion_id!)}
+                          className="text-left font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
+                        >
+                          {NOMBRE_MOVIMIENTO[m.tipo]} · {formatoFecha(m.fecha)}
+                        </button>
+                      ) : (
+                        <>
+                          {NOMBRE_MOVIMIENTO[m.tipo]} · {formatoFecha(m.fecha)}
+                        </>
+                      )}
+                      {m.produccion_anulada && m.tipo !== 'ajuste' && (
+                        <Badge variant="neutral" className="ml-1.5">
+                          Anulada
+                        </Badge>
+                      )}
                       {m.motivo && <span className="block text-muted-foreground">{m.motivo}</span>}
                     </span>
                     <span className={cn('shrink-0 font-semibold tabular-nums', m.cantidad < 0 ? 'text-destructive' : 'text-success')}>

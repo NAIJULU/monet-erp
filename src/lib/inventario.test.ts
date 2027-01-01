@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aUnidadBase, formatoCambio, formatoCantidad, porProducir, resumirPlan, unidadesCompatibles, type LineaPlan } from './inventario'
+import { alAnularProduccion, aUnidadBase, formatoCambio, formatoCantidad, porProducir, resumirPlan, unidadesCompatibles, type LineaPlan } from './inventario'
 
 describe('cantidades de inventario', () => {
   it('formatea con unidad y signo', () => {
@@ -40,5 +40,22 @@ describe('por producir', () => {
     )
     expect(r.get(1)).toEqual({ pedido: 40, existencia: 25, faltante: 15 })
     expect(r.get(2)).toEqual({ pedido: 5, existencia: -3, faltante: 5 })
+  })
+})
+
+describe('anular una producción', () => {
+  const base = { existencia: 20, cantidad: 20, contados_despues: [], procesos_por: 'propios' as const }
+  it('si no se ha vendido nada, queda lo que había y no hay nada que advertir', () => {
+    expect(alAnularProduccion(base)).toEqual({ queda: 0, faltaran: 0, contados: [], revisarPago: false })
+    expect(alAnularProduccion({ ...base, existencia: 32.5 }).queda).toBe(12.5)
+  })
+  it('avisa cuánto faltará si ya salió una parte', () => {
+    expect(alAnularProduccion({ ...base, existencia: 14 })).toMatchObject({ queda: -6, faltaran: 6 })
+  })
+  it('recuerda el pago de los procesos y los conteos posteriores', () => {
+    expect(alAnularProduccion({ ...base, procesos_por: 'delegados', contados_despues: ['Envuelto'] })).toMatchObject({
+      revisarPago: true,
+      contados: ['Envuelto'],
+    })
   })
 })
