@@ -12,11 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vuelta: [1, 2]
+        rama: [claude/anular-produccion, main]
+        modo: [igual, espera]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: claude/anular-produccion
+          ref: ${{ matrix.rama }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -26,17 +27,17 @@ jobs:
       - run: |
           npm install -g playwright@1.66.0 @axe-core/playwright
           npx --yes playwright@1.66.0 install --with-deps chromium
+      - uses: actions/checkout@v4
+        with:
+          ref: pruebas/anular-pantallas
+          path: temporal
+          persist-credentials: false
       - name: Pruebas
         env:
           CAPTURAS: /tmp/capturas
+          VITE_SUPABASE_URL: https://monet-prueba.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_prueba
         run: |
-          set -o pipefail
-          npm run test:ui 2>&1 | tee /tmp/ui.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ui-${{ matrix.vuelta }}
-          path: |
-            /tmp/ui.log
-            /tmp/capturas/7*.png
-          retention-days: 3
+          python3 temporal/.github/temporal/recorte.py ${{ matrix.modo }}
+          npx vite build --outDir dist-prueba --emptyOutDir > /dev/null
+          for n in 1 2 3; do echo "vuelta $n"; NODE_PATH=$(npm root -g) node scripts/recorte-ui.mjs || true; done
