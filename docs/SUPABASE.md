@@ -73,6 +73,28 @@ npx supabase db push
 
 Al terminar, abre **Database → Advisors → Security Advisor** y confirma que no hay alertas de RLS.
 
+### Si hay que devolver «Anular producción»
+
+La migración `20261231200000_anular_produccion.sql` no cambia nada de lo ya registrado, y la app anterior funciona con ella. Por eso se devuelve en este orden, y casi siempre basta con el paso 1:
+
+1. **La app.** En GitHub, abre el PR ya unido, toca **Revert** y une el PR que crea. Cloudflare publica la versión anterior.
+2. **La base, solo si el problema está ahí y no se ha anulado ninguna producción.** En **SQL Editor**, pega y ejecuta `supabase/reversas/20261231200000_anular_produccion.sql`. Deja funciones, permisos y columnas como estaban, y se niega si ya hay alguna anulada.
+3. **El historial**, después del paso 2, para que la CLI sepa que ya no está aplicada:
+
+```bash
+npx supabase migration repair --status reverted 20261231200000
+```
+
+Si ya se anuló alguna producción, deja la base como está: quitar la marca haría que volviera a contar en el costo. Devuelve solo la app.
+
+Antes de aplicar la migración, guarda una copia de los datos:
+
+```bash
+npx supabase db dump --data-only -f respaldo.sql
+```
+
+Ese archivo tiene datos del negocio: no lo subas al repositorio.
+
 ## 3. Ajustes de autenticación
 
 En **Authentication**:
