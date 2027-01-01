@@ -1,0 +1,42 @@
+# Temporal: corre las pruebas de pantalla en esta rama de prueba y en main para comparar.
+name: Pruebas de pantalla (temporal)
+on:
+  push:
+    branches: ['pruebas/anular-pantallas']
+permissions:
+  contents: read
+jobs:
+  pantallas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        rama: [claude/anular-produccion, main]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.rama }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: |
+          npm install -g playwright@1.66.0 @axe-core/playwright
+          npx --yes playwright@1.66.0 install --with-deps chromium
+      - name: Pruebas
+        env:
+          CAPTURAS: /tmp/capturas
+        run: |
+          set -o pipefail
+          npm run test:ui 2>&1 | tee /tmp/ui.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-${{ matrix.rama == 'main' && 'main' || 'rama' }}
+          path: |
+            /tmp/ui.log
+            /tmp/capturas/7*.png
+          retention-days: 3
