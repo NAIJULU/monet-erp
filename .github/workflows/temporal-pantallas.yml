@@ -1,0 +1,44 @@
+# Temporal: se quita antes de unir.
+name: Pruebas de pantalla (temporal)
+on:
+  push:
+    branches: ['claude/descuentos-ventas']
+    paths: ['.github/workflows/temporal-pantallas.yml']
+permissions:
+  contents: read
+jobs:
+  pantallas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        rama: [claude/descuentos-ventas, main]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.rama }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: |
+          npm install -g playwright@1.66.0 @axe-core/playwright
+          npx --yes playwright@1.66.0 install --with-deps chromium
+      - name: Pruebas
+        env:
+          CAPTURAS: /tmp/capturas
+          VITE_SUPABASE_URL: https://monet-prueba.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_prueba
+        run: |
+          npx vite build --outDir dist-prueba --emptyOutDir > /dev/null
+          NODE_PATH=$(npm root -g) node scripts/probar-ui.mjs 2>&1 | tee /tmp/capturas.log || true
+          mkdir -p /tmp/capturas && mv /tmp/capturas.log /tmp/capturas/resultado.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.rama == 'main' && 'main' || 'rama' }}
+          path: /tmp/capturas
+          retention-days: 3
