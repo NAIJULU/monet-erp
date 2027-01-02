@@ -10,6 +10,8 @@ export interface VentaEvento {
   presentacion_id: number
   cantidad: number
   precio_unitario: number
+  /** Su parte del descuento del cobro, en pesos. Falta en lo que se guardó antes de que existiera. */
+  descuento?: number
   metodo_pago_id: number | null
   vendido_en: string
   grupo: string | null
@@ -37,6 +39,9 @@ export function combinar<T extends { client_uuid: string; estado: EstadoLocal }>
   const enServidor = new Set(servidor.map((x) => x.client_uuid))
   return [...servidor, ...locales.filter((x) => !enServidor.has(x.client_uuid))].sort(orden)
 }
+
+/** Lo que se cobró por un renglón, con el descuento restado. */
+export const totalVenta = (v: Pick<VentaEvento, 'cantidad' | 'precio_unitario' | 'descuento'>) => v.cantidad * v.precio_unitario - (v.descuento ?? 0)
 
 export const masReciente = (a: VentaEvento, b: VentaEvento) => b.vendido_en.localeCompare(a.vendido_en)
 
@@ -67,12 +72,12 @@ export function resumenEvento(
   const porProducto = new Map<number, { unidades: number; total: number }>()
   const porMetodo = new Map<number | null, number>()
   for (const v of validas) {
-    const total = v.cantidad * v.precio_unitario
+    const total = totalVenta(v)
     const p = porProducto.get(v.presentacion_id) ?? { unidades: 0, total: 0 }
     porProducto.set(v.presentacion_id, { unidades: p.unidades + v.cantidad, total: p.total + total })
     porMetodo.set(v.metodo_pago_id, (porMetodo.get(v.metodo_pago_id) ?? 0) + total)
   }
-  const ventasTotal = validas.reduce((s, v) => s + v.cantidad * v.precio_unitario, 0)
+  const ventasTotal = validas.reduce((s, v) => s + totalVenta(v), 0)
   const gastosTotal = gastos.filter((g) => g.estado !== 'error').reduce((s, g) => s + g.valor, 0)
 
   let costoEstimado: number | null = null
@@ -87,7 +92,7 @@ export function resumenEvento(
   }
   return {
     ventas: ventasTotal,
-    ventasPendientes: validas.filter((v) => v.estado !== 'guardada').reduce((s, v) => s + v.cantidad * v.precio_unitario, 0),
+    ventasPendientes: validas.filter((v) => v.estado !== 'guardada').reduce((s, v) => s + totalVenta(v), 0),
     unidades: validas.reduce((s, v) => s + v.cantidad, 0),
     porProducto,
     porMetodo,

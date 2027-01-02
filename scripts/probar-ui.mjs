@@ -1240,6 +1240,113 @@ try {
   }
 
   // =========================================================================
+  // Descuentos en las ventas: por porcentaje o en pesos
+  // =========================================================================
+  {
+    const { contexto, p, db, escrituras } = await nuevoContexto(navegador, movil)
+    sembrarEvento(db)
+    await ingresar(p, 'admin@monet.test')
+    await p.waitForURL(`${BASE}/`)
+    await verificar('feria: descuento por porcentaje, repartido entre los productos', async () => {
+      await p.goto(`${BASE}/ferias/1`)
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Agregar Quesadillo · Unidad/ }).click()
+      await p.getByRole('button', { name: 'Agregar descuento' }).click()
+      await p.getByLabel('Porcentaje de descuento').fill('10')
+      await p.getByText('Descuento 10 %').waitFor({ timeout: 5000 })
+      await p.getByText(/−\$\s?2\.400/).waitFor({ timeout: 5000 })
+      await p.getByRole('button', { name: /Cobrar \$\s?21\.600/ }).waitFor({ timeout: 5000 })
+    })
+    await p.getByRole('button', { name: /^Cobrar/ }).scrollIntoViewIfNeeded()
+    await capturaLimpia(p, { path: `${CAPTURAS}/71-feria-descuento-movil.png` })
+    await verificar('feria: al cobrar, cada renglón lleva su parte y el campo queda limpio', async () => {
+      await p.getByRole('button', { name: /Cobrar \$\s?21\.600/ }).click()
+      await visible(p, /Venta de \$\s?21\.600 registrada/)
+      await esperar(() => escrituras.filter((e) => e.tabla === 'evento_ventas').length === 2)
+      const ventas = escrituras.filter((e) => e.tabla === 'evento_ventas').map((e) => `${e.cuerpo.presentacion_id}:${e.cuerpo.precio_unitario}:${e.cuerpo.descuento}`).sort()
+      if (ventas.join() !== '1:8000:1600,2:8000:800') throw new Error(ventas.join())
+      await p.getByText(/· descuento \$\s?2\.400/).waitFor({ timeout: 5000 })
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: 'Agregar descuento' }).waitFor({ timeout: 5000 })
+    })
+    await verificar('feria: en pesos no deja pasarse del valor, y se puede quitar', async () => {
+      await p.getByRole('button', { name: 'Agregar descuento' }).click()
+      await p.getByLabel('Porcentaje de descuento').fill('10')
+      await p.getByRole('radio', { name: 'En pesos' }).click()
+      if (await p.getByLabel('Descuento en pesos').inputValue()) throw new Error('el 10 % pasó a ser $10')
+      await p.getByLabel('Descuento en pesos').fill('9000')
+      await p.getByText(/El descuento no puede ser mayor que \$\s?8\.000/).waitFor({ timeout: 5000 })
+      if (await p.getByRole('button', { name: /^Cobrar/ }).isEnabled()) throw new Error('deja cobrar')
+      await p.getByLabel('Descuento en pesos').fill('1500')
+      await p.getByRole('button', { name: /Cobrar \$\s?6\.500/ }).waitFor({ timeout: 5000 })
+      await revisarAxe(p, 'Feria con descuento')
+      await p.getByRole('button', { name: 'Quitar descuento' }).click()
+      await p.getByRole('button', { name: /Cobrar \$\s?8\.000/ }).waitFor({ timeout: 5000 })
+    })
+    await verificar('feria: las ventas y el cuadre suman lo cobrado', async () => {
+      await p.getByRole('tab', { name: 'Cuadre' }).click()
+      await p.getByRole('tabpanel').getByText(/^\$\s?21\.600$/).waitFor({ timeout: 5000 })
+      await p.getByRole('tabpanel').getByText(/^\$\s?14\.400$/).waitFor({ timeout: 5000 })
+    })
+    await contexto.close()
+  }
+  {
+    const { contexto, p, db } = await nuevoContexto(navegador, movil)
+    sembrarEvento(db)
+    await ingresar(p, 'feria@monet.test')
+    await p.getByRole('heading', { name: /Laura/ }).waitFor({ timeout: 5000 })
+    await verificar('feria: quien solo atiende no ve el descuento', async () => {
+      await p.goto(`${BASE}/ferias/1`)
+      await p.getByRole('button', { name: /Agregar Envuelto · Unidad/ }).click()
+      await p.getByRole('button', { name: /Cobrar \$\s?8\.000/ }).waitFor({ timeout: 5000 })
+      await noVisible(p, 'Agregar descuento')
+    })
+    await contexto.close()
+  }
+  {
+    const { contexto, p, escrituras } = await nuevoContexto(navegador, movil)
+    await ingresar(p, 'ventas@monet.test')
+    await p.getByRole('heading', { name: /Andrés/ }).waitFor({ timeout: 5000 })
+    await verificar('pedido nuevo con descuento: se ve en el total y antes de crear', async () => {
+      await p.goto(`${BASE}/pedidos/nuevo?cliente=3`)
+      await p.getByLabel('Unidades de Quesadillo · Unidad').fill('30')
+      await p.getByRole('button', { name: 'Agregar descuento' }).click()
+      await p.getByLabel('Porcentaje de descuento').fill('10')
+      await p.getByText(/· descuento \$\s?18\.000/).waitFor({ timeout: 5000 })
+      await p.getByRole('button', { name: 'Revisar pedido' }).click()
+      await p.getByRole('alertdialog').getByText('Descuento 10 %').waitFor({ timeout: 5000 })
+      await p.getByRole('alertdialog').getByText(/Total: \$\s?162\.000/).waitFor({ timeout: 5000 })
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Crear pedido' }).click()
+      await p.waitForURL(/\/pedidos\/1$/)
+      const rpc = escrituras.find((e) => e.tabla === 'crear_pedido')
+      if (rpc.cuerpo.p_descuento_tipo !== 'porcentaje' || rpc.cuerpo.p_descuento_valor !== 10) throw new Error(JSON.stringify(rpc.cuerpo))
+    })
+    await verificar('detalle del pedido: subtotal, descuento y total', async () => {
+      await p.getByText(/^\$\s?162\.000$/).first().waitFor({ timeout: 5000 })
+      await p.getByText(/^−\$\s?18\.000$/).waitFor({ timeout: 5000 })
+      await p.getByText(/^\$\s?180\.000$/).first().waitFor({ timeout: 5000 })
+    })
+    await p.getByRole('button', { name: 'Cambiar descuento' }).scrollIntoViewIfNeeded()
+    await capturaLimpia(p, { path: `${CAPTURAS}/72-pedido-descuento-movil.png` })
+    await verificar('cambiar el descuento del pedido a pesos, y quitarlo', async () => {
+      await p.getByRole('button', { name: 'Cambiar descuento' }).click()
+      await p.getByRole('dialog').getByRole('radio', { name: 'En pesos' }).click()
+      await p.getByRole('dialog').getByLabel('Descuento en pesos').fill('20000')
+      await p.getByRole('dialog').getByText(/^\$\s?160\.000$/).waitFor({ timeout: 5000 })
+      await p.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'Descuento guardado.')
+      await p.getByText(/^\$\s?160\.000$/).first().waitFor({ timeout: 5000 })
+      await p.getByRole('button', { name: 'Cambiar descuento' }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Quitar descuento' }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click()
+      await visible(p, 'El pedido quedó sin descuento.')
+      await p.getByRole('button', { name: 'Agregar descuento' }).waitFor({ timeout: 5000 })
+    })
+    await contexto.close()
+  }
+
+  // =========================================================================
   // Fase 6: inicio, informes y ajustes
   // =========================================================================
   const sembrarVentas = (db) => {

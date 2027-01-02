@@ -35,6 +35,7 @@ const aVenta = (v: any): VentaEvento => ({
   presentacion_id: v.presentacion_id,
   cantidad: num(v.cantidad) ?? 0,
   precio_unitario: num(v.precio_unitario) ?? 0,
+  descuento: num(v.descuento) ?? 0,
   metodo_pago_id: v.metodo_pago_id,
   vendido_en: v.vendido_en,
   grupo: v.grupo,
@@ -68,7 +69,7 @@ export async function prepararPaquete(usuarioId: string, eventoId: number): Prom
     supabase.from('categorias_finanzas').select('id, nombre, tipo, activo, uso').eq('tipo', 'gasto').order('nombre'),
     supabase
       .from('evento_ventas')
-      .select('id, evento_id, presentacion_id, cantidad, precio_unitario, metodo_pago_id, vendido_en, client_uuid, grupo')
+      .select('id, evento_id, presentacion_id, cantidad, precio_unitario, descuento, metodo_pago_id, vendido_en, client_uuid, grupo')
       .eq('evento_id', eventoId)
       .order('vendido_en', { ascending: false }),
     supabase

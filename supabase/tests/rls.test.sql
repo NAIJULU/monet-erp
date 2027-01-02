@@ -752,7 +752,7 @@ set local role authenticated;
 do $$
 begin
   begin
-    perform * from public.informe_ventas('2026-01-01', '2026-12-31');
+    perform * from public.informe_ventas('2026-01-01', privado.hoy_bogota());
     raise exception 'FALLO: un operador vio el informe de ventas';
   exception when insufficient_privilege then raise notice 'ok  los informes son solo para la administración';
   end;
@@ -769,12 +769,12 @@ declare
   );
   v_hoy date := privado.hoy_bogota();
 begin
-  perform pruebas.afirmar((select count(*) > 0 from public.informe_ventas('2026-01-01', '2026-12-31') where canal = 'mayorista'), 'el informe incluye pedidos entregados');
-  perform pruebas.afirmar((select count(*) > 0 from public.informe_ventas('2026-01-01', '2026-12-31') where canal = 'feria'), 'el informe incluye ventas de ferias');
-  perform pruebas.afirmar((select sum(unidades) = 8 and bool_and(fecha = v_hoy) from public.informe_ventas('2026-01-01', '2026-12-31') where pedido_id = v_entregado), 'el pedido entregado cuenta sus 8 unidades el día de la entrega');
-  perform pruebas.afirmar((select count(*) = 0 from public.informe_ventas('2026-01-01', '2026-12-31') where canal = 'mayorista' and pedido_id in (select id from public.pedidos where estado <> 'entregado')), 'pedidos no entregados no cuentan como venta');
+  perform pruebas.afirmar((select count(*) > 0 from public.informe_ventas('2026-01-01', privado.hoy_bogota()) where canal = 'mayorista'), 'el informe incluye pedidos entregados');
+  perform pruebas.afirmar((select count(*) > 0 from public.informe_ventas('2026-01-01', privado.hoy_bogota()) where canal = 'feria'), 'el informe incluye ventas de ferias');
+  perform pruebas.afirmar((select sum(unidades) = 8 and bool_and(fecha = v_hoy) from public.informe_ventas('2026-01-01', privado.hoy_bogota()) where pedido_id = v_entregado), 'el pedido entregado cuenta sus 8 unidades el día de la entrega');
+  perform pruebas.afirmar((select count(*) = 0 from public.informe_ventas('2026-01-01', privado.hoy_bogota()) where canal = 'mayorista' and pedido_id in (select id from public.pedidos where estado <> 'entregado')), 'pedidos no entregados no cuentan como venta');
   perform public.cambiar_estado_pedido(v_entregado, 'listo', 'Prueba de informe');
-  perform pruebas.afirmar((select count(*) = 0 from public.informe_ventas('2026-01-01', '2026-12-31') where pedido_id = v_entregado), 'un pedido reabierto deja de contar como venta');
+  perform pruebas.afirmar((select count(*) = 0 from public.informe_ventas('2026-01-01', privado.hoy_bogota()) where pedido_id = v_entregado), 'un pedido reabierto deja de contar como venta');
   perform pruebas.afirmar((select count(*) = 0 from public.informe_ventas('2030-01-01', '2030-01-31')), 'un periodo sin movimiento no devuelve ventas');
 end $$;
 rollback;

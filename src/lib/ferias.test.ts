@@ -32,6 +32,14 @@ describe('ventas del evento', () => {
     expect(r.utilidad).toBeNull()
   })
 
+  it('con descuento cuenta lo que se cobró', () => {
+    const r = resumenEvento([venta({ cantidad: 3, descuento: 4000 }), venta({ cantidad: 1, presentacion_id: 2, estado: 'pendiente', descuento: 1000 })], [])
+    expect(r.ventas).toBe(27000)
+    expect(r.ventasPendientes).toBe(7000)
+    expect(r.porMetodo.get(1)).toBe(27000)
+    expect(r.porProducto.get(1)).toEqual({ unidades: 3, total: 20000 })
+  })
+
   it('utilidad estimada solo con costos conocidos; lo demás se informa', () => {
     const r = resumenEvento(
       [venta({ cantidad: 10 }), venta({ presentacion_id: 2, cantidad: 4 })],

@@ -1,5 +1,6 @@
 // Utilidades de pedidos que no dependen de la interfaz.
 import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from './formato'
+import { etiquetaDescuento } from './descuentos'
 import type { Pedido } from './tipos'
 import { MARCA } from '@/lib/marca'
 
@@ -40,20 +41,30 @@ export function totalBorrador(lineas: LineaBorrador[]) {
   }
 }
 
+/** Lo que valen los productos del pedido sin el descuento, y cuánto se rebajó. */
+export function desglosePedido(pedido: Pick<Pedido, 'lineas' | 'descuento'>) {
+  return {
+    subtotal: totalBorrador(pedido.lineas).total,
+    descuento: pedido.lineas.reduce((s, l) => s + l.descuento, 0),
+    etiqueta: etiquetaDescuento(pedido.descuento),
+  }
+}
+
 /**
  * Resumen para enviar al cliente (WhatsApp, correo o impresión).
  * Recibe solo datos visibles para el cliente: nunca notas internas ni costos.
  */
 export function textoResumenPedido(
-  pedido: Pick<Pedido, 'id' | 'cliente' | 'fecha_pedido' | 'fecha_solicitada' | 'notas' | 'total' | 'precio_pendiente' | 'lineas'>,
+  pedido: Pick<Pedido, 'id' | 'cliente' | 'fecha_pedido' | 'fecha_solicitada' | 'notas' | 'descuento' | 'total' | 'precio_pendiente' | 'lineas'>,
   nombreEstado: string,
 ): string {
   const lineas = pedido.lineas.map((l) => {
     const producto = `${formatoNumero(l.cantidad)} × ${l.producto} (${l.presentacion})`
     return l.precio_unitario === null
       ? `• ${producto}: precio por confirmar`
-      : `• ${producto} a ${formatoPesos(l.precio_unitario)} = ${formatoPesos(l.subtotal)}`
+      : `• ${producto} a ${formatoPesos(l.precio_unitario)} = ${formatoPesos(l.precio_unitario * l.cantidad)}`
   })
+  const d = desglosePedido(pedido)
   const partes = [
     MARCA.encabezado,
     `Pedido #${pedido.id} — ${pedido.cliente}`,
@@ -63,6 +74,8 @@ export function textoResumenPedido(
     '',
     ...lineas,
     '',
+    d.descuento > 0 ? `Subtotal: ${formatoPesos(d.subtotal)}` : null,
+    d.descuento > 0 ? `${d.etiqueta}: ${formatoPesos(-d.descuento)}` : null,
     `Total: ${formatoPesos(pedido.total)}${pedido.precio_pendiente ? ' (más los productos con precio por confirmar)' : ''}`,
     pedido.notas ? `Notas: ${pedido.notas}` : null,
   ]

@@ -31,7 +31,7 @@ import { CerrarEvento } from './CerrarEvento'
 import { FormularioEvento } from './FormularioEvento'
 import { GastosEvento } from './GastosEvento'
 import { PreciosEvento } from './PreciosEvento'
-import { VentaRapida } from './VentaRapida'
+import { VentaRapida, type LineaCobro } from './VentaRapida'
 import { VentasEvento } from './VentasEvento'
 
 export function DetalleEvento() {
@@ -104,7 +104,7 @@ export function DetalleEvento() {
   const fechaVenta = fechaElegida && fechaElegida <= hoy ? fechaElegida : hoy
   const eventoYaPaso = (evento.fecha_fin ?? evento.fecha_inicio) < hoy
 
-  const cobrar = async (lineas: { producto: (typeof productos)[number]; cantidad: number }[], metodoId: number | null) => {
+  const cobrar = async (lineas: LineaCobro[], metodoId: number | null) => {
     if (!usuarioId) return
     const grupo = crypto.randomUUID()
     // Las ventas de un día anterior quedan al mediodía (hora de Bogotá) de ese día.
@@ -117,6 +117,7 @@ export function DetalleEvento() {
         presentacion_id: l.producto.presentacion_id,
         cantidad: l.cantidad,
         precio_unitario: l.producto.precio_unitario,
+        descuento: l.descuento,
         metodo_pago_id: metodoId,
         vendido_en: vendidoEn,
         grupo,
@@ -124,7 +125,7 @@ export function DetalleEvento() {
       })),
     )
     avisarCola()
-    const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio_unitario, 0)
+    const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio_unitario - l.descuento, 0)
     const conFecha = fechaVenta === hoy ? '' : ` con fecha ${formatoFecha(fechaVenta)}`
     toast.success(
       navigator.onLine
@@ -169,6 +170,7 @@ export function DetalleEvento() {
               productos={productos}
               metodos={metodos}
               deshabilitada={cerrado}
+              puedeDescontar={admin}
               motivoDeshabilitada="El evento está cerrado: ya no se registran ventas."
               fecha={fechaVenta}
               hoy={hoy}
