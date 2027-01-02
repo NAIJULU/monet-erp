@@ -11,3 +11,4 @@ bl=tras(bl,"      await p.getByRole('alertdialog').getByText(/Total: \\$\\s?162\
 bl=tras(bl,"      await p.getByRole('dialog').getByText(/^\\$\\s?160\\.000$/).waitFor({ timeout: 5000 })\n","x4-dialogo")
 fin=s[s.rindex("} finally {"):]
 open('scripts/corta.mjs','w').write(cab+se+bl+fin)
+# vuelta 2

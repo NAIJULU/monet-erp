@@ -3,9 +3,9 @@ name: Pantallas del descuento (temporal)
 on:
   push:
     branches: ['claude/descuentos-ventas']
-    paths: ['.github/temporal/**']
+    paths: ['.github/temporal/corta.py']
 permissions:
-  contents: read
+  contents: write
 jobs:
   corta:
     runs-on: ubuntu-latest
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          ref: claude/descuentos-ventas
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -31,9 +31,11 @@ jobs:
           npx vite build --outDir dist-prueba --emptyOutDir > /dev/null
           mkdir -p /tmp/capturas
           NODE_PATH=$(npm root -g) node scripts/corta.mjs 2>&1 | tee /tmp/capturas/resultado.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: corta
-          path: /tmp/capturas
-          retention-days: 3
+      - if: always()
+        run: |
+          git checkout -q scripts; rm -f scripts/corta.mjs
+          mkdir -p .github/temporal/salida && cp /tmp/capturas/* .github/temporal/salida/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add .github/temporal/salida
+          git commit -q -m "Temporal: capturas" && git push -q
