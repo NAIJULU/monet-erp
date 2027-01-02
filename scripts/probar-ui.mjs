@@ -1313,7 +1313,7 @@ try {
       await p.getByLabel('Unidades de Quesadillo · Unidad').fill('30')
       await p.getByRole('button', { name: 'Agregar descuento' }).click()
       await p.getByLabel('Porcentaje de descuento').fill('10')
-      await p.getByText(/· descuento \$\s?18\.000/).waitFor({ timeout: 5000 })
+      await p.getByText(/^Descuento −\$\s?18\.000$/).waitFor({ timeout: 5000 })
       await p.getByRole('button', { name: 'Revisar pedido' }).click()
       await p.getByRole('alertdialog').getByText('Descuento 10 %').waitFor({ timeout: 5000 })
       await p.getByRole('alertdialog').getByText(/Total: \$\s?162\.000/).waitFor({ timeout: 5000 })

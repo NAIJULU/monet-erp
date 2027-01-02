@@ -45,7 +45,7 @@ export function FormularioDescuento({ abierta, alCambiar, pedido }: { abierta: b
           )
         }}
       >
-        <FieldGroup>
+        <FieldGroup className="pt-1">
           <CampoDescuento id="pd-descuento" valor={escrito} alCambiar={setEscrito} subtotal={subtotal} />
           <div className="flex flex-col gap-1 rounded-xl bg-secondary/50 p-3">
             <FilasDescuento subtotal={subtotal} descuento={rebaja} etiqueta={etiquetaDescuento(descuento)} />

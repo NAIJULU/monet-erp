@@ -213,8 +213,8 @@ export function NuevoPedido() {
           <div aria-live="polite">
             <p className="text-sm text-muted-foreground">
               {formatoNumero(resumen.unidades)} {resumen.unidades === 1 ? 'unidad' : 'unidades'}
-              {rebaja > 0 && ` · descuento ${formatoPesos(rebaja)}`}
             </p>
+            {rebaja > 0 && <p className="text-sm text-muted-foreground tabular-nums">Descuento {formatoPesos(-rebaja)}</p>}
             <p className="text-xl font-semibold tracking-tight tabular-nums">
               {formatoPesos(total)}
               {resumen.sinPrecio > 0 && <span className="ml-1 text-xs font-normal text-warning">+ {resumen.sinPrecio} sin precio</span>}
