@@ -2,6 +2,7 @@ import { LockKeyhole } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { CampoDescuento, FilasDescuento } from '@/components/CampoDescuento'
 import { ConfirmarAccion } from '@/components/ConfirmarAccion'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
 import { useVolver } from '@/components/layout/useEncabezado'
@@ -13,6 +14,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { descuentoDe, errorDescuento, etiquetaDescuento, valorDescuento, type DescuentoEscrito } from '@/lib/descuentos'
 import { mensajeError } from '@/lib/errores'
 import { formatoFecha, formatoNumero, formatoPesos, hoyBogota } from '@/lib/formato'
 import { totalBorrador } from '@/lib/pedidos'
@@ -34,6 +36,7 @@ export function NuevoPedido() {
   const [clienteId, setClienteId] = useState<number | null>(params.get('cliente') ? Number(params.get('cliente')) : null)
   const [cantidades, setCantidades] = useState<Record<number, number>>({})
   const [manuales, setManuales] = useState<Record<number, number | null | undefined>>({})
+  const [descuentoEscrito, setDescuentoEscrito] = useState<DescuentoEscrito>(null)
   const hoy = hoyBogota()
   const [fechaPedido, setFechaPedido] = useState(hoy)
   const [fecha, setFecha] = useState('')
@@ -69,6 +72,10 @@ export function NuevoPedido() {
     [presentaciones.data, cantidades, manuales, clienteId, reglas.data],
   )
   const resumen = totalBorrador(lineas.map((l) => ({ cantidad: l.cantidad, precio_unitario: l.precio })))
+  const errorDelDescuento = errorDescuento(descuentoEscrito, resumen.total)
+  const descuento = errorDelDescuento ? null : descuentoDe(descuentoEscrito)
+  const rebaja = valorDescuento(resumen.total, descuento)
+  const total = resumen.total - rebaja
   const cliente = clientes.data?.find((c) => c.id === clienteId)
 
   if (presentaciones.isPending || clientes.isPending) return <ListaCargando />
@@ -84,7 +91,8 @@ export function NuevoPedido() {
     else if (fechaPedido > hoy) e.fechaPedido = 'La fecha del pedido no puede ser futura.'
     else if (fecha && fecha < fechaPedido) e.fecha = 'La entrega no puede ser anterior a la fecha del pedido.'
     setErrores(e)
-    if (Object.keys(e).length === 0) setRevisando(true)
+    // El campo del descuento ya muestra su propio error.
+    if (Object.keys(e).length === 0 && !errorDelDescuento) setRevisando(true)
   }
 
   const enviar = () =>
@@ -100,6 +108,7 @@ export function NuevoPedido() {
         notas: textoONulo(notas),
         notaInterna: textoONulo(notaInterna),
         fechaPedido: diaAnterior ? fechaPedido : null,
+        descuento,
       },
       {
         onSuccess: (id) => {
@@ -148,6 +157,9 @@ export function NuevoPedido() {
           )}
           {errores.productos && <FieldError>{errores.productos}</FieldError>}
           {errores.precios && <FieldError>{errores.precios}</FieldError>}
+          {lineas.length > 0 && (
+            <CampoDescuento id="np-descuento" valor={descuentoEscrito} alCambiar={setDescuentoEscrito} subtotal={resumen.total} />
+          )}
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -202,8 +214,9 @@ export function NuevoPedido() {
             <p className="text-sm text-muted-foreground">
               {formatoNumero(resumen.unidades)} {resumen.unidades === 1 ? 'unidad' : 'unidades'}
             </p>
+            {rebaja > 0 && <p className="text-sm text-muted-foreground tabular-nums">Descuento {formatoPesos(-rebaja)}</p>}
             <p className="text-xl font-semibold tracking-tight tabular-nums">
-              {formatoPesos(resumen.total)}
+              {formatoPesos(total)}
               {resumen.sinPrecio > 0 && <span className="ml-1 text-xs font-normal text-warning">+ {resumen.sinPrecio} sin precio</span>}
             </p>
           </div>
@@ -237,8 +250,9 @@ export function NuevoPedido() {
                 </li>
               ))}
             </ul>
+            {rebaja > 0 && <FilasDescuento subtotal={resumen.total} descuento={rebaja} etiqueta={etiquetaDescuento(descuento)} />}
             <p className="text-foreground">
-              Total: <strong>{formatoPesos(resumen.total)}</strong>
+              Total: <strong>{formatoPesos(total)}</strong>
               {resumen.sinPrecio > 0 && ' más los productos con precio por confirmar'}
             </p>
             {diaAnterior && (

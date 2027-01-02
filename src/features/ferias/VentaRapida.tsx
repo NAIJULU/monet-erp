@@ -1,18 +1,28 @@
 import { CalendarDays, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
+import { CampoDescuento, FilasDescuento } from '@/components/CampoDescuento'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { descuentoDe, errorDescuento, etiquetaDescuento, repartirDescuento, valorDescuento, type DescuentoEscrito } from '@/lib/descuentos'
 import { formatoFecha, formatoPesos } from '@/lib/formato'
 import type { ProductoEvento } from '@/lib/offline/db'
 import { cn } from '@/lib/utils'
+
+export interface LineaCobro {
+  producto: ProductoEvento
+  cantidad: number
+  /** Su parte del descuento del cobro, en pesos. */
+  descuento: number
+}
 
 /** Venta en pocos toques: producto → cantidad → método → cobrar. */
 export function VentaRapida({
   productos,
   metodos,
   deshabilitada,
+  puedeDescontar,
   motivoDeshabilitada,
   fecha,
   hoy,
@@ -23,6 +33,8 @@ export function VentaRapida({
   productos: ProductoEvento[]
   metodos: { id: number; nombre: string }[]
   deshabilitada: boolean
+  /** Solo la administración, igual que los precios de la feria. */
+  puedeDescontar: boolean
   motivoDeshabilitada?: string
   /** Día con el que quedan las ventas (AAAA-MM-DD). Hoy, salvo que se esté cargando un día anterior. */
   fecha: string
@@ -30,13 +42,21 @@ export function VentaRapida({
   /** Fecha del evento cuando ya pasó: se ofrece para cargar sus ventas con ese día. */
   fechaSugerida?: string
   alCambiarFecha: (fecha: string) => void
-  alCobrar: (lineas: { producto: ProductoEvento; cantidad: number }[], metodoId: number | null) => Promise<void> | void
+  alCobrar: (lineas: LineaCobro[], metodoId: number | null) => Promise<void> | void
 }) {
   const [carrito, setCarrito] = useState<Record<number, number>>({})
   const [metodo, setMetodo] = useState<number | null>(metodos[0]?.id ?? null)
+  const [escrito, setEscrito] = useState<DescuentoEscrito>(null)
   const [cobrando, setCobrando] = useState(false)
   const lineas = productos.filter((p) => (carrito[p.presentacion_id] ?? 0) > 0).map((p) => ({ producto: p, cantidad: carrito[p.presentacion_id] }))
-  const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio_unitario, 0)
+  const subtotal = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio_unitario, 0)
+  const errorDelDescuento = errorDescuento(escrito, subtotal)
+  const descuento = errorDelDescuento ? null : descuentoDe(escrito)
+  const rebaja = valorDescuento(subtotal, descuento)
+  const limpiar = () => {
+    setCarrito({})
+    setEscrito(null)
+  }
   const cambiar = (id: number, delta: number) => setCarrito((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + delta) }))
   const metodoActual = metodo ?? metodos[0]?.id ?? null
 
@@ -126,6 +146,8 @@ export function VentaRapida({
                 </li>
               ))}
             </ul>
+            {puedeDescontar && <CampoDescuento id="vr-descuento" valor={escrito} alCambiar={setEscrito} subtotal={subtotal} />}
+            {rebaja > 0 && <FilasDescuento subtotal={subtotal} descuento={rebaja} etiqueta={etiquetaDescuento(descuento)} />}
             <div role="radiogroup" aria-label="Método de pago" className="flex flex-wrap gap-2">
               {metodos.map((m) => (
                 <Button
@@ -141,24 +163,25 @@ export function VentaRapida({
               ))}
             </div>
             <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => setCarrito({})}>
+              <Button variant="ghost" onClick={limpiar}>
                 Limpiar
               </Button>
               <Button
                 size="lg"
                 className="flex-1"
-                disabled={deshabilitada || cobrando}
+                disabled={deshabilitada || cobrando || errorDelDescuento !== null}
                 onClick={async () => {
                   setCobrando(true)
                   try {
-                    await alCobrar(lineas, metodoActual)
-                    setCarrito({})
+                    const partes = repartirDescuento(lineas.map((l) => l.cantidad * l.producto.precio_unitario), rebaja)
+                    await alCobrar(lineas.map((l, i) => ({ ...l, descuento: partes[i] })), metodoActual)
+                    limpiar()
                   } finally {
                     setCobrando(false)
                   }
                 }}
               >
-                Cobrar {formatoPesos(total)}
+                Cobrar {formatoPesos(subtotal - rebaja)}
               </Button>
             </div>
             {fecha !== hoy && (

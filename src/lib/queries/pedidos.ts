@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Descuento } from '@/lib/descuentos'
 import { supabase } from '@/lib/supabase'
 import type { LineaPedido, Pedido } from '@/lib/tipos'
 import { lista, num, uno } from './normalizar'
@@ -11,8 +12,8 @@ export const CLAVES_PEDIDOS = {
 }
 
 const SELECT_LINEAS =
-  'pedido_lineas(id, presentacion_id, cantidad, precio_unitario, precio_manual, subtotal, presentaciones(nombre, productos(nombre)), reglas_precio(nombre))'
-const SELECT_PEDIDO = `id, cliente_id, fecha_pedido, fecha_solicitada, estado, notas, origen, total, precio_pendiente, facturar_a, clientes(nombre), ${SELECT_LINEAS}`
+  'pedido_lineas(id, presentacion_id, cantidad, precio_unitario, precio_manual, descuento, subtotal, presentaciones(nombre, productos(nombre)), reglas_precio(nombre))'
+const SELECT_PEDIDO = `id, cliente_id, fecha_pedido, fecha_solicitada, estado, notas, origen, descuento_tipo, descuento_valor, total, precio_pendiente, facturar_a, clientes(nombre), ${SELECT_LINEAS}`
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function aLinea(l: any): LineaPedido {
@@ -26,6 +27,7 @@ function aLinea(l: any): LineaPedido {
     precio_unitario: num(l.precio_unitario),
     precio_manual: Boolean(l.precio_manual),
     regla: (uno(l.reglas_precio) as any)?.nombre ?? null,
+    descuento: num(l.descuento) ?? 0,
     subtotal: num(l.subtotal),
   }
 }
@@ -40,6 +42,7 @@ function aPedido(p: any): Pedido {
     estado: p.estado,
     notas: p.notas,
     origen: p.origen,
+    descuento: p.descuento_tipo ? { tipo: p.descuento_tipo, valor: num(p.descuento_valor) ?? 0 } : null,
     total: num(p.total) ?? 0,
     precio_pendiente: Boolean(p.precio_pendiente),
     facturar_a: p.facturar_a ?? null,
@@ -144,6 +147,7 @@ export function useCrearPedido() {
       notaInterna: string | null
       /** Solo al registrar un pedido de un día anterior; si no, queda con la fecha de hoy. */
       fechaPedido?: string | null
+      descuento?: Descuento | null
     }) => {
       const { data, error } = await supabase.rpc('crear_pedido', {
         p_cliente_id: d.clienteId,
@@ -152,6 +156,7 @@ export function useCrearPedido() {
         p_notas: d.notas,
         p_nota_interna: d.notaInterna,
         ...(d.fechaPedido ? { p_fecha_pedido: d.fechaPedido } : {}),
+        ...(d.descuento ? { p_descuento_tipo: d.descuento.tipo, p_descuento_valor: d.descuento.valor } : {}),
       })
       if (error) throw error
       return data as number
@@ -201,6 +206,21 @@ export function useActualizarPedido() {
         .from('pedidos')
         .update({ fecha_solicitada: d.fecha_solicitada, notas: d.notas })
         .eq('id', d.id)
+      if (error) throw error
+    },
+    onSuccess: invalidar,
+  })
+}
+
+/** La base reparte el descuento entre los productos y vuelve a sumar el total. */
+export function useGuardarDescuentoPedido() {
+  const invalidar = useInvalidarPedidos()
+  return useMutation({
+    mutationFn: async ({ id, descuento }: { id: number; descuento: Descuento | null }) => {
+      const { error } = await supabase
+        .from('pedidos')
+        .update({ descuento_tipo: descuento?.tipo ?? null, descuento_valor: descuento?.valor ?? null })
+        .eq('id', id)
       if (error) throw error
     },
     onSuccess: invalidar,

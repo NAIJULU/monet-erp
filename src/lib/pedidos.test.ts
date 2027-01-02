@@ -36,11 +36,12 @@ describe('resumen para el cliente', () => {
       fecha_pedido: '2026-12-01T15:00:00Z',
       fecha_solicitada: '2026-12-05',
       notas: 'Entregar en la mañana',
+      descuento: null,
       total: 150000,
       precio_pendiente: true,
       lineas: [
-        { id: 1, presentacion_id: 1, producto: 'Envuelto', presentacion: 'Unidad', cantidad: 30, precio_unitario: 5000, precio_manual: false, regla: 'x', subtotal: 150000 },
-        { id: 2, presentacion_id: 2, producto: 'Quesadillo', presentacion: 'Unidad', cantidad: 10, precio_unitario: null, precio_manual: false, regla: null, subtotal: null },
+        { id: 1, presentacion_id: 1, producto: 'Envuelto', presentacion: 'Unidad', cantidad: 30, precio_unitario: 5000, precio_manual: false, regla: 'x', descuento: 0, subtotal: 150000 },
+        { id: 2, presentacion_id: 2, producto: 'Quesadillo', presentacion: 'Unidad', cantidad: 10, precio_unitario: null, precio_manual: false, regla: null, descuento: 0, subtotal: null },
       ],
     },
     'Confirmado',
@@ -54,5 +55,26 @@ describe('resumen para el cliente', () => {
   })
   it('no expone el nombre de la regla de precio', () => {
     expect(texto).not.toContain('Regla')
+  })
+  it('con descuento, dice de dónde sale el total', () => {
+    const conDescuento = textoResumenPedido(
+      {
+        id: 13,
+        cliente: 'Pargo Rojo',
+        fecha_pedido: '2026-12-01T15:00:00Z',
+        fecha_solicitada: null,
+        notas: null,
+        descuento: { tipo: 'porcentaje', valor: 10 },
+        total: 135000,
+        precio_pendiente: false,
+        lineas: [
+          { id: 1, presentacion_id: 1, producto: 'Envuelto', presentacion: 'Unidad', cantidad: 30, precio_unitario: 5000, precio_manual: false, regla: null, descuento: 15000, subtotal: 135000 },
+        ],
+      },
+      'Confirmado',
+    )
+    expect(conDescuento).toContain('a $ 5.000 = $ 150.000')
+    expect(conDescuento).toContain('Subtotal: $ 150.000\nDescuento 10 %: −$ 15.000\nTotal: $ 135.000')
+    expect(texto).not.toContain('Subtotal')
   })
 })

@@ -1,3 +1,5 @@
+import { FilasDescuento } from '@/components/CampoDescuento'
+import { desglosePedido } from '@/lib/pedidos'
 import { formatoNumero, formatoPesos } from '@/lib/formato'
 import type { Pedido } from '@/lib/tipos'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +14,7 @@ export function DetalleLineas({
   alEditar?: (lineaId: number) => void
   mostrarOrigenPrecio?: boolean
 }) {
+  const d = desglosePedido(pedido)
   return (
     <div className="flex flex-col gap-3">
       <ul className="divide-y divide-border rounded-xl border border-border">
@@ -35,7 +38,7 @@ export function DetalleLineas({
                 </p>
               </div>
               <span className="shrink-0 text-right font-semibold tabular-nums">
-                {l.subtotal === null ? '—' : formatoPesos(l.subtotal)}
+                {l.precio_unitario === null ? '—' : formatoPesos(l.precio_unitario * l.cantidad)}
               </span>
             </>
           )
@@ -57,6 +60,11 @@ export function DetalleLineas({
           )
         })}
       </ul>
+      {d.descuento > 0 && (
+        <div className="px-1">
+          <FilasDescuento subtotal={d.subtotal} descuento={d.descuento} etiqueta={d.etiqueta} />
+        </div>
+      )}
       <div className="flex items-baseline justify-between gap-3 px-1">
         <span className="text-sm text-muted-foreground">Total</span>
         <span className="text-right">

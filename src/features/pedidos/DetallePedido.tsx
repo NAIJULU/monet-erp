@@ -1,4 +1,4 @@
-import { Pencil, Plus, SearchX } from 'lucide-react'
+import { Pencil, Plus, SearchX, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { EncabezadoPagina } from '@/components/EncabezadoPagina'
@@ -24,6 +24,7 @@ import { CambioEstado } from './CambioEstado'
 import { Compartir } from './Compartir'
 import { TarjetaFactura } from './TarjetaFactura'
 import { TarjetaPagos } from './TarjetaPagos'
+import { FormularioDescuento } from './FormularioDescuento'
 import { FormularioEntrega } from './FormularioEntrega'
 import { FormularioLineaPedido } from './FormularioLineaPedido'
 import { MARCA } from '@/lib/marca'
@@ -36,6 +37,7 @@ export function DetallePedido() {
   const clientes = useClientes()
   const [linea, setLinea] = useState<LineaPedido | 'nueva' | null>(null)
   const [editandoEntrega, setEditandoEntrega] = useState(false)
+  const [editandoDescuento, setEditandoDescuento] = useState(false)
   const { data: perfil } = usePerfil()
   const admin = esAdmin(perfil)
   const puedeFinanzas = tienePermiso(perfil, 'finanzas')
@@ -123,6 +125,12 @@ export function DetallePedido() {
                   mostrarOrigenPrecio
                   alEditar={cerrado ? undefined : (id) => setLinea(p.lineas.find((l) => l.id === id) ?? null)}
                 />
+                {!cerrado && (
+                  <Button variant="ghost" className="mt-2 -ml-2 text-primary" onClick={() => setEditandoDescuento(true)}>
+                    <Tag data-icon="inline-start" />
+                    {p.descuento ? 'Cambiar descuento' : 'Agregar descuento'}
+                  </Button>
+                )}
               </CardContent>
             </Card>
 
@@ -187,6 +195,7 @@ export function DetallePedido() {
         pedido={p}
         linea={linea === 'nueva' || linea === null ? undefined : linea}
       />
+      <FormularioDescuento abierta={editandoDescuento} alCambiar={setEditandoDescuento} pedido={p} />
       <FormularioEntrega abierta={editandoEntrega} alCambiar={setEditandoEntrega} pedido={p} />
     </>
   )

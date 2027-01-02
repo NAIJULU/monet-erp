@@ -1,5 +1,7 @@
 // Tipos del dominio, tal como llegan de Supabase (ya normalizados).
 
+import type { Descuento } from './descuentos'
+
 export type Unidad = 'g' | 'kg' | 'ml' | 'l' | 'und'
 export type EstadoDato = 'confirmado' | 'aproximado' | 'pendiente'
 export type BaseValor = 'por_helado' | 'por_lote' | 'desde_insumo' | 'pendiente'
@@ -127,6 +129,9 @@ export interface LineaPedido {
   precio_unitario: number | null
   precio_manual: boolean
   regla: string | null
+  /** Su parte del descuento del pedido, en pesos. */
+  descuento: number
+  /** Lo que vale el renglón, ya con el descuento restado. */
   subtotal: number | null
 }
 
@@ -147,6 +152,8 @@ export interface Pedido {
   estado: string
   notas: string | null
   origen: 'interno' | 'portal'
+  /** El descuento del pedido completo, como se escribió. */
+  descuento: Descuento | null
   total: number
   precio_pendiente: boolean
   /** A nombre de quién va la factura; nulo mientras no se elija. */

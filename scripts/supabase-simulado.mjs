@@ -4,6 +4,7 @@
 // para que cada rol vea lo que vería.
 
 // La misma lógica que usa la función «facturar» en producción (Node la importa sin compilar).
+import { repartirDescuento, valorDescuento } from '../src/lib/descuentos.ts'
 import { procesarDocumento, puedeFacturar } from '../supabase/functions/facturar/nucleo.ts'
 
 export const SUPABASE = 'https://monet-prueba.supabase.co'
@@ -472,12 +473,18 @@ export async function simularSupabase(contexto) {
     } else {
       linea.regla_precio_id = null
     }
-    linea.subtotal = linea.precio_unitario === null ? null : linea.cantidad * linea.precio_unitario
+    Object.assign(linea, { descuento: 0, subtotal: linea.precio_unitario === null ? null : linea.cantidad * linea.precio_unitario })
   }
   function recalcular(pedidoId) {
     const p = db.pedidos.find((x) => x.id === pedidoId)
     if (!p) return
     const ls = db.pedido_lineas.filter((l) => l.pedido_id === pedidoId)
+    // Igual que privado.repartir_descuento_pedido
+    const conPrecio = ls.filter((l) => l.precio_unitario !== null)
+    const brutos = conPrecio.map((l) => l.cantidad * l.precio_unitario)
+    const descuento = p.descuento_tipo ? { tipo: p.descuento_tipo, valor: p.descuento_valor } : null
+    const partes = repartirDescuento(brutos, valorDescuento(brutos.reduce((s, b) => s + b, 0), descuento))
+    conPrecio.forEach((l, i) => Object.assign(l, { descuento: partes[i], subtotal: brutos[i] - partes[i] }))
     p.total = ls.reduce((s, l) => s + (l.subtotal ?? 0), 0)
     p.precio_pendiente = ls.some((l) => l.precio_unitario === null)
   }
@@ -2315,10 +2322,10 @@ export async function simularSupabase(contexto) {
 
   // Igual que el servidor: un día anterior queda al mediodía de Bogotá.
   const mediodia = (fecha) => new Date(`${fecha}T12:00:00-05:00`).toISOString()
-  function nuevoPedido(clienteId, lineas, fecha, notas, origen, fechaPedido) {
+  function nuevoPedido(clienteId, lineas, fecha, notas, origen, fechaPedido, descuento = {}) {
     const cuando = fechaPedido && fechaPedido < hoy() ? mediodia(fechaPedido) : ahora()
     const p = { id: sigId('pedidos'), cliente_id: clienteId, fecha_pedido: cuando, fecha_solicitada: fecha ?? null, estado: 'recibido',
-      notas: notas ?? null, origen, total: 0, precio_pendiente: false }
+      notas: notas ?? null, origen, total: 0, precio_pendiente: false, descuento_tipo: descuento.tipo ?? null, descuento_valor: descuento.valor ?? null }
     db.pedidos.push(p)
     db.pedido_historial.push({ id: sigId('pedido_historial'), pedido_id: p.id, estado_anterior: null, estado_nuevo: 'recibido', nota: null, creado_en: cuando })
     for (const l of lineas) {
@@ -2589,7 +2596,7 @@ export async function simularSupabase(contexto) {
       if (fn === 'crear_pedido') {
         if (!puedePedidos()) return responder({ code: '42501', message: 'No tienes permiso para registrar pedidos.' }, 403)
         if (args.p_fecha_pedido > hoy()) return responder({ code: 'P0001', message: 'La fecha del pedido no puede ser futura.' }, 400)
-        const id = nuevoPedido(args.p_cliente_id, args.p_lineas, args.p_fecha_solicitada, args.p_notas, 'interno', args.p_fecha_pedido)
+        const id = nuevoPedido(args.p_cliente_id, args.p_lineas, args.p_fecha_solicitada, args.p_notas, 'interno', args.p_fecha_pedido, { tipo: args.p_descuento_tipo, valor: args.p_descuento_valor })
         if (args.p_nota_interna) db.notas_internas.push({ id: sigId('notas_internas'), entidad: 'pedido', entidad_id: id, texto: args.p_nota_interna, creado_en: ahora(), actualizado_en: ahora() })
         return responder(id)
       }
@@ -4066,13 +4073,18 @@ export async function simularSupabase(contexto) {
       if (ev?.estado === 'cerrado') return responder({ code: 'P0001', message: 'El evento ya está cerrado; esta venta no se puede registrar.' }, 400)
       const lista = db.evento_productos.find((x) => x.evento_id === cuerpo.evento_id && x.presentacion_id === cuerpo.presentacion_id)
       const nombre = db.productos.find((x) => x.id === db.presentaciones.find((pr) => pr.id === cuerpo.presentacion_id)?.producto_id)?.nombre
+      const descuento = cuerpo.descuento ?? 0
+      if (descuento < 0 || descuento > cuerpo.cantidad * cuerpo.precio_unitario) {
+        return responder({ code: '23514', message: 'new row violates check constraint "evento_ventas_descuento_check"' }, 400)
+      }
       if (perfilActual().rol !== 'admin') {
+        if (descuento !== 0) return responder({ code: 'P0001', message: 'Solo la administración puede dar descuentos en una feria.' }, 400)
         if (!lista) return responder({ code: 'P0001', message: `${nombre} no está en la lista de precios de este evento.` }, 400)
         if (lista.precio_unitario !== cuerpo.precio_unitario) {
           return responder({ code: 'P0001', message: `El precio de ${nombre} en el evento cambió (ahora $${lista.precio_unitario.toLocaleString('es-CO')}); revisa esta venta.` }, 400)
         }
       }
-      const v = { id: sigId('evento_ventas'), ...cuerpo, total: cuerpo.cantidad * cuerpo.precio_unitario, creado_por: cuentas[correoActual].id }
+      const v = { id: sigId('evento_ventas'), ...cuerpo, descuento, total: cuerpo.cantidad * cuerpo.precio_unitario - descuento, creado_por: cuentas[correoActual].id }
       db.evento_ventas.push(v)
       encolarVenta(v)
       movimiento({ tipo: 'venta', presentacion_id: v.presentacion_id, cantidad: -v.cantidad, evento_id: v.evento_id, evento_venta_id: v.id, motivo: `Venta en evento #${v.evento_id}` })
@@ -4172,7 +4184,11 @@ export async function simularSupabase(contexto) {
     }
     if (metodo === 'PATCH') {
       const filas = filtrar(db[tabla], params)
+      if (tabla === 'pedidos' && 'descuento_tipo' in cuerpo && filas.some((f) => pedidoCerrado(f.id))) {
+        return responder({ code: 'P0001', message: 'Este pedido ya está cerrado (entregado o cancelado); su descuento no se puede cambiar.' }, 400)
+      }
       for (const f of filas) Object.assign(f, cuerpo)
+      if (tabla === 'pedidos' && 'descuento_tipo' in cuerpo) filas.forEach((f) => recalcular(f.id))
       return representar ? responder(objeto ? filas[0] : filas) : route.fulfill({ status: 204, headers: cors, body: '' })
     }
     if (metodo === 'DELETE') {

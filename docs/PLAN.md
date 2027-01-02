@@ -91,7 +91,7 @@ Heladería artesanal Monet · "Sabores del Llano". Plan para aprobar antes de co
 - `categorias_finanzas`, `metodos_pago` (editables).
 - `movimientos_financieros`: fecha, tipo (`ingreso` | `gasto`), categoría, concepto, valor, método, pedido_id, evento_id, comprobante_path, `client_uuid`.
 - `eventos`: nombre, lugar, fechas, estado.
-- `evento_ventas`: evento, presentación, cantidad, precio, método, `client_uuid`.
+- `evento_ventas`: evento, presentación, cantidad, precio, descuento (en pesos, ya restado del total), método, `client_uuid`.
 
 **Funciones clave (transaccionales)**
 - `precio_para(cliente, presentacion, cantidad)` → precio + regla aplicada, o "sin regla".

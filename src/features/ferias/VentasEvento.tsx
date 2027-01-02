@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { mensajeError } from '@/lib/errores'
 import { cn } from '@/lib/utils'
-import type { VentaEvento } from '@/lib/ferias'
+import { totalVenta, type VentaEvento } from '@/lib/ferias'
 import { formatoFechaHora, formatoPesos } from '@/lib/formato'
 import { descartar, reintentar } from '@/lib/offline/cola'
 import type { ProductoEvento } from '@/lib/offline/db'
@@ -19,6 +19,7 @@ interface Cobro {
   clave: string
   ventas: VentaEvento[]
   total: number
+  descuento: number
   vendido_en: string
   metodo_pago_id: number | null
 }
@@ -41,9 +42,10 @@ export function VentasEvento({
   const cobros = Object.values(
     ventas.reduce<Record<string, Cobro>>((acc, v) => {
       const clave = v.grupo ?? v.client_uuid
-      const c = (acc[clave] ??= { clave, ventas: [], total: 0, vendido_en: v.vendido_en, metodo_pago_id: v.metodo_pago_id })
+      const c = (acc[clave] ??= { clave, ventas: [], total: 0, descuento: 0, vendido_en: v.vendido_en, metodo_pago_id: v.metodo_pago_id })
       c.ventas.push(v)
-      c.total += v.cantidad * v.precio_unitario
+      c.total += totalVenta(v)
+      c.descuento += v.descuento ?? 0
       return acc
     }, {}),
   ).sort((a, b) => b.vendido_en.localeCompare(a.vendido_en))
@@ -72,6 +74,7 @@ export function VentasEvento({
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {formatoFechaHora(c.vendido_en)} · {metodo(c.metodo_pago_id)}
+                    {c.descuento > 0 && ` · descuento ${formatoPesos(c.descuento)}`}
                   </p>
                   <EstadoEnvio estado={estado} />
                 </div>

@@ -54,6 +54,7 @@ Las migraciones están en `supabase/migrations/` y se aplican **en orden**:
 | `20261226090000_cont_f13_apertura.sql` | Contabilidad, fase 13: apertura guiada. Tablas `aperturas`, `apertura_tesoreria` y `apertura_socios` (solo lectura; se escriben por RPC). RPC `apertura` (quien ve la contabilidad) y `guardar_apertura` (permiso Contabilidad): el dinero se escribe, el inventario y los equipos salen de lo anterior al día de apertura y todo se acredita a 310505 por socio según su porcentaje. En la fecha de inicio contabiliza un AP con origen `aperturas` (reversa el anterior). Vuelve a crear `reiniciar_contabilidad` (contabiliza la apertura de `p_fecha` como AP-1, antes de los hechos), `lista_arranque` (punto `apertura` automático) y `marcar_arranque` (ya no acepta `apertura`) |
 | `20261227090000_seguridad_f14.sql` | Fase 14 (revisión antes del arranque): `consultar_precio` niega el cliente vacío; `preparar_pedido` deja al portal cambiar solo el estado y no fijar `facturar_a` ni `creado_en`; `ajustes_negocio` lo leen solo el equipo y quien ve la contabilidad; `privado.ve_facturacion()` (administración, contabilidad, pedidos, compras o ferias) protege `ajustes_facturacion`, `documentos_electronicos` y `control_facturacion`. Redesplegar `recibir-factura` y `facturar` |
 | `20261231200000_anular_produccion.sql` | Anular una producción registrada por error. Columnas `producciones.anulada_en`, `anulada_por` y `motivo_anulacion`; RPC `anular_produccion` (administración o permiso Contabilidad, con motivo, nunca en un mes cerrado) y `detalle_produccion` (permiso Producción o Inventario, sin costos). Anular escribe los movimientos contrarios con la fecha de la producción, devuelve los insumos a sus capas, saca el lote y reversa el comprobante, todo o nada; si el lote ya se había vendido y otro cuesta distinto, la diferencia va a 612099. Reemplaza, para que una anulada no cuente, `evento_de_movimiento`, `ultimo_costo`, `valorizar`, `armar_movimiento_inventario`, `hechos_contables`, `capas_de_item`, `costo_real_productos` y `seguimiento_dias`. Quita el insertar, editar y borrar directo sobre `producciones`: solo por sus funciones. No cambia nada de lo ya registrado. **Aplicarla antes de publicar la app** (la pantalla de movimientos lee las columnas nuevas) |
+| `20270101200000_descuentos.sql` | Descuentos en las ventas, por porcentaje o en pesos. Columnas `pedidos.descuento_tipo` y `descuento_valor` (del pedido completo), y `pedido_lineas.descuento` y `evento_ventas.descuento` (en pesos). `pedido_lineas.subtotal` y `evento_ventas.total` se vuelven a crear con el descuento restado, así que caja, cobros, libros, IVA, facturas e informes usan lo cobrado. `privado.repartir_descuento_pedido` lo reparte entre los renglones. Cambia de firma `crear_pedido` (la app anterior la sigue pudiendo llamar). En ferias solo lo da la administración; el portal no puede ponerlo. **Aplícala antes de publicar la app**: las pantallas de pedidos y ferias leen las columnas nuevas. No hay que redesplegar funciones |
 
 **Opción A: con la CLI** (recomendada)
 
@@ -72,6 +73,16 @@ npx supabase db push
 **Opción B: desde el panel.** En **SQL Editor**, pega y ejecuta cada archivo en el orden de la tabla.
 
 Al terminar, abre **Database → Advisors → Security Advisor** y confirma que no hay alertas de RLS.
+
+### Si hay que devolver los descuentos
+
+1. **La app.** En GitHub, abre el PR ya unido, toca **Revert** y une el PR que crea. La app anterior funciona con esta migración; los totales de las ventas con descuento siguen bien en los informes y los libros.
+2. **La base, solo si el problema está ahí y no hay ninguna venta con descuento.** En **SQL Editor**, pega y ejecuta `supabase/reversas/20270101200000_descuentos.sql`. Deja todo como estaba, y se niega si ya hay alguna.
+3. **El historial**, después del paso 2:
+
+```bash
+npx supabase migration repair --status reverted 20270101200000
+```
 
 ### Si hay que devolver «Anular producción»
 

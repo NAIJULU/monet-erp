@@ -1,4 +1,5 @@
 import { formatoFecha, formatoNumero, formatoPesos } from '@/lib/formato'
+import { desglosePedido } from '@/lib/pedidos'
 import type { Pedido } from '@/lib/tipos'
 import { MARCA } from '@/lib/marca'
 
@@ -7,6 +8,7 @@ import { MARCA } from '@/lib/marca'
  * nunca notas internas, reglas de precio ni costos.
  */
 export function ResumenImprimible({ pedido, nombreEstado }: { pedido: Pedido; nombreEstado: string }) {
+  const d = desglosePedido(pedido)
   return (
     <section className="hidden text-[12pt] text-black print:block" aria-hidden="true">
       <header className="mb-6 flex items-center justify-between border-b border-black/20 pb-4">
@@ -50,11 +52,27 @@ export function ResumenImprimible({ pedido, nombreEstado }: { pedido: Pedido; no
               </td>
               <td className="py-2 text-right">{formatoNumero(l.cantidad)}</td>
               <td className="py-2 text-right">{l.precio_unitario === null ? 'Por confirmar' : formatoPesos(l.precio_unitario)}</td>
-              <td className="py-2 text-right">{l.subtotal === null ? '—' : formatoPesos(l.subtotal)}</td>
+              <td className="py-2 text-right">{l.precio_unitario === null ? '—' : formatoPesos(l.precio_unitario * l.cantidad)}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
+          {d.descuento > 0 && (
+            <>
+              <tr>
+                <td colSpan={3} className="pt-3 text-right">
+                  Subtotal
+                </td>
+                <td className="pt-3 text-right">{formatoPesos(d.subtotal)}</td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="pt-1 text-right">
+                  {d.etiqueta}
+                </td>
+                <td className="pt-1 text-right">{formatoPesos(-d.descuento)}</td>
+              </tr>
+            </>
+          )}
           <tr>
             <td colSpan={3} className="pt-3 text-right font-semibold">
               Total

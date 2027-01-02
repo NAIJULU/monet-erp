@@ -380,13 +380,26 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <ol class="pasos">
       <li>Ve a <span class="ui">Pedidos</span> y toca <span class="ui">Nuevo pedido</span>.</li>
       <li>Elige el cliente y escribe cuántas unidades quiere de cada producto. El precio acordado aparece solo.</li>
-      <li>Si dice «Sin precio acordado», toca <span class="ui">Escribir precio</span> y ponlo.</li>
+      <li>Si dice «Sin precio acordado», toca <span class="ui">Escribir precio</span> y ponlo. ¿Le haces un descuento? <a href="#s-descuento">Así se pone</a>.</li>
       <li>Toca <span class="ui">Revisar pedido</span> y luego <span class="ui">Crear pedido</span>.</li>
       <li>Toca <span class="ui">Marcar como confirmado</span> y, si quieres, envíale el resumen por <span class="ui">WhatsApp</span>.</li>
     </ol>
     <div class="resultado"><b>Obtienes:</b> el pedido en la lista, y en el Inicio cuántas unidades te faltan producir.</div>
     <p><b>Si algo sale mal:</b> si el cliente no está, créalo primero (<a href="#s-cliente-nuevo">Llegó un cliente nuevo</a>). Lo privado escríbelo en <b>Nota interna</b>: la nota de un cambio de estado la ve el cliente.</p>
     <p><b>Míralo:</b> <a href="#v-pedidos">Video 4 · Crear, entregar y cobrar un pedido</a> · <a href="#flujo-pedido">el pedido de principio a fin</a>.</p>
+  </details>
+
+  <details id="s-descuento"><summary>Voy a hacer un descuento</summary>
+    <p><b>Quién:</b> en un pedido, administración u operador con permiso Pedidos. En una feria, solo la administración.</p>
+    <ol class="pasos">
+      <li>Elige los productos, en <span class="ui">Nuevo pedido</span> o al vender en la feria.</li>
+      <li>Toca <span class="ui">Agregar descuento</span>.</li>
+      <li>Toca <span class="ui">%</span> si es un porcentaje, o <span class="ui">$</span> si es un valor en pesos, y escríbelo.</li>
+      <li>Mira el total ya rebajado y termina como siempre: <span class="ui">Revisar pedido</span> o <span class="ui">Cobrar</span>.</li>
+    </ol>
+    <div class="resultado"><b>Obtienes:</b> la venta queda por lo que de verdad cobras, también en la caja, los informes y la contabilidad.</div>
+    <p><b>Si algo sale mal:</b> la ✕ quita el descuento. En un pedido ya creado toca <span class="ui">Cambiar descuento</span>, siempre <b>antes</b> de entregarlo. Una venta de feria ya guardada no se corrige: la administración la anula y la registra de nuevo.</p>
+    <p><b>Más:</b> <a href="#descuento-pedido">descuento en un pedido</a> · <a href="#descuento-feria">descuento en una feria</a>.</p>
   </details>
 
   <details id="s-pedido-portal"><summary>Me llegó un pedido por el portal</summary>
@@ -1196,6 +1209,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>Toca <span class="ui">Nuevo pedido</span> y elige el <b>Cliente</b>.</li>
     <li>Escribe las unidades de cada producto (o usa − y +). Debajo de cada uno ves el precio acordado («$6.000 c/u») o «Sin precio acordado».</li>
     <li>Si no hay precio, o quieres otro, toca <span class="ui">Escribir precio</span> o <span class="ui">Cambiar precio</span>. Para volver al acordado: <span class="ui">Usar precio acordado</span>.</li>
+    <li>Opcional: <span class="ui">Agregar descuento</span>, <a href="#descuento-pedido">por porcentaje o en pesos</a>.</li>
     <li><b>Fecha del pedido</b> empieza en hoy; cámbiala solo si estás pasando un pedido de un <a href="#flujo-anteriores">día anterior</a>.</li>
     <li>Opcional: <b>Fecha de entrega</b>, <b>Notas para el cliente</b> (salen en el resumen) y <b>Nota interna</b> (solo el equipo).</li>
     <li>Toca <span class="ui">Revisar pedido</span>, mira el resumen y toca <span class="ui">Crear pedido</span>.</li>
@@ -1204,6 +1218,19 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <div class="capturas">
     <figure><a href="media/img/nuevo-pedido.webp"><img src="media/img/nuevo-pedido.webp" width="390" height="844" loading="lazy" alt="Formulario Nuevo pedido para Los Arrayanes: 30 Envueltos a 6.000 pesos por regla y 10 Quesadillos con precio escrito a mano de 6.500 pesos."></a><figcaption>Precio automático (Envuelto) y precio escrito a mano (Quesadillo).</figcaption></figure>
     <figure><a href="media/img/detalle-pedido.webp"><img src="media/img/detalle-pedido.webp" width="390" height="1840" loading="lazy" alt="Detalle del pedido número 1 con estado, productos, entrega, opciones para enviar al cliente, pagos, notas internas e historial."></a><figcaption>Detalle del pedido: todo en una sola pantalla.</figcaption></figure>
+  </div>
+
+  <h3 id="descuento-pedido">Descuento en un pedido</h3>
+  <p>Toca <span class="ui">Agregar descuento</span>, al crear el pedido o después en la tarjeta <b>Productos</b>. Elige <span class="ui">%</span> o <span class="ui">$</span> y escribe cuánto.</p>
+  <ul>
+    <li>Es para <b>todo el pedido</b>, no para un solo producto. Si solo quieres rebajar uno, cambia su precio.</li>
+    <li>Si después cambias las cantidades, el porcentaje se vuelve a calcular; un valor en pesos se queda igual.</li>
+    <li>El total nunca queda en negativo.</li>
+    <li>El cliente ve el subtotal, el descuento y el total en el resumen de WhatsApp, en el impreso y en su portal.</li>
+    <li>Ponlo antes de entregar: un pedido entregado o cancelado ya no lo cambia.</li>
+  </ul>
+  <div class="capturas">
+    <figure><a href="media/img/pedido-descuento.webp"><img src="media/img/pedido-descuento.webp" width="390" height="794" loading="lazy" alt="Detalle de un pedido de 30 Quesadillos con subtotal de 180.000 pesos, descuento del 10 por ciento y total de 162.000 pesos."></a><figcaption>El pedido muestra de dónde sale el total.</figcaption></figure>
   </div>
 
   <h3>Los estados del pedido</h3>
@@ -1222,7 +1249,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <li>El botón principal avanza al siguiente paso («Marcar como confirmado»…). <span class="ui">Otro estado</span> te deja saltar pasos.</li>
     <li>La <b>nota</b> que escribas al cambiar de estado queda en el historial <b>y el cliente puede verla en su portal</b>.</li>
     <li><b>Fecha del cambio</b> empieza en hoy. Si el cambio pasó otro día (por ejemplo, entregaste antier), cámbiala: los informes y el inventario usan esa fecha.</li>
-    <li>Un pedido cerrado (Entregado o Cancelado) ya no cambia productos ni precios. Para corregirlo, usa <span class="ui">Cambiar estado</span> y pásalo a un estado abierto: si estaba entregado, el producto vuelve al inventario.</li>
+    <li>Un pedido cerrado (Entregado o Cancelado) ya no cambia productos, precios ni descuento. Para corregirlo, usa <span class="ui">Cambiar estado</span> y pásalo a un estado abierto: si estaba entregado, el producto vuelve al inventario.</li>
     <li>Los estados se pueden renombrar o agregar en <a href="#ajustes">Ajustes → Configuración</a>.</li>
   </ul>
 
@@ -1661,6 +1688,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   <ol class="pasos">
     <li>Toca cada producto que te compran (cada toque suma uno; − y + corrigen).</li>
     <li>Elige cómo te pagaron (Efectivo, Nequi…).</li>
+    <li>Si vas a rebajar, toca <span class="ui">Agregar descuento</span> (<a href="#descuento-feria">solo la administración</a>).</li>
     <li>Toca <span class="ui">Cobrar $…</span>. No pide confirmación.</li>
     <li><b>Fecha de la venta</b> siempre empieza en hoy. Cámbiala solo para pasar ventas de un <a href="#flujo-anteriores">día anterior</a> y vuelve a hoy al terminar.</li>
     <li>Para un gasto del evento (hielo, transporte…), ve a la pestaña <span class="ui">Gastos</span> → <span class="ui">Registrar gasto del evento</span>.</li>
@@ -1670,6 +1698,16 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
     <figure><a href="media/img/venta-rapida.webp"><img src="media/img/venta-rapida.webp" width="390" height="844" loading="lazy" alt="Venta rápida del evento Feria de Navidad: 2 Envueltos y 1 Quesadillo en el carrito, método de pago Nequi y botón Cobrar 24.000 pesos."></a><figcaption>Venta rápida: toca, elige el pago y cobra.</figcaption></figure>
     <figure><a href="media/img/feria-sin-conexion.webp"><img src="media/img/feria-sin-conexion.webp" width="390" height="844" loading="lazy" alt="Evento sin conexión: el indicador dice Sin conexión con 2 pendientes y el gasto Hielo aparece pendiente de sincronizar."></a><figcaption>Sin señal: los registros esperan en el celular.</figcaption></figure>
     <figure><a href="media/img/cuadre.webp"><img src="media/img/cuadre.webp" width="390" height="1324" loading="lazy" alt="Pestaña Cuadre del evento con totales por método de pago y por producto."></a><figcaption>Cuadre por método de pago y por producto.</figcaption></figure>
+  </div>
+  <h3 id="descuento-feria">Descuento en una venta de feria</h3>
+  <p>Con los productos ya elegidos, toca <span class="ui">Agregar descuento</span>, elige <span class="ui">%</span> o <span class="ui">$</span> y escríbelo. El botón <span class="ui">Cobrar</span> muestra el valor ya rebajado. Funciona igual sin señal y en las <a href="#s-venta-local">ventas del local</a>.</p>
+  <ul>
+    <li>Solo lo ve la <b>administración</b>: quien solo atiende la feria vende con los precios de la lista.</li>
+    <li>Vale para esa venta. La siguiente empieza sin descuento.</li>
+    <li>No deja descontar más de lo que vale la venta. El cuadre y los informes suman lo que cobraste.</li>
+  </ul>
+  <div class="capturas">
+    <figure><a href="media/img/feria-descuento.webp"><img src="media/img/feria-descuento.webp" width="390" height="794" loading="lazy" alt="Venta en la feria con 2 Envueltos y 1 Quesadillo, descuento del 10 por ciento y el botón Cobrar 21.600 pesos."></a><figcaption>Elige % o $, y el botón cobra el valor rebajado.</figcaption></figure>
   </div>
   <h3>Al cerrar el día</h3>
   <ul>
@@ -2247,7 +2285,7 @@ footer.pie{border-top:1px solid var(--borde);padding:24px 18px 40px;color:var(--
   </table></div>
   <div class="aviso falta"><strong>Lo que la app no tiene (revisado en el código)</strong><ul>
     <li>Punto de venta de mostrador para el día a día: la venta rápida solo existe dentro de un evento de feria. Para vender en el local se usa un evento por mes: mira <a href="#s-venta-local">Vendí en el local</a>.</li>
-    <li>Facturación electrónica, impuestos (IVA) ni descuentos.</li>
+    <li>Descuentos que se apliquen solos, como promociones o cupones: el descuento se pone a mano en cada venta.</li>
     <li>Mesas, comandas, propinas, agenda de citas, horas facturables ni nómina.</li>
     <li>Varias sedes o bodegas, lotes ni fechas de vencimiento.</li>
   </ul></div>
