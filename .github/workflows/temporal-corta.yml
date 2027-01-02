@@ -1,0 +1,39 @@
+# Temporal: se quita antes de unir.
+name: Pantallas del descuento (temporal)
+on:
+  push:
+    branches: ['claude/descuentos-ventas']
+    paths: ['.github/temporal/**']
+permissions:
+  contents: read
+jobs:
+  corta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: |
+          npm install -g playwright@1.66.0 @axe-core/playwright
+          npx --yes playwright@1.66.0 install --with-deps chromium
+      - env:
+          CAPTURAS: /tmp/capturas
+          VITE_SUPABASE_URL: https://monet-prueba.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_prueba
+        run: |
+          python3 .github/temporal/corta.py
+          npx vite build --outDir dist-prueba --emptyOutDir > /dev/null
+          mkdir -p /tmp/capturas
+          NODE_PATH=$(npm root -g) node scripts/corta.mjs 2>&1 | tee /tmp/capturas/resultado.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corta
+          path: /tmp/capturas
+          retention-days: 3
